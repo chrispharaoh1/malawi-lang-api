@@ -1,0 +1,2014 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model ai_dataset_items {
+  id                String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  dataset_id        String          @db.Uuid
+  file_id           String          @db.Uuid
+  transcript_id     String?         @db.Uuid
+  consent_record_id String          @db.Uuid
+  language_id       String          @db.Uuid
+  dialect           String?         @db.VarChar(40)
+  speaker_gender    String?         @db.VarChar(10)
+  speaker_age_range String?         @db.VarChar(12)
+  duration_seconds  Decimal         @db.Decimal(10, 2)
+  quality_score     Decimal?        @db.Decimal(4, 2)
+  data_split        String          @default("train") @db.VarChar(5)
+  excluded          Boolean         @default(false)
+  excluded_reason   String?
+  created_at        DateTime        @default(now()) @db.Timestamptz(6)
+  updated_at        DateTime        @default(now()) @db.Timestamptz(6)
+  consent_records   consent_records @relation(fields: [consent_record_id], references: [id], onUpdate: NoAction, map: "fk_ai_dataset_items_consent_record_id")
+  ai_datasets       ai_datasets     @relation(fields: [dataset_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_ai_dataset_items_dataset_id")
+  files             files           @relation(fields: [file_id], references: [id], onUpdate: NoAction, map: "fk_ai_dataset_items_file_id")
+  languages         languages       @relation(fields: [language_id], references: [id], onUpdate: NoAction, map: "fk_ai_dataset_items_language_id")
+  transcripts       transcripts?    @relation(fields: [transcript_id], references: [id], onUpdate: NoAction, map: "fk_ai_dataset_items_transcript_id")
+
+  @@unique([dataset_id, file_id], map: "uq_ai_dataset_items_dataset_id_file_id")
+  @@index([dataset_id], map: "ix_ai_dataset_items_dataset_id")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model ai_datasets {
+  id               String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name             String             @unique @db.VarChar(150)
+  purpose          String?
+  language_id      String             @db.Uuid
+  status           String             @default("building") @db.VarChar(10)
+  consent_basis    String             @default("opt_in") @db.VarChar(20)
+  created_by       String?            @db.Uuid
+  created_at       DateTime           @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime           @default(now()) @db.Timestamptz(6)
+  ai_dataset_items ai_dataset_items[]
+  users            users?             @relation(fields: [created_by], references: [id], onUpdate: NoAction, map: "fk_ai_datasets_created_by")
+  languages        languages          @relation(fields: [language_id], references: [id], onUpdate: NoAction, map: "fk_ai_datasets_language_id")
+  ai_models        ai_models[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model ai_jobs {
+  id                   String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  model_id             String            @db.Uuid
+  service_request_id   String?           @db.Uuid
+  input_file_id        String            @db.Uuid
+  output_transcript_id String?           @db.Uuid
+  job_type             String            @db.VarChar(5)
+  status               String            @default("queued") @db.VarChar(10)
+  average_confidence   Decimal?          @db.Decimal(5, 4)
+  cost                 Decimal?          @db.Decimal(12, 4)
+  started_at           DateTime?         @db.Timestamptz(6)
+  finished_at          DateTime?         @db.Timestamptz(6)
+  error                String?
+  created_at           DateTime          @default(now()) @db.Timestamptz(6)
+  updated_at           DateTime          @default(now()) @db.Timestamptz(6)
+  files                files             @relation(fields: [input_file_id], references: [id], onUpdate: NoAction, map: "fk_ai_jobs_input_file_id")
+  ai_models            ai_models         @relation(fields: [model_id], references: [id], onUpdate: NoAction, map: "fk_ai_jobs_model_id")
+  transcripts          transcripts?      @relation(fields: [output_transcript_id], references: [id], onUpdate: NoAction, map: "fk_ai_jobs_output_transcript_id")
+  service_requests     service_requests? @relation(fields: [service_request_id], references: [id], onUpdate: NoAction, map: "fk_ai_jobs_service_request_id")
+
+  @@index([service_request_id], map: "ix_ai_jobs_service_request_id")
+  @@index([status], map: "ix_ai_jobs_status")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model ai_models {
+  id          String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name        String       @db.VarChar(100)
+  version     String       @db.VarChar(30)
+  model_type  String       @db.VarChar(5)
+  base_model  String?      @db.VarChar(100)
+  dataset_id  String?      @db.Uuid
+  metrics     Json         @default("{}")
+  status      String       @default("training") @db.VarChar(10)
+  storage_ref String?
+  deployed_at DateTime?    @db.Timestamptz(6)
+  created_at  DateTime     @default(now()) @db.Timestamptz(6)
+  updated_at  DateTime     @default(now()) @db.Timestamptz(6)
+  ai_jobs     ai_jobs[]
+  ai_datasets ai_datasets? @relation(fields: [dataset_id], references: [id], onUpdate: NoAction, map: "fk_ai_models_dataset_id")
+
+  @@unique([name, version], map: "uq_ai_models_name_version")
+}
+
+model api_keys {
+  id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organisation_id String        @db.Uuid
+  name            String        @db.VarChar(80)
+  key_prefix      String        @db.VarChar(12)
+  key_hash        String        @unique
+  scopes          Json          @default("[]")
+  last_used_at    DateTime?     @db.Timestamptz(6)
+  expires_at      DateTime?     @db.Timestamptz(6)
+  revoked_at      DateTime?     @db.Timestamptz(6)
+  created_by      String        @db.Uuid
+  created_at      DateTime      @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime      @default(now()) @db.Timestamptz(6)
+  users           users         @relation(fields: [created_by], references: [id], onUpdate: NoAction, map: "fk_api_keys_created_by")
+  organisations   organisations @relation(fields: [organisation_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_api_keys_organisation_id")
+
+  @@index([key_prefix], map: "ix_api_keys_key_prefix")
+  @@index([organisation_id], map: "ix_api_keys_organisation_id")
+}
+
+model audit_logs {
+  id          BigInt   @id @default(autoincrement())
+  actor_id    String?  @db.Uuid
+  action      String   @db.VarChar(60)
+  entity_type String?  @db.VarChar(30)
+  entity_id   String?  @db.Uuid
+  before_data Json?
+  after_data  Json?
+  ip_address  String?  @db.Inet
+  user_agent  String?
+  occurred_at DateTime @default(now()) @db.Timestamptz(6)
+  users       users?   @relation(fields: [actor_id], references: [id], onUpdate: NoAction, map: "fk_audit_logs_actor_id")
+
+  @@index([action], map: "ix_audit_logs_action")
+  @@index([actor_id], map: "ix_audit_logs_actor_id")
+  @@index([entity_type, entity_id], map: "ix_audit_logs_entity_type_entity_id")
+  @@index([occurred_at], map: "ix_audit_logs_occurred_at")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model auth_tokens {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id    String    @db.Uuid
+  token_type String    @db.VarChar(16)
+  token_hash String    @unique
+  expires_at DateTime  @db.Timestamptz(6)
+  used_at    DateTime? @db.Timestamptz(6)
+  created_at DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at DateTime  @default(now()) @db.Timestamptz(6)
+  users      users     @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_auth_tokens_user_id")
+
+  @@index([user_id], map: "ix_auth_tokens_user_id")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model blog_posts {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slug          String    @unique @db.VarChar(150)
+  title         Json
+  excerpt       Json      @default("{}")
+  body          Json
+  cover_file_id String?   @db.Uuid
+  author_id     String?   @db.Uuid
+  tags          String[]  @default([])
+  seo           Json      @default("{}")
+  status        String    @default("draft") @db.VarChar(10)
+  published_at  DateTime? @db.Timestamptz(6)
+  created_at    DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime  @default(now()) @db.Timestamptz(6)
+  users         users?    @relation(fields: [author_id], references: [id], onUpdate: NoAction, map: "fk_blog_posts_author_id")
+  files         files?    @relation(fields: [cover_file_id], references: [id], onUpdate: NoAction, map: "fk_blog_posts_cover_file_id")
+
+  @@index([published_at], map: "ix_blog_posts_published_at")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model consent_records {
+  id               String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id          String             @db.Uuid
+  project_id       String?            @db.Uuid
+  consent_type     String             @db.VarChar(18)
+  granted          Boolean
+  document_id      String?            @db.Uuid
+  granted_at       DateTime           @default(now()) @db.Timestamptz(6)
+  withdrawn_at     DateTime?          @db.Timestamptz(6)
+  ip_address       String?            @db.Inet
+  evidence         Json               @default("{}")
+  created_at       DateTime           @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime           @default(now()) @db.Timestamptz(6)
+  ai_dataset_items ai_dataset_items[]
+  legal_documents  legal_documents?   @relation(fields: [document_id], references: [id], onUpdate: NoAction, map: "fk_consent_records_document_id")
+  projects         projects?          @relation(fields: [project_id], references: [id], onUpdate: NoAction, map: "fk_consent_records_project_id")
+  users            users              @relation(fields: [user_id], references: [id], onUpdate: NoAction, map: "fk_consent_records_user_id")
+  portfolio_items  portfolio_items[]
+  testimonials     testimonials[]
+
+  @@index([user_id], map: "ix_consent_records_user_id")
+  @@index([user_id, consent_type], map: "ix_consent_records_user_id_consent_type")
+}
+
+model content_versions {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  entity_type String   @db.VarChar(20)
+  entity_id   String   @db.Uuid
+  version_no  Int
+  snapshot    Json
+  created_by  String?  @db.Uuid
+  note        String?
+  created_at  DateTime @default(now()) @db.Timestamptz(6)
+  updated_at  DateTime @default(now()) @db.Timestamptz(6)
+  users       users?   @relation(fields: [created_by], references: [id], onUpdate: NoAction, map: "fk_content_versions_created_by")
+
+  @@unique([entity_type, entity_id, version_no], map: "uq_content_versions_entity_type_entity_id_version_no")
+}
+
+model conversation_participants {
+  id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  conversation_id String        @db.Uuid
+  user_id         String        @db.Uuid
+  last_read_at    DateTime?     @db.Timestamptz(6)
+  is_muted        Boolean       @default(false)
+  created_at      DateTime      @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime      @default(now()) @db.Timestamptz(6)
+  conversations   conversations @relation(fields: [conversation_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_conversation_participants_conversation_id")
+  users           users         @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_conversation_participants_user_id")
+
+  @@unique([conversation_id, user_id], map: "uq_conversation_participants_conversation_id_user_id")
+  @@index([user_id], map: "ix_conversation_participants_user_id")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model conversations {
+  id                        String                      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  conversation_type         String                      @default("project") @db.VarChar(10)
+  project_id                String?                     @db.Uuid
+  ticket_id                 String?                     @db.Uuid
+  subject                   String?                     @db.VarChar(200)
+  last_message_at           DateTime?                   @db.Timestamptz(6)
+  created_at                DateTime                    @default(now()) @db.Timestamptz(6)
+  updated_at                DateTime                    @default(now()) @db.Timestamptz(6)
+  conversation_participants conversation_participants[]
+  projects                  projects?                   @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_conversations_project_id")
+  support_tickets           support_tickets?            @relation(fields: [ticket_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_conversations_ticket_id")
+  messages                  messages[]
+
+  @@index([last_message_at], map: "ix_conversations_last_message_at")
+  @@index([project_id], map: "ix_conversations_project_id")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model data_requests {
+  id                                    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id                               String    @db.Uuid
+  request_type                          String    @db.VarChar(12)
+  status                                String    @default("received") @db.VarChar(12)
+  details                               String?
+  handled_by                            String?   @db.Uuid
+  due_at                                DateTime? @db.Date
+  completed_at                          DateTime? @db.Timestamptz(6)
+  created_at                            DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at                            DateTime  @default(now()) @db.Timestamptz(6)
+  users_data_requests_handled_byTousers users?    @relation("data_requests_handled_byTousers", fields: [handled_by], references: [id], onUpdate: NoAction, map: "fk_data_requests_handled_by")
+  users_data_requests_user_idTousers    users     @relation("data_requests_user_idTousers", fields: [user_id], references: [id], onUpdate: NoAction, map: "fk_data_requests_user_id")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model deliverables {
+  id                 String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  service_request_id String              @db.Uuid
+  file_id            String              @db.Uuid
+  version            Int                 @default(1)
+  format             String              @db.VarChar(10)
+  status             String              @default("draft") @db.VarChar(16)
+  qa_score           Int?                @db.SmallInt
+  notes              String?
+  delivered_at       DateTime?           @db.Timestamptz(6)
+  client_approved_at DateTime?           @db.Timestamptz(6)
+  auto_complete_at   DateTime?           @db.Timestamptz(6)
+  created_by         String?             @db.Uuid
+  created_at         DateTime            @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime            @default(now()) @db.Timestamptz(6)
+  users              users?              @relation(fields: [created_by], references: [id], onUpdate: NoAction, map: "fk_deliverables_created_by")
+  files              files               @relation(fields: [file_id], references: [id], onUpdate: NoAction, map: "fk_deliverables_file_id")
+  service_requests   service_requests    @relation(fields: [service_request_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_deliverables_service_request_id")
+  quality_reviews    quality_reviews[]
+  revision_requests  revision_requests[]
+
+  @@unique([service_request_id, version, format], map: "uq_deliverables_service_request_id_version_format")
+  @@index([service_request_id], map: "ix_deliverables_service_request_id")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model enquiries {
+  id                   String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  enquiry_type         String    @default("contact") @db.VarChar(10)
+  name                 String    @db.VarChar(150)
+  email                String?   @db.Citext
+  phone                String?   @db.VarChar(20)
+  subject              String?   @db.VarChar(200)
+  message              String?
+  service_interest     String?   @db.VarChar(30)
+  attachments          Json      @default("[]")
+  source               String?   @db.VarChar(40)
+  utm                  Json      @default("{}")
+  status               String    @default("new") @db.VarChar(10)
+  assigned_to          String?   @db.Uuid
+  converted_project_id String?   @db.Uuid
+  consent_privacy      Boolean   @default(false)
+  created_at           DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at           DateTime  @default(now()) @db.Timestamptz(6)
+  users                users?    @relation(fields: [assigned_to], references: [id], onUpdate: NoAction, map: "fk_enquiries_assigned_to")
+  projects             projects? @relation(fields: [converted_project_id], references: [id], onUpdate: NoAction, map: "fk_enquiries_converted_project_id")
+
+  @@index([status], map: "ix_enquiries_status")
+}
+
+model entity_tags {
+  tag_id      String @db.Uuid
+  entity_type String @db.VarChar(20)
+  entity_id   String @db.Uuid
+  tags        tags   @relation(fields: [tag_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_entity_tags_tag_id")
+
+  @@id([tag_id, entity_type, entity_id])
+}
+
+model exchange_rates {
+  id             BigInt   @id @default(autoincrement())
+  base_currency  String   @db.VarChar(3)
+  quote_currency String   @db.VarChar(3)
+  rate           Decimal  @db.Decimal(14, 6)
+  effective_from DateTime @default(now()) @db.Timestamptz(6)
+  set_by         String?  @db.Uuid
+  users          users?   @relation(fields: [set_by], references: [id], onUpdate: NoAction, map: "fk_exchange_rates_set_by")
+
+  @@index([base_currency, quote_currency, effective_from], map: "ix_exchange_rates_base_currency_quote_currency_effective_fro")
+}
+
+model faqs {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  category     String   @db.VarChar(30)
+  question     Json
+  answer       Json
+  sort_order   Int      @default(0)
+  is_published Boolean  @default(true)
+  created_at   DateTime @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([category], map: "ix_faqs_category")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model files {
+  id                                String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  project_id                        String?                @db.Uuid
+  uploaded_by                       String?                @db.Uuid
+  kind                              String                 @default("source") @db.VarChar(12)
+  original_name                     String                 @db.VarChar(255)
+  storage_key                       String                 @unique
+  mime_type                         String                 @db.VarChar(100)
+  size_bytes                        BigInt
+  duration_seconds                  Decimal?               @db.Decimal(10, 2)
+  sample_rate_hz                    Int?
+  channels                          Int?                   @db.SmallInt
+  checksum_sha256                   String                 @db.VarChar(64)
+  upload_status                     String                 @default("uploading") @db.VarChar(10)
+  scan_status                       String                 @default("pending") @db.VarChar(10)
+  quality_flags                     Json                   @default("{}")
+  delete_after                      DateTime?              @db.Timestamptz(6)
+  created_at                        DateTime               @default(now()) @db.Timestamptz(6)
+  updated_at                        DateTime               @default(now()) @db.Timestamptz(6)
+  deleted_at                        DateTime?              @db.Timestamptz(6)
+  ai_dataset_items                  ai_dataset_items[]
+  ai_jobs                           ai_jobs[]
+  blog_posts                        blog_posts[]
+  deliverables                      deliverables[]
+  projects                          projects?              @relation(fields: [project_id], references: [id], onUpdate: NoAction, map: "fk_files_project_id")
+  users_files_uploaded_byTousers    users?                 @relation("files_uploaded_byTousers", fields: [uploaded_by], references: [id], onUpdate: NoAction, map: "fk_files_uploaded_by")
+  invoices                          invoices[]
+  legal_documents                   legal_documents[]
+  message_attachments               message_attachments[]
+  partners                          partners[]
+  payment_proofs                    payment_proofs[]
+  portfolio_item_media              portfolio_item_media[]
+  portfolio_items                   portfolio_items[]
+  service_requests                  service_requests[]
+  team_members                      team_members[]
+  testimonials                      testimonials[]
+  transcripts                       transcripts[]
+  users_users_avatar_file_idTofiles users[]                @relation("users_avatar_file_idTofiles")
+  voice_artists                     voice_artists[]
+  voice_lines                       voice_lines[]
+  voice_samples                     voice_samples[]
+
+  @@index([delete_after], map: "ix_files_delete_after")
+  @@index([project_id], map: "ix_files_project_id")
+  @@index([project_id, kind], map: "ix_files_project_id_kind")
+}
+
+model glossaries {
+  id                                                 String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organisation_id                                    String?          @db.Uuid
+  name                                               String           @db.VarChar(120)
+  source_language_id                                 String           @db.Uuid
+  target_language_id                                 String?          @db.Uuid
+  is_active                                          Boolean          @default(true)
+  created_at                                         DateTime         @default(now()) @db.Timestamptz(6)
+  updated_at                                         DateTime         @default(now()) @db.Timestamptz(6)
+  organisations                                      organisations?   @relation(fields: [organisation_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_glossaries_organisation_id")
+  languages_glossaries_source_language_idTolanguages languages        @relation("glossaries_source_language_idTolanguages", fields: [source_language_id], references: [id], onUpdate: NoAction, map: "fk_glossaries_source_language_id")
+  languages_glossaries_target_language_idTolanguages languages?       @relation("glossaries_target_language_idTolanguages", fields: [target_language_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "fk_glossaries_target_language_id")
+  glossary_terms                                     glossary_terms[]
+
+  @@index([organisation_id], map: "ix_glossaries_organisation_id")
+}
+
+model glossary_terms {
+  id               String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  glossary_id      String     @db.Uuid
+  source_term      String     @db.VarChar(200)
+  target_term      String?    @db.VarChar(200)
+  note             String?
+  do_not_translate Boolean    @default(false)
+  created_at       DateTime   @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime   @default(now()) @db.Timestamptz(6)
+  glossaries       glossaries @relation(fields: [glossary_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_glossary_terms_glossary_id")
+
+  @@unique([glossary_id, source_term], map: "uq_glossary_terms_glossary_id_source_term")
+  @@index([glossary_id], map: "ix_glossary_terms_glossary_id")
+  @@index([source_term(ops: raw("gin_trgm_ops"))], map: "ix_glossary_terms_trgm", type: Gin)
+}
+
+model internal_notes {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  entity_type String   @db.VarChar(20)
+  entity_id   String   @db.Uuid
+  author_id   String   @db.Uuid
+  body        String
+  created_at  DateTime @default(now()) @db.Timestamptz(6)
+  updated_at  DateTime @default(now()) @db.Timestamptz(6)
+  users       users    @relation(fields: [author_id], references: [id], onUpdate: NoAction, map: "fk_internal_notes_author_id")
+
+  @@index([entity_type, entity_id], map: "ix_internal_notes_entity_type_entity_id")
+}
+
+model invoice_items {
+  id                 String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  invoice_id         String            @db.Uuid
+  service_request_id String?           @db.Uuid
+  description        String            @db.VarChar(255)
+  quantity           Decimal           @db.Decimal(12, 3)
+  unit_price         Decimal           @db.Decimal(14, 4)
+  line_total         Decimal           @db.Decimal(14, 2)
+  created_at         DateTime          @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime          @default(now()) @db.Timestamptz(6)
+  invoices           invoices          @relation(fields: [invoice_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_invoice_items_invoice_id")
+  service_requests   service_requests? @relation(fields: [service_request_id], references: [id], onUpdate: NoAction, map: "fk_invoice_items_service_request_id")
+
+  @@index([invoice_id], map: "ix_invoice_items_invoice_id")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model invoices {
+  id                  String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  reference           String                @unique @default(dbgenerated("make_ref('INV'::text, nextval('seq_invoice'::regclass))")) @db.VarChar(20)
+  project_id          String                @db.Uuid
+  quote_id            String?               @db.Uuid
+  organisation_id     String?               @db.Uuid
+  client_user_id      String                @db.Uuid
+  status              String                @default("draft") @db.VarChar(16)
+  currency            String                @db.VarChar(3)
+  subtotal            Decimal               @db.Decimal(14, 2)
+  discount_total      Decimal               @default(0) @db.Decimal(14, 2)
+  tax_total           Decimal               @default(0) @db.Decimal(14, 2)
+  total               Decimal               @db.Decimal(14, 2)
+  amount_paid         Decimal               @default(0) @db.Decimal(14, 2)
+  promo_code_id       String?               @db.Uuid
+  billing_snapshot    Json                  @default("{}")
+  issued_at           DateTime?             @db.Timestamptz(6)
+  due_at              DateTime?             @db.Date
+  paid_at             DateTime?             @db.Timestamptz(6)
+  pdf_file_id         String?               @db.Uuid
+  created_at          DateTime              @default(now()) @db.Timestamptz(6)
+  updated_at          DateTime              @default(now()) @db.Timestamptz(6)
+  invoice_items       invoice_items[]
+  users               users                 @relation(fields: [client_user_id], references: [id], onUpdate: NoAction, map: "fk_invoices_client_user_id")
+  organisations       organisations?        @relation(fields: [organisation_id], references: [id], onUpdate: NoAction, map: "fk_invoices_organisation_id")
+  files               files?                @relation(fields: [pdf_file_id], references: [id], onUpdate: NoAction, map: "fk_invoices_pdf_file_id")
+  projects            projects              @relation(fields: [project_id], references: [id], onUpdate: NoAction, map: "fk_invoices_project_id")
+  promo_codes         promo_codes?          @relation(fields: [promo_code_id], references: [id], onUpdate: NoAction, map: "fk_invoices_promo_code_id")
+  quotes              quotes?               @relation(fields: [quote_id], references: [id], onUpdate: NoAction, map: "fk_invoices_quote_id")
+  payments            payments[]
+  promo_redemptions   promo_redemptions[]
+  wallet_transactions wallet_transactions[]
+
+  @@index([client_user_id], map: "ix_invoices_client_user_id")
+  @@index([due_at], map: "ix_invoices_due_at")
+  @@index([project_id], map: "ix_invoices_project_id")
+  @@index([status], map: "ix_invoices_status")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model languages {
+  id                                                                  String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code                                                                String                   @unique @db.VarChar(8)
+  name                                                                String                   @db.VarChar(60)
+  native_name                                                         String?                  @db.VarChar(60)
+  is_active                                                           Boolean                  @default(true)
+  text_direction                                                      String                   @default("ltr") @db.VarChar(3)
+  sort_order                                                          Int                      @default(0)
+  created_at                                                          DateTime                 @default(now()) @db.Timestamptz(6)
+  updated_at                                                          DateTime                 @default(now()) @db.Timestamptz(6)
+  ai_dataset_items                                                    ai_dataset_items[]
+  ai_datasets                                                         ai_datasets[]
+  glossaries_glossaries_source_language_idTolanguages                 glossaries[]             @relation("glossaries_source_language_idTolanguages")
+  glossaries_glossaries_target_language_idTolanguages                 glossaries[]             @relation("glossaries_target_language_idTolanguages")
+  linguist_skills                                                     linguist_skills[]
+  notification_templates                                              notification_templates[]
+  price_rules_price_rules_source_language_idTolanguages               price_rules[]            @relation("price_rules_source_language_idTolanguages")
+  price_rules_price_rules_target_language_idTolanguages               price_rules[]            @relation("price_rules_target_language_idTolanguages")
+  service_languages_service_languages_source_language_idTolanguages   service_languages[]      @relation("service_languages_source_language_idTolanguages")
+  service_languages_service_languages_target_language_idTolanguages   service_languages[]      @relation("service_languages_target_language_idTolanguages")
+  service_requests_service_requests_source_language_idTolanguages     service_requests[]       @relation("service_requests_source_language_idTolanguages")
+  service_requests_service_requests_target_language_idTolanguages     service_requests[]       @relation("service_requests_target_language_idTolanguages")
+  subtitle_tracks                                                     subtitle_tracks[]
+  transcripts                                                         transcripts[]
+  translation_memory_translation_memory_source_language_idTolanguages translation_memory[]     @relation("translation_memory_source_language_idTolanguages")
+  translation_memory_translation_memory_target_language_idTolanguages translation_memory[]     @relation("translation_memory_target_language_idTolanguages")
+  translation_units_translation_units_source_language_idTolanguages   translation_units[]      @relation("translation_units_source_language_idTolanguages")
+  translation_units_translation_units_target_language_idTolanguages   translation_units[]      @relation("translation_units_target_language_idTolanguages")
+  voice_samples                                                       voice_samples[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model legal_documents {
+  id              String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  doc_type        String            @db.VarChar(14)
+  version         String            @db.VarChar(20)
+  content_file_id String?           @db.Uuid
+  body            String?
+  effective_from  DateTime          @db.Date
+  is_current      Boolean           @default(false)
+  created_at      DateTime          @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime          @default(now()) @db.Timestamptz(6)
+  consent_records consent_records[]
+  files           files?            @relation(fields: [content_file_id], references: [id], onUpdate: NoAction, map: "fk_legal_documents_content_file_id")
+
+  @@unique([doc_type, version], map: "uq_legal_documents_doc_type_version")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model linguist_payouts {
+  id                                        String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  reference                                 String           @unique @default(dbgenerated("make_ref('PO'::text, nextval('seq_payout'::regclass))")) @db.VarChar(20)
+  user_id                                   String           @db.Uuid
+  payout_account_id                         String?          @db.Uuid
+  period_start                              DateTime         @db.Date
+  period_end                                DateTime         @db.Date
+  currency                                  String           @db.VarChar(3)
+  total_amount                              Decimal          @db.Decimal(14, 2)
+  status                                    String           @default("draft") @db.VarChar(10)
+  approved_by                               String?          @db.Uuid
+  paid_at                                   DateTime?        @db.Timestamptz(6)
+  provider_reference                        String?          @db.VarChar(120)
+  created_at                                DateTime         @default(now()) @db.Timestamptz(6)
+  updated_at                                DateTime         @default(now()) @db.Timestamptz(6)
+  users_linguist_payouts_approved_byTousers users?           @relation("linguist_payouts_approved_byTousers", fields: [approved_by], references: [id], onUpdate: NoAction, map: "fk_linguist_payouts_approved_by")
+  payout_accounts                           payout_accounts? @relation(fields: [payout_account_id], references: [id], onUpdate: NoAction, map: "fk_linguist_payouts_payout_account_id")
+  users_linguist_payouts_user_idTousers     users            @relation("linguist_payouts_user_idTousers", fields: [user_id], references: [id], onUpdate: NoAction, map: "fk_linguist_payouts_user_id")
+  payout_items                              payout_items[]
+
+  @@index([status], map: "ix_linguist_payouts_status")
+  @@index([user_id], map: "ix_linguist_payouts_user_id")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model linguist_profiles {
+  id              String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id         String            @unique @db.Uuid
+  bio             String?
+  availability    String            @default("available") @db.VarChar(10)
+  tier            String            @default("standard") @db.VarChar(10)
+  quality_score   Decimal           @default(0) @db.Decimal(3, 2)
+  on_time_rate    Decimal           @default(0) @db.Decimal(5, 2)
+  tasks_completed Int               @default(0)
+  nda_signed_at   DateTime?         @db.Timestamptz(6)
+  contract_ref    String?           @db.VarChar(60)
+  joined_at       DateTime          @default(dbgenerated("CURRENT_DATE")) @db.Date
+  notes           String?
+  created_at      DateTime          @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime          @default(now()) @db.Timestamptz(6)
+  users           users             @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_linguist_profiles_user_id")
+  linguist_skills linguist_skills[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model linguist_skills {
+  id                String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  linguist_id       String            @db.Uuid
+  service_id        String            @db.Uuid
+  language_id       String            @db.Uuid
+  level             String            @default("standard") @db.VarChar(10)
+  rate_override     Decimal?          @db.Decimal(14, 4)
+  created_at        DateTime          @default(now()) @db.Timestamptz(6)
+  updated_at        DateTime          @default(now()) @db.Timestamptz(6)
+  languages         languages         @relation(fields: [language_id], references: [id], onUpdate: NoAction, map: "fk_linguist_skills_language_id")
+  linguist_profiles linguist_profiles @relation(fields: [linguist_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_linguist_skills_linguist_id")
+  services          services          @relation(fields: [service_id], references: [id], onUpdate: NoAction, map: "fk_linguist_skills_service_id")
+
+  @@unique([linguist_id, service_id, language_id], map: "uq_linguist_skills_linguist_id_service_id_language_id")
+  @@index([linguist_id], map: "ix_linguist_skills_linguist_id")
+}
+
+model login_attempts {
+  id             BigInt   @id @default(autoincrement())
+  identifier     String   @db.VarChar(190)
+  user_id        String?  @db.Uuid
+  ip_address     String?  @db.Inet
+  succeeded      Boolean
+  failure_reason String?  @db.VarChar(60)
+  attempted_at   DateTime @default(now()) @db.Timestamptz(6)
+  users          users?   @relation(fields: [user_id], references: [id], onUpdate: NoAction, map: "fk_login_attempts_user_id")
+
+  @@index([attempted_at], map: "ix_login_attempts_attempted_at")
+  @@index([identifier], map: "ix_login_attempts_identifier")
+  @@index([ip_address], map: "ix_login_attempts_ip_address")
+}
+
+model message_attachments {
+  id         BigInt   @id @default(autoincrement())
+  message_id String   @db.Uuid
+  file_id    String   @db.Uuid
+  files      files    @relation(fields: [file_id], references: [id], onUpdate: NoAction, map: "fk_message_attachments_file_id")
+  messages   messages @relation(fields: [message_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_message_attachments_message_id")
+
+  @@index([message_id], map: "ix_message_attachments_message_id")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model messages {
+  id                  String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  conversation_id     String                @db.Uuid
+  sender_id           String?               @db.Uuid
+  message_type        String                @default("user") @db.VarChar(10)
+  channel             String                @default("portal") @db.VarChar(10)
+  body                String
+  reply_to_id         String?               @db.Uuid
+  edited_at           DateTime?             @db.Timestamptz(6)
+  created_at          DateTime              @default(now()) @db.Timestamptz(6)
+  updated_at          DateTime              @default(now()) @db.Timestamptz(6)
+  deleted_at          DateTime?             @db.Timestamptz(6)
+  message_attachments message_attachments[]
+  conversations       conversations         @relation(fields: [conversation_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_messages_conversation_id")
+  messages            messages?             @relation("messagesTomessages", fields: [reply_to_id], references: [id], onUpdate: NoAction, map: "fk_messages_reply_to_id")
+  other_messages      messages[]            @relation("messagesTomessages")
+  users               users?                @relation(fields: [sender_id], references: [id], onUpdate: NoAction, map: "fk_messages_sender_id")
+
+  @@index([conversation_id, created_at], map: "ix_messages_conversation_id_created_at")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model newsletter_subscribers {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email           String    @unique @db.Citext
+  name            String?   @db.VarChar(150)
+  status          String    @default("subscribed") @db.VarChar(12)
+  source          String?   @db.VarChar(40)
+  subscribed_at   DateTime  @default(now()) @db.Timestamptz(6)
+  unsubscribed_at DateTime? @db.Timestamptz(6)
+  created_at      DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime  @default(now()) @db.Timestamptz(6)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model notification_deliveries {
+  id                     String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  notification_id        String?                 @db.Uuid
+  user_id                String?                 @db.Uuid
+  template_id            String?                 @db.Uuid
+  channel                String                  @db.VarChar(10)
+  to_address             String                  @db.VarChar(190)
+  status                 String                  @default("queued") @db.VarChar(10)
+  provider_message_id    String?                 @db.VarChar(120)
+  error                  String?
+  sent_at                DateTime?               @db.Timestamptz(6)
+  created_at             DateTime                @default(now()) @db.Timestamptz(6)
+  updated_at             DateTime                @default(now()) @db.Timestamptz(6)
+  notifications          notifications?          @relation(fields: [notification_id], references: [id], onUpdate: NoAction, map: "fk_notification_deliveries_notification_id")
+  notification_templates notification_templates? @relation(fields: [template_id], references: [id], onUpdate: NoAction, map: "fk_notification_deliveries_template_id")
+  users                  users?                  @relation(fields: [user_id], references: [id], onUpdate: NoAction, map: "fk_notification_deliveries_user_id")
+
+  @@index([notification_id], map: "ix_notification_deliveries_notification_id")
+  @@index([status], map: "ix_notification_deliveries_status")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model notification_preferences {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id    String   @db.Uuid
+  event_type String   @db.VarChar(60)
+  channel    String   @db.VarChar(10)
+  enabled    Boolean  @default(true)
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+  users      users    @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_notification_preferences_user_id")
+
+  @@unique([user_id, event_type, channel], map: "uq_notification_preferences_user_id_event_type_channel")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model notification_templates {
+  id                      String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code                    String                    @db.VarChar(60)
+  channel                 String                    @db.VarChar(10)
+  language_id             String                    @db.Uuid
+  subject                 String?                   @db.VarChar(200)
+  body                    String
+  variables               Json                      @default("[]")
+  whatsapp_template_id    String?                   @db.VarChar(100)
+  version                 Int                       @default(1)
+  is_active               Boolean                   @default(true)
+  created_at              DateTime                  @default(now()) @db.Timestamptz(6)
+  updated_at              DateTime                  @default(now()) @db.Timestamptz(6)
+  notification_deliveries notification_deliveries[]
+  languages               languages                 @relation(fields: [language_id], references: [id], onUpdate: NoAction, map: "fk_notification_templates_language_id")
+
+  @@unique([code, channel, language_id, version], map: "uq_notification_templates_code_channel_language_id_version")
+}
+
+model notifications {
+  id                      String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id                 String                    @db.Uuid
+  event_type              String                    @db.VarChar(60)
+  title                   String                    @db.VarChar(200)
+  body                    String?
+  entity_type             String?                   @db.VarChar(20)
+  entity_id               String?                   @db.Uuid
+  data                    Json                      @default("{}")
+  is_read                 Boolean                   @default(false)
+  read_at                 DateTime?                 @db.Timestamptz(6)
+  created_at              DateTime                  @default(now()) @db.Timestamptz(6)
+  updated_at              DateTime                  @default(now()) @db.Timestamptz(6)
+  notification_deliveries notification_deliveries[]
+  users                   users                     @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_notifications_user_id")
+
+  @@index([user_id, is_read, created_at], map: "ix_notifications_user_id_is_read_created_at")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model organisation_members {
+  id                                           String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organisation_id                              String        @db.Uuid
+  user_id                                      String        @db.Uuid
+  org_role                                     String        @default("member") @db.VarChar(10)
+  status                                       String        @default("active") @db.VarChar(10)
+  invited_by                                   String?       @db.Uuid
+  invited_at                                   DateTime?     @db.Timestamptz(6)
+  joined_at                                    DateTime?     @db.Timestamptz(6)
+  created_at                                   DateTime      @default(now()) @db.Timestamptz(6)
+  updated_at                                   DateTime      @default(now()) @db.Timestamptz(6)
+  users_organisation_members_invited_byTousers users?        @relation("organisation_members_invited_byTousers", fields: [invited_by], references: [id], onUpdate: NoAction, map: "fk_organisation_members_invited_by")
+  organisations                                organisations @relation(fields: [organisation_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_organisation_members_organisation_id")
+  users_organisation_members_user_idTousers    users         @relation("organisation_members_user_idTousers", fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_organisation_members_user_id")
+
+  @@unique([organisation_id, user_id], map: "uq_organisation_members_organisation_id_user_id")
+  @@index([organisation_id], map: "ix_organisation_members_organisation_id")
+  @@index([user_id], map: "ix_organisation_members_user_id")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model organisations {
+  id                                            String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name                                          String                 @db.VarChar(200)
+  org_type                                      String                 @default("company") @db.VarChar(12)
+  registration_no                               String?                @db.VarChar(60)
+  tax_no                                        String?                @db.VarChar(60)
+  billing_email                                 String?                @db.Citext
+  billing_phone                                 String?                @db.VarChar(20)
+  billing_address                               String?
+  country                                       String                 @default("MW") @db.VarChar(2)
+  default_currency                              String                 @default("MWK") @db.VarChar(3)
+  payment_terms_days                            Int                    @default(0)
+  credit_limit                                  Decimal                @default(0) @db.Decimal(14, 2)
+  status                                        String                 @default("active") @db.VarChar(10)
+  owner_user_id                                 String?                @db.Uuid
+  account_manager_id                            String?                @db.Uuid
+  created_at                                    DateTime               @default(now()) @db.Timestamptz(6)
+  updated_at                                    DateTime               @default(now()) @db.Timestamptz(6)
+  deleted_at                                    DateTime?              @db.Timestamptz(6)
+  api_keys                                      api_keys[]
+  glossaries                                    glossaries[]
+  invoices                                      invoices[]
+  organisation_members                          organisation_members[]
+  users_organisations_account_manager_idTousers users?                 @relation("organisations_account_manager_idTousers", fields: [account_manager_id], references: [id], onUpdate: NoAction, map: "fk_organisations_account_manager_id")
+  users_organisations_owner_user_idTousers      users?                 @relation("organisations_owner_user_idTousers", fields: [owner_user_id], references: [id], onUpdate: NoAction, map: "fk_organisations_owner_user_id")
+  projects                                      projects[]
+  style_guides                                  style_guides[]
+  support_tickets                               support_tickets[]
+  translation_memory                            translation_memory[]
+  wallets                                       wallets?
+
+  @@index([name], map: "ix_organisations_name")
+}
+
+model page_sections {
+  id           String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  page_id      String     @db.Uuid
+  section_type String     @db.VarChar(24)
+  content      Json       @default("{}")
+  sort_order   Int        @default(0)
+  is_visible   Boolean    @default(true)
+  created_at   DateTime   @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime   @default(now()) @db.Timestamptz(6)
+  site_pages   site_pages @relation(fields: [page_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_page_sections_page_id")
+
+  @@index([page_id, sort_order], map: "ix_page_sections_page_id_sort_order")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model partners {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name         String    @db.VarChar(150)
+  logo_file_id String?   @db.Uuid
+  website_url  String?
+  partner_type String    @default("client") @db.VarChar(12)
+  consent_at   DateTime? @db.Timestamptz(6)
+  is_visible   Boolean   @default(false)
+  sort_order   Int       @default(0)
+  created_at   DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime  @default(now()) @db.Timestamptz(6)
+  files        files?    @relation(fields: [logo_file_id], references: [id], onUpdate: NoAction, map: "fk_partners_logo_file_id")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model payment_proofs {
+  id                                       String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  payment_id                               String    @db.Uuid
+  file_id                                  String    @db.Uuid
+  submitted_by                             String    @db.Uuid
+  status                                   String    @default("pending") @db.VarChar(10)
+  reviewed_by                              String?   @db.Uuid
+  reviewed_at                              DateTime? @db.Timestamptz(6)
+  reject_reason                            String?
+  created_at                               DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at                               DateTime  @default(now()) @db.Timestamptz(6)
+  files                                    files     @relation(fields: [file_id], references: [id], onUpdate: NoAction, map: "fk_payment_proofs_file_id")
+  payments                                 payments  @relation(fields: [payment_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_payment_proofs_payment_id")
+  users_payment_proofs_reviewed_byTousers  users?    @relation("payment_proofs_reviewed_byTousers", fields: [reviewed_by], references: [id], onUpdate: NoAction, map: "fk_payment_proofs_reviewed_by")
+  users_payment_proofs_submitted_byTousers users     @relation("payment_proofs_submitted_byTousers", fields: [submitted_by], references: [id], onUpdate: NoAction, map: "fk_payment_proofs_submitted_by")
+
+  @@index([payment_id], map: "ix_payment_proofs_payment_id")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model payments {
+  id                                   String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  reference                            String                @unique @default(dbgenerated("make_ref('PAY'::text, nextval('seq_payment'::regclass))")) @db.VarChar(20)
+  invoice_id                           String                @db.Uuid
+  client_user_id                       String                @db.Uuid
+  method                               String                @db.VarChar(14)
+  provider                             String?               @db.VarChar(40)
+  provider_reference                   String?               @unique @db.VarChar(120)
+  idempotency_key                      String                @unique @db.VarChar(80)
+  amount                               Decimal               @db.Decimal(14, 2)
+  currency                             String                @db.VarChar(3)
+  status                               String                @default("initiated") @db.VarChar(10)
+  payer_phone                          String?               @db.VarChar(20)
+  initiated_at                         DateTime              @default(now()) @db.Timestamptz(6)
+  confirmed_at                         DateTime?             @db.Timestamptz(6)
+  confirmed_by                         String?               @db.Uuid
+  failure_reason                       String?
+  provider_response                    Json                  @default("{}")
+  created_at                           DateTime              @default(now()) @db.Timestamptz(6)
+  updated_at                           DateTime              @default(now()) @db.Timestamptz(6)
+  payment_proofs                       payment_proofs[]
+  users_payments_client_user_idTousers users                 @relation("payments_client_user_idTousers", fields: [client_user_id], references: [id], onUpdate: NoAction, map: "fk_payments_client_user_id")
+  users_payments_confirmed_byTousers   users?                @relation("payments_confirmed_byTousers", fields: [confirmed_by], references: [id], onUpdate: NoAction, map: "fk_payments_confirmed_by")
+  invoices                             invoices              @relation(fields: [invoice_id], references: [id], onUpdate: NoAction, map: "fk_payments_invoice_id")
+  refunds                              refunds[]
+  wallet_transactions                  wallet_transactions[]
+
+  @@index([invoice_id], map: "ix_payments_invoice_id")
+  @@index([invoice_id, status], map: "ix_payments_invoice_id_status")
+  @@index([status], map: "ix_payments_status")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model payout_accounts {
+  id               String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id          String             @db.Uuid
+  method           String             @db.VarChar(14)
+  account_name     String             @db.VarChar(150)
+  account_ref_enc  String
+  bank_name        String?            @db.VarChar(100)
+  is_default       Boolean            @default(false)
+  verified_at      DateTime?          @db.Timestamptz(6)
+  created_at       DateTime           @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime           @default(now()) @db.Timestamptz(6)
+  deleted_at       DateTime?          @db.Timestamptz(6)
+  linguist_payouts linguist_payouts[]
+  users            users              @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_payout_accounts_user_id")
+
+  @@index([user_id], map: "ix_payout_accounts_user_id")
+}
+
+model payout_items {
+  id               String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  payout_id        String           @db.Uuid
+  task_id          String           @unique @db.Uuid
+  amount           Decimal          @db.Decimal(14, 2)
+  created_at       DateTime         @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime         @default(now()) @db.Timestamptz(6)
+  linguist_payouts linguist_payouts @relation(fields: [payout_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_payout_items_payout_id")
+  tasks            tasks            @relation(fields: [task_id], references: [id], onUpdate: NoAction, map: "fk_payout_items_task_id")
+
+  @@index([payout_id], map: "ix_payout_items_payout_id")
+}
+
+model permissions {
+  id               String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code             String             @unique @db.VarChar(80)
+  module           String             @db.VarChar(40)
+  action           String             @db.VarChar(40)
+  description      String?
+  is_sensitive     Boolean            @default(false)
+  created_at       DateTime           @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime           @default(now()) @db.Timestamptz(6)
+  role_permissions role_permissions[]
+
+  @@unique([module, action], map: "uq_permissions_module_action")
+  @@index([module], map: "ix_permissions_module")
+}
+
+model portfolio_item_media {
+  id                String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  portfolio_item_id String          @db.Uuid
+  file_id           String          @db.Uuid
+  caption           Json            @default("{}")
+  sort_order        Int             @default(0)
+  created_at        DateTime        @default(now()) @db.Timestamptz(6)
+  updated_at        DateTime        @default(now()) @db.Timestamptz(6)
+  files             files           @relation(fields: [file_id], references: [id], onUpdate: NoAction, map: "fk_portfolio_item_media_file_id")
+  portfolio_items   portfolio_items @relation(fields: [portfolio_item_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_portfolio_item_media_portfolio_item_id")
+
+  @@index([portfolio_item_id], map: "ix_portfolio_item_media_portfolio_item_id")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model portfolio_items {
+  id                   String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slug                 String                 @unique @db.VarChar(120)
+  title                Json
+  summary              Json                   @default("{}")
+  body                 Json                   @default("{}")
+  service_id           String?                @db.Uuid
+  sector               String?                @db.VarChar(40)
+  languages            Json                   @default("[]")
+  client_name          String?                @db.VarChar(150)
+  year                 Int?                   @db.SmallInt
+  cover_file_id        String?                @db.Uuid
+  project_id           String?                @db.Uuid
+  consent_status       String                 @default("pending") @db.VarChar(16)
+  consent_record_id    String?                @db.Uuid
+  is_featured          Boolean                @default(false)
+  status               String                 @default("draft") @db.VarChar(10)
+  sort_order           Int                    @default(0)
+  created_at           DateTime               @default(now()) @db.Timestamptz(6)
+  updated_at           DateTime               @default(now()) @db.Timestamptz(6)
+  portfolio_item_media portfolio_item_media[]
+  consent_records      consent_records?       @relation(fields: [consent_record_id], references: [id], onUpdate: NoAction, map: "fk_portfolio_items_consent_record_id")
+  files                files?                 @relation(fields: [cover_file_id], references: [id], onUpdate: NoAction, map: "fk_portfolio_items_cover_file_id")
+  projects             projects?              @relation(fields: [project_id], references: [id], onUpdate: NoAction, map: "fk_portfolio_items_project_id")
+  services             services?              @relation(fields: [service_id], references: [id], onUpdate: NoAction, map: "fk_portfolio_items_service_id")
+  testimonials         testimonials[]
+
+  @@index([service_id], map: "ix_portfolio_items_service_id")
+}
+
+model prepaid_bundles {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name          String    @db.VarChar(100)
+  service_id    String?   @db.Uuid
+  units         Decimal?  @db.Decimal(12, 2)
+  price         Decimal   @db.Decimal(14, 2)
+  currency      String    @db.VarChar(3)
+  validity_days Int?
+  is_active     Boolean   @default(true)
+  created_at    DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime  @default(now()) @db.Timestamptz(6)
+  services      services? @relation(fields: [service_id], references: [id], onUpdate: NoAction, map: "fk_prepaid_bundles_service_id")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model price_modifiers {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code          String    @unique @db.VarChar(40)
+  name          String    @db.VarChar(100)
+  service_id    String?   @db.Uuid
+  modifier_type String    @db.VarChar(16)
+  value         Decimal   @db.Decimal(12, 4)
+  condition     Json      @default("{}")
+  is_active     Boolean   @default(true)
+  created_at    DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime  @default(now()) @db.Timestamptz(6)
+  services      services? @relation(fields: [service_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_price_modifiers_service_id")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model price_rules {
+  id                                                  String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  service_id                                          String     @db.Uuid
+  source_language_id                                  String?    @db.Uuid
+  target_language_id                                  String?    @db.Uuid
+  currency                                            String     @db.VarChar(3)
+  unit_price                                          Decimal    @db.Decimal(14, 4)
+  min_charge                                          Decimal    @default(0) @db.Decimal(14, 2)
+  effective_from                                      DateTime   @default(dbgenerated("CURRENT_DATE")) @db.Date
+  effective_to                                        DateTime?  @db.Date
+  is_active                                           Boolean    @default(true)
+  created_by                                          String?    @db.Uuid
+  created_at                                          DateTime   @default(now()) @db.Timestamptz(6)
+  updated_at                                          DateTime   @default(now()) @db.Timestamptz(6)
+  users                                               users?     @relation(fields: [created_by], references: [id], onUpdate: NoAction, map: "fk_price_rules_created_by")
+  services                                            services   @relation(fields: [service_id], references: [id], onUpdate: NoAction, map: "fk_price_rules_service_id")
+  languages_price_rules_source_language_idTolanguages languages? @relation("price_rules_source_language_idTolanguages", fields: [source_language_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "fk_price_rules_source_language_id")
+  languages_price_rules_target_language_idTolanguages languages? @relation("price_rules_target_language_idTolanguages", fields: [target_language_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "fk_price_rules_target_language_id")
+
+  @@index([service_id], map: "ix_price_rules_service_id")
+  @@index([service_id, source_language_id, target_language_id, currency], map: "ix_price_rules_service_id_source_language_id_target_language")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model projects {
+  id                                        String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  reference                                 String                @unique @default(dbgenerated("make_ref('PRJ'::text, nextval('seq_project'::regclass))")) @db.VarChar(20)
+  organisation_id                           String?               @db.Uuid
+  client_user_id                            String                @db.Uuid
+  title                                     String                @db.VarChar(200)
+  description                               String?
+  purpose                                   String?               @db.VarChar(20)
+  status                                    String                @default("draft") @db.VarChar(20)
+  deadline_at                               DateTime?             @db.Timestamptz(6)
+  is_confidential                           Boolean               @default(false)
+  contact_preference                        String                @default("email") @db.VarChar(10)
+  source                                    String                @default("web") @db.VarChar(10)
+  currency                                  String                @default("MWK") @db.VarChar(3)
+  total_amount                              Decimal               @default(0) @db.Decimal(14, 2)
+  assigned_officer_id                       String?               @db.Uuid
+  submitted_at                              DateTime?             @db.Timestamptz(6)
+  completed_at                              DateTime?             @db.Timestamptz(6)
+  cancelled_at                              DateTime?             @db.Timestamptz(6)
+  cancel_reason                             String?
+  created_at                                DateTime              @default(now()) @db.Timestamptz(6)
+  updated_at                                DateTime              @default(now()) @db.Timestamptz(6)
+  deleted_at                                DateTime?             @db.Timestamptz(6)
+  consent_records                           consent_records[]
+  conversations                             conversations[]
+  enquiries                                 enquiries[]
+  files                                     files[]
+  invoices                                  invoices[]
+  portfolio_items                           portfolio_items[]
+  users_projects_assigned_officer_idTousers users?                @relation("projects_assigned_officer_idTousers", fields: [assigned_officer_id], references: [id], onUpdate: NoAction, map: "fk_projects_assigned_officer_id")
+  users_projects_client_user_idTousers      users                 @relation("projects_client_user_idTousers", fields: [client_user_id], references: [id], onUpdate: NoAction, map: "fk_projects_client_user_id")
+  organisations                             organisations?        @relation(fields: [organisation_id], references: [id], onUpdate: NoAction, map: "fk_projects_organisation_id")
+  quotes                                    quotes[]
+  service_requests                          service_requests[]
+  support_tickets                           support_tickets[]
+  wallet_transactions                       wallet_transactions[]
+
+  @@index([assigned_officer_id], map: "ix_projects_assigned_officer_id")
+  @@index([client_user_id], map: "ix_projects_client_user_id")
+  @@index([client_user_id, status], map: "ix_projects_client_user_id_status")
+  @@index([organisation_id], map: "ix_projects_organisation_id")
+  @@index([status], map: "ix_projects_status")
+  @@index([status, deadline_at], map: "ix_projects_status_deadline_at")
+  @@index([title(ops: raw("gin_trgm_ops"))], map: "ix_projects_title_trgm", type: Gin)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model promo_codes {
+  id                String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code              String              @unique @db.VarChar(30)
+  description       String?
+  discount_type     String              @db.VarChar(10)
+  discount_value    Decimal             @db.Decimal(12, 2)
+  currency          String?             @db.VarChar(3)
+  min_order         Decimal             @default(0) @db.Decimal(14, 2)
+  max_uses          Int?
+  used_count        Int                 @default(0)
+  valid_from        DateTime?           @db.Timestamptz(6)
+  valid_to          DateTime?           @db.Timestamptz(6)
+  applies_to        Json                @default("{}")
+  is_active         Boolean             @default(true)
+  created_at        DateTime            @default(now()) @db.Timestamptz(6)
+  updated_at        DateTime            @default(now()) @db.Timestamptz(6)
+  invoices          invoices[]
+  promo_redemptions promo_redemptions[]
+}
+
+model promo_redemptions {
+  id              String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  promo_code_id   String      @db.Uuid
+  invoice_id      String      @db.Uuid
+  user_id         String      @db.Uuid
+  discount_amount Decimal     @db.Decimal(14, 2)
+  redeemed_at     DateTime    @default(now()) @db.Timestamptz(6)
+  created_at      DateTime    @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime    @default(now()) @db.Timestamptz(6)
+  invoices        invoices    @relation(fields: [invoice_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_promo_redemptions_invoice_id")
+  promo_codes     promo_codes @relation(fields: [promo_code_id], references: [id], onUpdate: NoAction, map: "fk_promo_redemptions_promo_code_id")
+  users           users       @relation(fields: [user_id], references: [id], onUpdate: NoAction, map: "fk_promo_redemptions_user_id")
+
+  @@unique([promo_code_id, invoice_id], map: "uq_promo_redemptions_promo_code_id_invoice_id")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model quality_reviews {
+  id                       String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  task_id                  String                     @db.Uuid
+  deliverable_id           String?                    @db.Uuid
+  reviewer_id              String                     @db.Uuid
+  accuracy_score           Int?                       @db.SmallInt
+  decision                 String                     @db.VarChar(10)
+  comments                 String?
+  reviewed_at              DateTime                   @default(now()) @db.Timestamptz(6)
+  created_at               DateTime                   @default(now()) @db.Timestamptz(6)
+  updated_at               DateTime                   @default(now()) @db.Timestamptz(6)
+  deliverables             deliverables?              @relation(fields: [deliverable_id], references: [id], onUpdate: NoAction, map: "fk_quality_reviews_deliverable_id")
+  users                    users                      @relation(fields: [reviewer_id], references: [id], onUpdate: NoAction, map: "fk_quality_reviews_reviewer_id")
+  tasks                    tasks                      @relation(fields: [task_id], references: [id], onUpdate: NoAction, map: "fk_quality_reviews_task_id")
+  review_checklist_results review_checklist_results[]
+
+  @@index([reviewer_id], map: "ix_quality_reviews_reviewer_id")
+  @@index([task_id], map: "ix_quality_reviews_task_id")
+}
+
+model quote_items {
+  id                 String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  quote_id           String            @db.Uuid
+  service_request_id String?           @db.Uuid
+  description        String            @db.VarChar(255)
+  quantity           Decimal           @db.Decimal(12, 3)
+  unit               String            @db.VarChar(16)
+  unit_price         Decimal           @db.Decimal(14, 4)
+  modifiers          Json              @default("[]")
+  line_total         Decimal           @db.Decimal(14, 2)
+  sort_order         Int               @default(0)
+  created_at         DateTime          @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime          @default(now()) @db.Timestamptz(6)
+  quotes             quotes            @relation(fields: [quote_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_quote_items_quote_id")
+  service_requests   service_requests? @relation(fields: [service_request_id], references: [id], onUpdate: NoAction, map: "fk_quote_items_service_request_id")
+
+  @@index([quote_id], map: "ix_quote_items_quote_id")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model quotes {
+  id                              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  reference                       String        @unique @default(dbgenerated("make_ref('QUO'::text, nextval('seq_quote'::regclass))")) @db.VarChar(20)
+  project_id                      String        @db.Uuid
+  version                         Int           @default(1)
+  status                          String        @default("draft") @db.VarChar(12)
+  currency                        String        @db.VarChar(3)
+  subtotal                        Decimal       @default(0) @db.Decimal(14, 2)
+  discount_total                  Decimal       @default(0) @db.Decimal(14, 2)
+  tax_total                       Decimal       @default(0) @db.Decimal(14, 2)
+  total                           Decimal       @default(0) @db.Decimal(14, 2)
+  valid_until                     DateTime?     @db.Date
+  prepared_by                     String?       @db.Uuid
+  sent_at                         DateTime?     @db.Timestamptz(6)
+  accepted_at                     DateTime?     @db.Timestamptz(6)
+  accepted_by                     String?       @db.Uuid
+  terms_version                   String?       @db.VarChar(20)
+  notes                           String?
+  created_at                      DateTime      @default(now()) @db.Timestamptz(6)
+  updated_at                      DateTime      @default(now()) @db.Timestamptz(6)
+  invoices                        invoices[]
+  quote_items                     quote_items[]
+  users_quotes_accepted_byTousers users?        @relation("quotes_accepted_byTousers", fields: [accepted_by], references: [id], onUpdate: NoAction, map: "fk_quotes_accepted_by")
+  users_quotes_prepared_byTousers users?        @relation("quotes_prepared_byTousers", fields: [prepared_by], references: [id], onUpdate: NoAction, map: "fk_quotes_prepared_by")
+  projects                        projects      @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_quotes_project_id")
+
+  @@unique([project_id, version], map: "uq_quotes_project_id_version")
+  @@index([project_id], map: "ix_quotes_project_id")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model refunds {
+  id                                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  payment_id                        String    @db.Uuid
+  amount                            Decimal   @db.Decimal(14, 2)
+  reason                            String
+  status                            String    @default("requested") @db.VarChar(10)
+  requested_by                      String    @db.Uuid
+  approved_by                       String?   @db.Uuid
+  processed_at                      DateTime? @db.Timestamptz(6)
+  provider_reference                String?   @db.VarChar(120)
+  created_at                        DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at                        DateTime  @default(now()) @db.Timestamptz(6)
+  users_refunds_approved_byTousers  users?    @relation("refunds_approved_byTousers", fields: [approved_by], references: [id], onUpdate: NoAction, map: "fk_refunds_approved_by")
+  payments                          payments  @relation(fields: [payment_id], references: [id], onUpdate: NoAction, map: "fk_refunds_payment_id")
+  users_refunds_requested_byTousers users     @relation("refunds_requested_byTousers", fields: [requested_by], references: [id], onUpdate: NoAction, map: "fk_refunds_requested_by")
+
+  @@index([payment_id], map: "ix_refunds_payment_id")
+}
+
+model review_checklist_results {
+  id                         String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  review_id                  String                     @db.Uuid
+  template_id                String                     @db.Uuid
+  passed                     Boolean
+  note                       String?
+  created_at                 DateTime                   @default(now()) @db.Timestamptz(6)
+  updated_at                 DateTime                   @default(now()) @db.Timestamptz(6)
+  quality_reviews            quality_reviews            @relation(fields: [review_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_review_checklist_results_review_id")
+  review_checklist_templates review_checklist_templates @relation(fields: [template_id], references: [id], onUpdate: NoAction, map: "fk_review_checklist_results_template_id")
+
+  @@unique([review_id, template_id], map: "uq_review_checklist_results_review_id_template_id")
+  @@index([review_id], map: "ix_review_checklist_results_review_id")
+}
+
+model review_checklist_templates {
+  id                       String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  service_id               String                     @db.Uuid
+  label                    String                     @db.VarChar(150)
+  sort_order               Int                        @default(0)
+  is_active                Boolean                    @default(true)
+  created_at               DateTime                   @default(now()) @db.Timestamptz(6)
+  updated_at               DateTime                   @default(now()) @db.Timestamptz(6)
+  review_checklist_results review_checklist_results[]
+  services                 services                   @relation(fields: [service_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_review_checklist_templates_service_id")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model revision_comments {
+  id                  String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  revision_request_id String            @db.Uuid
+  author_id           String            @db.Uuid
+  anchor_type         String            @default("general") @db.VarChar(10)
+  anchor_ms           BigInt?
+  anchor_ref          String?           @db.Uuid
+  comment             String
+  is_resolved         Boolean           @default(false)
+  created_at          DateTime          @default(now()) @db.Timestamptz(6)
+  updated_at          DateTime          @default(now()) @db.Timestamptz(6)
+  users               users             @relation(fields: [author_id], references: [id], onUpdate: NoAction, map: "fk_revision_comments_author_id")
+  revision_requests   revision_requests @relation(fields: [revision_request_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_revision_comments_revision_request_id")
+
+  @@index([revision_request_id], map: "ix_revision_comments_revision_request_id")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model revision_requests {
+  id                                          String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  deliverable_id                              String              @db.Uuid
+  requested_by                                String              @db.Uuid
+  reason_type                                 String              @default("error") @db.VarChar(10)
+  is_billable                                 Boolean             @default(false)
+  status                                      String              @default("open") @db.VarChar(12)
+  summary                                     String?
+  resolved_at                                 DateTime?           @db.Timestamptz(6)
+  resolved_by                                 String?             @db.Uuid
+  created_at                                  DateTime            @default(now()) @db.Timestamptz(6)
+  updated_at                                  DateTime            @default(now()) @db.Timestamptz(6)
+  revision_comments                           revision_comments[]
+  deliverables                                deliverables        @relation(fields: [deliverable_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_revision_requests_deliverable_id")
+  users_revision_requests_requested_byTousers users               @relation("revision_requests_requested_byTousers", fields: [requested_by], references: [id], onUpdate: NoAction, map: "fk_revision_requests_requested_by")
+  users_revision_requests_resolved_byTousers  users?              @relation("revision_requests_resolved_byTousers", fields: [resolved_by], references: [id], onUpdate: NoAction, map: "fk_revision_requests_resolved_by")
+
+  @@index([deliverable_id], map: "ix_revision_requests_deliverable_id")
+  @@index([status], map: "ix_revision_requests_status")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model role_permissions {
+  role_id       String      @db.Uuid
+  permission_id String      @db.Uuid
+  scope         String      @default("all") @db.VarChar(10)
+  permissions   permissions @relation(fields: [permission_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_role_permissions_permission_id")
+  roles         roles       @relation(fields: [role_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_role_permissions_role_id")
+
+  @@id([role_id, permission_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model roles {
+  id               String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name             String             @unique @db.VarChar(60)
+  slug             String             @unique @db.VarChar(60)
+  description      String?
+  is_system        Boolean            @default(false)
+  applies_to       String             @default("staff") @db.VarChar(10)
+  sort_order       Int                @default(0)
+  created_at       DateTime           @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime           @default(now()) @db.Timestamptz(6)
+  role_permissions role_permissions[]
+  user_roles       user_roles[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model saved_views {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id    String   @db.Uuid
+  view_scope String   @db.VarChar(16)
+  name       String   @db.VarChar(80)
+  filters    Json
+  is_shared  Boolean  @default(false)
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+  users      users    @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_saved_views_user_id")
+
+  @@index([user_id], map: "ix_saved_views_user_id")
+}
+
+model service_languages {
+  id                                                        String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  service_id                                                String     @db.Uuid
+  source_language_id                                        String     @db.Uuid
+  target_language_id                                        String?    @db.Uuid
+  is_active                                                 Boolean    @default(true)
+  created_at                                                DateTime   @default(now()) @db.Timestamptz(6)
+  updated_at                                                DateTime   @default(now()) @db.Timestamptz(6)
+  services                                                  services   @relation(fields: [service_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_service_languages_service_id")
+  languages_service_languages_source_language_idTolanguages languages  @relation("service_languages_source_language_idTolanguages", fields: [source_language_id], references: [id], onUpdate: NoAction, map: "fk_service_languages_source_language_id")
+  languages_service_languages_target_language_idTolanguages languages? @relation("service_languages_target_language_idTolanguages", fields: [target_language_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "fk_service_languages_target_language_id")
+
+  @@unique([service_id, source_language_id, target_language_id], map: "uq_service_languages_service_id_source_language_id_t_c0ff8b37")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model service_requests {
+  id                                                       String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  reference                                                String              @unique @default(dbgenerated("make_ref('REQ'::text, nextval('seq_request'::regclass))")) @db.VarChar(20)
+  project_id                                               String              @db.Uuid
+  service_id                                               String              @db.Uuid
+  file_id                                                  String?             @db.Uuid
+  source_language_id                                       String?             @db.Uuid
+  target_language_id                                       String?             @db.Uuid
+  options                                                  Json                @default("{}")
+  turnaround_id                                            String?             @db.Uuid
+  status                                                   String              @default("submitted") @db.VarChar(20)
+  priority                                                 String              @default("normal") @db.VarChar(8)
+  difficulty                                               String              @default("normal") @db.VarChar(10)
+  quantity                                                 Decimal             @default(0) @db.Decimal(12, 3)
+  unit                                                     String              @db.VarChar(16)
+  unit_price                                               Decimal             @default(0) @db.Decimal(14, 4)
+  line_total                                               Decimal             @default(0) @db.Decimal(14, 2)
+  currency                                                 String              @default("MWK") @db.VarChar(3)
+  due_at                                                   DateTime?           @db.Timestamptz(6)
+  assigned_officer_id                                      String?             @db.Uuid
+  client_notes                                             String?
+  estimated_by_system                                      Boolean             @default(true)
+  created_at                                               DateTime            @default(now()) @db.Timestamptz(6)
+  updated_at                                               DateTime            @default(now()) @db.Timestamptz(6)
+  ai_jobs                                                  ai_jobs[]
+  deliverables                                             deliverables[]
+  invoice_items                                            invoice_items[]
+  quote_items                                              quote_items[]
+  users                                                    users?              @relation(fields: [assigned_officer_id], references: [id], onUpdate: NoAction, map: "fk_service_requests_assigned_officer_id")
+  files                                                    files?              @relation(fields: [file_id], references: [id], onUpdate: NoAction, map: "fk_service_requests_file_id")
+  projects                                                 projects            @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_service_requests_project_id")
+  services                                                 services            @relation(fields: [service_id], references: [id], onUpdate: NoAction, map: "fk_service_requests_service_id")
+  languages_service_requests_source_language_idTolanguages languages?          @relation("service_requests_source_language_idTolanguages", fields: [source_language_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "fk_service_requests_source_language_id")
+  languages_service_requests_target_language_idTolanguages languages?          @relation("service_requests_target_language_idTolanguages", fields: [target_language_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "fk_service_requests_target_language_id")
+  turnaround_options                                       turnaround_options? @relation(fields: [turnaround_id], references: [id], onUpdate: NoAction, map: "fk_service_requests_turnaround_id")
+  subtitle_tracks                                          subtitle_tracks[]
+  tasks                                                    tasks[]
+  transcripts                                              transcripts[]
+  translation_units                                        translation_units[]
+  voice_lines                                              voice_lines[]
+
+  @@index([assigned_officer_id], map: "ix_service_requests_assigned_officer_id")
+  @@index([assigned_officer_id, status], map: "ix_service_requests_assigned_officer_id_status")
+  @@index([due_at], map: "ix_service_requests_due_at")
+  @@index([project_id], map: "ix_service_requests_project_id")
+  @@index([service_id], map: "ix_service_requests_service_id")
+  @@index([service_id, status], map: "ix_service_requests_service_id_status")
+  @@index([status], map: "ix_service_requests_status")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model services {
+  id                         String                       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code                       String                       @unique @db.VarChar(30)
+  name                       String                       @db.VarChar(80)
+  description                String?
+  unit                       String                       @db.VarChar(16)
+  options_schema             Json                         @default("{}")
+  is_active                  Boolean                      @default(true)
+  sort_order                 Int                          @default(0)
+  created_at                 DateTime                     @default(now()) @db.Timestamptz(6)
+  updated_at                 DateTime                     @default(now()) @db.Timestamptz(6)
+  linguist_skills            linguist_skills[]
+  portfolio_items            portfolio_items[]
+  prepaid_bundles            prepaid_bundles[]
+  price_modifiers            price_modifiers[]
+  price_rules                price_rules[]
+  review_checklist_templates review_checklist_templates[]
+  service_languages          service_languages[]
+  service_requests           service_requests[]
+  style_guides               style_guides[]
+  turnaround_options         turnaround_options[]
+}
+
+model settings {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  setting_key String   @unique @db.VarChar(80)
+  value       Json
+  category    String   @db.VarChar(30)
+  description String?
+  updated_by  String?  @db.Uuid
+  created_at  DateTime @default(now()) @db.Timestamptz(6)
+  updated_at  DateTime @default(now()) @db.Timestamptz(6)
+  users       users?   @relation(fields: [updated_by], references: [id], onUpdate: NoAction, map: "fk_settings_updated_by")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model site_pages {
+  id            String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slug          String          @unique @db.VarChar(120)
+  page_type     String          @default("custom") @db.VarChar(12)
+  title         Json
+  seo           Json            @default("{}")
+  status        String          @default("draft") @db.VarChar(10)
+  published_at  DateTime?       @db.Timestamptz(6)
+  updated_by    String?         @db.Uuid
+  created_at    DateTime        @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime        @default(now()) @db.Timestamptz(6)
+  page_sections page_sections[]
+  users         users?          @relation(fields: [updated_by], references: [id], onUpdate: NoAction, map: "fk_site_pages_updated_by")
+}
+
+model site_stats {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  stat_key     String   @unique @db.VarChar(40)
+  label        Json
+  value_number Decimal  @db.Decimal(14, 2)
+  is_automatic Boolean  @default(false)
+  created_at   DateTime @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime @default(now()) @db.Timestamptz(6)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model status_history {
+  id          BigInt   @id @default(autoincrement())
+  entity_type String   @db.VarChar(20)
+  entity_id   String   @db.Uuid
+  from_status String?  @db.VarChar(24)
+  to_status   String   @db.VarChar(24)
+  changed_by  String?  @db.Uuid
+  reason      String?
+  changed_at  DateTime @default(now()) @db.Timestamptz(6)
+  users       users?   @relation(fields: [changed_by], references: [id], onUpdate: NoAction, map: "fk_status_history_changed_by")
+
+  @@index([entity_type, entity_id, changed_at], map: "ix_status_history_entity_type_entity_id_changed_at")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model style_guides {
+  id              String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  scope           String         @default("global") @db.VarChar(12)
+  organisation_id String?        @db.Uuid
+  service_id      String?        @db.Uuid
+  title           String         @db.VarChar(150)
+  content         String
+  version         Int            @default(1)
+  is_active       Boolean        @default(true)
+  updated_by      String?        @db.Uuid
+  created_at      DateTime       @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime       @default(now()) @db.Timestamptz(6)
+  organisations   organisations? @relation(fields: [organisation_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_style_guides_organisation_id")
+  services        services?      @relation(fields: [service_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_style_guides_service_id")
+  users           users?         @relation(fields: [updated_by], references: [id], onUpdate: NoAction, map: "fk_style_guides_updated_by")
+
+  @@index([organisation_id], map: "ix_style_guides_organisation_id")
+}
+
+model subtitle_cues {
+  id                String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  track_id          String          @db.Uuid
+  seq               Int
+  start_ms          BigInt
+  end_ms            BigInt
+  text              String
+  char_count        Int             @db.SmallInt
+  reading_speed_cps Decimal?        @db.Decimal(5, 2)
+  warnings          Json            @default("[]")
+  created_at        DateTime        @default(now()) @db.Timestamptz(6)
+  updated_at        DateTime        @default(now()) @db.Timestamptz(6)
+  subtitle_tracks   subtitle_tracks @relation(fields: [track_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_subtitle_cues_track_id")
+
+  @@unique([track_id, seq], map: "uq_subtitle_cues_track_id_seq")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model subtitle_tracks {
+  id                 String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  service_request_id String           @db.Uuid
+  language_id        String           @db.Uuid
+  track_type         String           @default("subtitles") @db.VarChar(10)
+  format             String           @default("srt") @db.VarChar(10)
+  version            Int              @default(1)
+  status             String           @default("draft") @db.VarChar(12)
+  frame_rate         Decimal?         @db.Decimal(6, 3)
+  style_config       Json             @default("{}")
+  created_at         DateTime         @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime         @default(now()) @db.Timestamptz(6)
+  subtitle_cues      subtitle_cues[]
+  languages          languages        @relation(fields: [language_id], references: [id], onUpdate: NoAction, map: "fk_subtitle_tracks_language_id")
+  service_requests   service_requests @relation(fields: [service_request_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_subtitle_tracks_service_request_id")
+
+  @@unique([service_request_id, language_id, version, track_type], map: "uq_subtitle_tracks_service_request_id_language_id_ve_e2c47930")
+  @@index([service_request_id], map: "ix_subtitle_tracks_service_request_id")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model support_tickets {
+  id                                       String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  reference                                String          @unique @default(dbgenerated("make_ref('TCK'::text, nextval('seq_ticket'::regclass))")) @db.VarChar(20)
+  user_id                                  String?         @db.Uuid
+  organisation_id                          String?         @db.Uuid
+  project_id                               String?         @db.Uuid
+  subject                                  String          @db.VarChar(200)
+  description                              String
+  category                                 String          @default("other") @db.VarChar(20)
+  priority                                 String          @default("normal") @db.VarChar(8)
+  status                                   String          @default("open") @db.VarChar(12)
+  source                                   String          @default("portal") @db.VarChar(10)
+  assigned_to                              String?         @db.Uuid
+  first_response_due_at                    DateTime?       @db.Timestamptz(6)
+  first_responded_at                       DateTime?       @db.Timestamptz(6)
+  resolved_at                              DateTime?       @db.Timestamptz(6)
+  satisfaction_rating                      Int?            @db.SmallInt
+  created_at                               DateTime        @default(now()) @db.Timestamptz(6)
+  updated_at                               DateTime        @default(now()) @db.Timestamptz(6)
+  conversations                            conversations[]
+  users_support_tickets_assigned_toTousers users?          @relation("support_tickets_assigned_toTousers", fields: [assigned_to], references: [id], onUpdate: NoAction, map: "fk_support_tickets_assigned_to")
+  organisations                            organisations?  @relation(fields: [organisation_id], references: [id], onUpdate: NoAction, map: "fk_support_tickets_organisation_id")
+  projects                                 projects?       @relation(fields: [project_id], references: [id], onUpdate: NoAction, map: "fk_support_tickets_project_id")
+  users_support_tickets_user_idTousers     users?          @relation("support_tickets_user_idTousers", fields: [user_id], references: [id], onUpdate: NoAction, map: "fk_support_tickets_user_id")
+
+  @@index([assigned_to], map: "ix_support_tickets_assigned_to")
+  @@index([status], map: "ix_support_tickets_status")
+  @@index([user_id], map: "ix_support_tickets_user_id")
+}
+
+model tags {
+  id          String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name        String        @unique @db.VarChar(50)
+  colour      String        @default("#1E6B45") @db.VarChar(7)
+  created_at  DateTime      @default(now()) @db.Timestamptz(6)
+  updated_at  DateTime      @default(now()) @db.Timestamptz(6)
+  entity_tags entity_tags[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model tasks {
+  id                 String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  reference          String            @unique @default(dbgenerated("make_ref('TSK'::text, nextval('seq_task'::regclass))")) @db.VarChar(20)
+  service_request_id String            @db.Uuid
+  task_type          String            @db.VarChar(20)
+  sequence           Int               @default(1)
+  assignee_id        String?           @db.Uuid
+  status             String            @default("queued") @db.VarChar(12)
+  due_at             DateTime?         @db.Timestamptz(6)
+  instructions       String?
+  pay_unit           String?           @db.VarChar(16)
+  pay_rate           Decimal?          @db.Decimal(14, 4)
+  pay_amount         Decimal?          @db.Decimal(14, 2)
+  currency           String            @default("MWK") @db.VarChar(3)
+  assigned_at        DateTime?         @db.Timestamptz(6)
+  started_at         DateTime?         @db.Timestamptz(6)
+  submitted_at       DateTime?         @db.Timestamptz(6)
+  approved_at        DateTime?         @db.Timestamptz(6)
+  time_spent_seconds Int               @default(0)
+  created_at         DateTime          @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime          @default(now()) @db.Timestamptz(6)
+  payout_items       payout_items?
+  quality_reviews    quality_reviews[]
+  users              users?            @relation(fields: [assignee_id], references: [id], onUpdate: NoAction, map: "fk_tasks_assignee_id")
+  service_requests   service_requests  @relation(fields: [service_request_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_tasks_service_request_id")
+
+  @@index([assignee_id], map: "ix_tasks_assignee_id")
+  @@index([assignee_id, status], map: "ix_tasks_assignee_id_status")
+  @@index([due_at], map: "ix_tasks_due_at")
+  @@index([service_request_id], map: "ix_tasks_service_request_id")
+  @@index([service_request_id, sequence], map: "ix_tasks_service_request_id_sequence")
+  @@index([status], map: "ix_tasks_status")
+}
+
+model tax_rates {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name           String    @db.VarChar(60)
+  rate_percent   Decimal   @db.Decimal(5, 2)
+  is_default     Boolean   @default(false)
+  effective_from DateTime  @default(dbgenerated("CURRENT_DATE")) @db.Date
+  effective_to   DateTime? @db.Date
+  created_at     DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime  @default(now()) @db.Timestamptz(6)
+}
+
+model team_members {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id       String?  @db.Uuid
+  name          String   @db.VarChar(150)
+  role_title    Json
+  bio           Json     @default("{}")
+  photo_file_id String?  @db.Uuid
+  is_public     Boolean  @default(true)
+  sort_order    Int      @default(0)
+  created_at    DateTime @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime @default(now()) @db.Timestamptz(6)
+  files         files?   @relation(fields: [photo_file_id], references: [id], onUpdate: NoAction, map: "fk_team_members_photo_file_id")
+  users         users?   @relation(fields: [user_id], references: [id], onUpdate: NoAction, map: "fk_team_members_user_id")
+}
+
+model testimonials {
+  id                String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  author_name       String           @db.VarChar(150)
+  author_role       String?          @db.VarChar(150)
+  organisation_name String?          @db.VarChar(150)
+  quote             Json
+  rating            Int?             @db.SmallInt
+  avatar_file_id    String?          @db.Uuid
+  portfolio_item_id String?          @db.Uuid
+  consent_record_id String?          @db.Uuid
+  is_visible        Boolean          @default(false)
+  sort_order        Int              @default(0)
+  created_at        DateTime         @default(now()) @db.Timestamptz(6)
+  updated_at        DateTime         @default(now()) @db.Timestamptz(6)
+  files             files?           @relation(fields: [avatar_file_id], references: [id], onUpdate: NoAction, map: "fk_testimonials_avatar_file_id")
+  consent_records   consent_records? @relation(fields: [consent_record_id], references: [id], onUpdate: NoAction, map: "fk_testimonials_consent_record_id")
+  portfolio_items   portfolio_items? @relation(fields: [portfolio_item_id], references: [id], onUpdate: NoAction, map: "fk_testimonials_portfolio_item_id")
+}
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+model transcript_segments {
+  id                  String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  transcript_id       String               @db.Uuid
+  speaker_id          String?              @db.Uuid
+  seq                 Int
+  start_ms            BigInt
+  end_ms              BigInt
+  text                String
+  ai_text             String?
+  confidence          Decimal?             @db.Decimal(5, 4)
+  is_unclear          Boolean              @default(false)
+  edited_by           String?              @db.Uuid
+  created_at          DateTime             @default(now()) @db.Timestamptz(6)
+  updated_at          DateTime             @default(now()) @db.Timestamptz(6)
+  users               users?               @relation(fields: [edited_by], references: [id], onUpdate: NoAction, map: "fk_transcript_segments_edited_by")
+  transcript_speakers transcript_speakers? @relation(fields: [speaker_id], references: [id], onUpdate: NoAction, map: "fk_transcript_segments_speaker_id")
+  transcripts         transcripts          @relation(fields: [transcript_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_transcript_segments_transcript_id")
+
+  @@unique([transcript_id, seq], map: "uq_transcript_segments_transcript_id_seq")
+  @@index([transcript_id, start_ms], map: "ix_transcript_segments_transcript_id_start_ms")
+}
+
+model transcript_speakers {
+  id                  String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  transcript_id       String                @db.Uuid
+  label               String                @db.VarChar(40)
+  name                String?               @db.VarChar(100)
+  gender              String?               @db.VarChar(10)
+  age_range           String?               @db.VarChar(12)
+  created_at          DateTime              @default(now()) @db.Timestamptz(6)
+  updated_at          DateTime              @default(now()) @db.Timestamptz(6)
+  transcript_segments transcript_segments[]
+  transcripts         transcripts           @relation(fields: [transcript_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_transcript_speakers_transcript_id")
+
+  @@index([transcript_id], map: "ix_transcript_speakers_transcript_id")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model transcripts {
+  id                  String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  service_request_id  String                @db.Uuid
+  file_id             String                @db.Uuid
+  language_id         String                @db.Uuid
+  style               String                @default("clean") @db.VarChar(10)
+  version             Int                   @default(1)
+  status              String                @default("draft") @db.VarChar(12)
+  origin              String                @default("human") @db.VarChar(8)
+  word_count          Int                   @default(0)
+  average_confidence  Decimal?              @db.Decimal(5, 4)
+  created_by          String?               @db.Uuid
+  created_at          DateTime              @default(now()) @db.Timestamptz(6)
+  updated_at          DateTime              @default(now()) @db.Timestamptz(6)
+  ai_dataset_items    ai_dataset_items[]
+  ai_jobs             ai_jobs[]
+  transcript_segments transcript_segments[]
+  transcript_speakers transcript_speakers[]
+  users               users?                @relation(fields: [created_by], references: [id], onUpdate: NoAction, map: "fk_transcripts_created_by")
+  files               files                 @relation(fields: [file_id], references: [id], onUpdate: NoAction, map: "fk_transcripts_file_id")
+  languages           languages             @relation(fields: [language_id], references: [id], onUpdate: NoAction, map: "fk_transcripts_language_id")
+  service_requests    service_requests      @relation(fields: [service_request_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_transcripts_service_request_id")
+
+  @@unique([service_request_id, file_id, version], map: "uq_transcripts_service_request_id_file_id_version")
+  @@index([service_request_id], map: "ix_transcripts_service_request_id")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model translation_memory {
+  id                                                         String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organisation_id                                            String?            @db.Uuid
+  source_language_id                                         String             @db.Uuid
+  target_language_id                                         String             @db.Uuid
+  source_text                                                String
+  target_text                                                String
+  source_hash                                                String             @db.VarChar(64)
+  origin_unit_id                                             String?            @db.Uuid
+  quality                                                    String             @default("unverified") @db.VarChar(10)
+  use_count                                                  Int                @default(0)
+  created_by                                                 String?            @db.Uuid
+  created_at                                                 DateTime           @default(now()) @db.Timestamptz(6)
+  updated_at                                                 DateTime           @default(now()) @db.Timestamptz(6)
+  users                                                      users?             @relation(fields: [created_by], references: [id], onUpdate: NoAction, map: "fk_translation_memory_created_by")
+  organisations                                              organisations?     @relation(fields: [organisation_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_translation_memory_organisation_id")
+  translation_units                                          translation_units? @relation(fields: [origin_unit_id], references: [id], onUpdate: NoAction, map: "fk_translation_memory_origin_unit_id")
+  languages_translation_memory_source_language_idTolanguages languages          @relation("translation_memory_source_language_idTolanguages", fields: [source_language_id], references: [id], onUpdate: NoAction, map: "fk_translation_memory_source_language_id")
+  languages_translation_memory_target_language_idTolanguages languages          @relation("translation_memory_target_language_idTolanguages", fields: [target_language_id], references: [id], onUpdate: NoAction, map: "fk_translation_memory_target_language_id")
+
+  @@index([source_language_id, target_language_id, source_hash], map: "ix_translation_memory_source_language_id_target_language_id_")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model translation_units {
+  id                                                        String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  service_request_id                                        String               @db.Uuid
+  source_language_id                                        String               @db.Uuid
+  target_language_id                                        String               @db.Uuid
+  seq                                                       Int
+  source_text                                               String
+  target_text                                               String?
+  status                                                    String               @default("todo") @db.VarChar(10)
+  tm_match_percent                                          Int?                 @db.SmallInt
+  locked                                                    Boolean              @default(false)
+  edited_by                                                 String?              @db.Uuid
+  reviewed_by                                               String?              @db.Uuid
+  created_at                                                DateTime             @default(now()) @db.Timestamptz(6)
+  updated_at                                                DateTime             @default(now()) @db.Timestamptz(6)
+  translation_memory                                        translation_memory[]
+  users_translation_units_edited_byTousers                  users?               @relation("translation_units_edited_byTousers", fields: [edited_by], references: [id], onUpdate: NoAction, map: "fk_translation_units_edited_by")
+  users_translation_units_reviewed_byTousers                users?               @relation("translation_units_reviewed_byTousers", fields: [reviewed_by], references: [id], onUpdate: NoAction, map: "fk_translation_units_reviewed_by")
+  service_requests                                          service_requests     @relation(fields: [service_request_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_translation_units_service_request_id")
+  languages_translation_units_source_language_idTolanguages languages            @relation("translation_units_source_language_idTolanguages", fields: [source_language_id], references: [id], onUpdate: NoAction, map: "fk_translation_units_source_language_id")
+  languages_translation_units_target_language_idTolanguages languages            @relation("translation_units_target_language_idTolanguages", fields: [target_language_id], references: [id], onUpdate: NoAction, map: "fk_translation_units_target_language_id")
+
+  @@unique([service_request_id, seq], map: "uq_translation_units_service_request_id_seq")
+}
+
+model turnaround_options {
+  id               String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  service_id       String?            @db.Uuid
+  code             String             @db.VarChar(20)
+  name             String             @db.VarChar(60)
+  hours            Int
+  price_multiplier Decimal            @default(1) @db.Decimal(5, 3)
+  is_default       Boolean            @default(false)
+  is_active        Boolean            @default(true)
+  created_at       DateTime           @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime           @default(now()) @db.Timestamptz(6)
+  service_requests service_requests[]
+  services         services?          @relation(fields: [service_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_turnaround_options_service_id")
+
+  @@unique([service_id, code], map: "uq_turnaround_options_service_id_code")
+}
+
+model user_roles {
+  user_id                             String    @db.Uuid
+  role_id                             String    @db.Uuid
+  assigned_by                         String?   @db.Uuid
+  assigned_at                         DateTime  @default(now()) @db.Timestamptz(6)
+  expires_at                          DateTime? @db.Timestamptz(6)
+  users_user_roles_assigned_byTousers users?    @relation("user_roles_assigned_byTousers", fields: [assigned_by], references: [id], onUpdate: NoAction, map: "fk_user_roles_assigned_by")
+  roles                               roles     @relation(fields: [role_id], references: [id], onUpdate: NoAction, map: "fk_user_roles_role_id")
+  users_user_roles_user_idTousers     users     @relation("user_roles_user_idTousers", fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_user_roles_user_id")
+
+  @@id([user_id, role_id])
+  @@index([user_id], map: "ix_user_roles_user_id")
+}
+
+model user_sessions {
+  id                 String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id            String    @db.Uuid
+  refresh_token_hash String    @unique
+  ip_address         String?   @db.Inet
+  user_agent         String?
+  device_label       String?   @db.VarChar(100)
+  expires_at         DateTime  @db.Timestamptz(6)
+  revoked_at         DateTime? @db.Timestamptz(6)
+  last_seen_at       DateTime? @db.Timestamptz(6)
+  created_at         DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime  @default(now()) @db.Timestamptz(6)
+  users              users     @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_user_sessions_user_id")
+
+  @@index([expires_at], map: "ix_user_sessions_expires_at")
+  @@index([user_id], map: "ix_user_sessions_user_id")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model users {
+  id                                                          String                      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email                                                       String?                     @unique @db.Citext
+  phone                                                       String?                     @unique @db.VarChar(20)
+  password_hash                                               String?
+  full_name                                                   String                      @db.VarChar(150)
+  display_name                                                String?                     @db.VarChar(80)
+  avatar_file_id                                              String?                     @db.Uuid
+  user_type                                                   String                      @db.VarChar(10)
+  status                                                      String                      @default("active") @db.VarChar(10)
+  language                                                    String                      @default("en") @db.VarChar(5)
+  timezone                                                    String                      @default("Africa/Blantyre") @db.VarChar(40)
+  email_verified_at                                           DateTime?                   @db.Timestamptz(6)
+  phone_verified_at                                           DateTime?                   @db.Timestamptz(6)
+  two_factor_enabled                                          Boolean                     @default(false)
+  two_factor_secret_enc                                       String?
+  google_sub                                                  String?                     @unique @db.VarChar(64)
+  marketing_opt_in                                            Boolean                     @default(false)
+  last_login_at                                               DateTime?                   @db.Timestamptz(6)
+  failed_login_count                                          Int                         @default(0)
+  locked_until                                                DateTime?                   @db.Timestamptz(6)
+  created_at                                                  DateTime                    @default(now()) @db.Timestamptz(6)
+  updated_at                                                  DateTime                    @default(now()) @db.Timestamptz(6)
+  deleted_at                                                  DateTime?                   @db.Timestamptz(6)
+  ai_datasets                                                 ai_datasets[]
+  api_keys                                                    api_keys[]
+  audit_logs                                                  audit_logs[]
+  auth_tokens                                                 auth_tokens[]
+  blog_posts                                                  blog_posts[]
+  consent_records                                             consent_records[]
+  content_versions                                            content_versions[]
+  conversation_participants                                   conversation_participants[]
+  data_requests_data_requests_handled_byTousers               data_requests[]             @relation("data_requests_handled_byTousers")
+  data_requests_data_requests_user_idTousers                  data_requests[]             @relation("data_requests_user_idTousers")
+  deliverables                                                deliverables[]
+  enquiries                                                   enquiries[]
+  exchange_rates                                              exchange_rates[]
+  files_files_uploaded_byTousers                              files[]                     @relation("files_uploaded_byTousers")
+  internal_notes                                              internal_notes[]
+  invoices                                                    invoices[]
+  linguist_payouts_linguist_payouts_approved_byTousers        linguist_payouts[]          @relation("linguist_payouts_approved_byTousers")
+  linguist_payouts_linguist_payouts_user_idTousers            linguist_payouts[]          @relation("linguist_payouts_user_idTousers")
+  linguist_profiles                                           linguist_profiles?
+  login_attempts                                              login_attempts[]
+  messages                                                    messages[]
+  notification_deliveries                                     notification_deliveries[]
+  notification_preferences                                    notification_preferences[]
+  notifications                                               notifications[]
+  organisation_members_organisation_members_invited_byTousers organisation_members[]      @relation("organisation_members_invited_byTousers")
+  organisation_members_organisation_members_user_idTousers    organisation_members[]      @relation("organisation_members_user_idTousers")
+  organisations_organisations_account_manager_idTousers       organisations[]             @relation("organisations_account_manager_idTousers")
+  organisations_organisations_owner_user_idTousers            organisations[]             @relation("organisations_owner_user_idTousers")
+  payment_proofs_payment_proofs_reviewed_byTousers            payment_proofs[]            @relation("payment_proofs_reviewed_byTousers")
+  payment_proofs_payment_proofs_submitted_byTousers           payment_proofs[]            @relation("payment_proofs_submitted_byTousers")
+  payments_payments_client_user_idTousers                     payments[]                  @relation("payments_client_user_idTousers")
+  payments_payments_confirmed_byTousers                       payments[]                  @relation("payments_confirmed_byTousers")
+  payout_accounts                                             payout_accounts[]
+  price_rules                                                 price_rules[]
+  projects_projects_assigned_officer_idTousers                projects[]                  @relation("projects_assigned_officer_idTousers")
+  projects_projects_client_user_idTousers                     projects[]                  @relation("projects_client_user_idTousers")
+  promo_redemptions                                           promo_redemptions[]
+  quality_reviews                                             quality_reviews[]
+  quotes_quotes_accepted_byTousers                            quotes[]                    @relation("quotes_accepted_byTousers")
+  quotes_quotes_prepared_byTousers                            quotes[]                    @relation("quotes_prepared_byTousers")
+  refunds_refunds_approved_byTousers                          refunds[]                   @relation("refunds_approved_byTousers")
+  refunds_refunds_requested_byTousers                         refunds[]                   @relation("refunds_requested_byTousers")
+  revision_comments                                           revision_comments[]
+  revision_requests_revision_requests_requested_byTousers     revision_requests[]         @relation("revision_requests_requested_byTousers")
+  revision_requests_revision_requests_resolved_byTousers      revision_requests[]         @relation("revision_requests_resolved_byTousers")
+  saved_views                                                 saved_views[]
+  service_requests                                            service_requests[]
+  settings                                                    settings[]
+  site_pages                                                  site_pages[]
+  status_history                                              status_history[]
+  style_guides                                                style_guides[]
+  support_tickets_support_tickets_assigned_toTousers          support_tickets[]           @relation("support_tickets_assigned_toTousers")
+  support_tickets_support_tickets_user_idTousers              support_tickets[]           @relation("support_tickets_user_idTousers")
+  tasks                                                       tasks[]
+  team_members                                                team_members[]
+  transcript_segments                                         transcript_segments[]
+  transcripts                                                 transcripts[]
+  translation_memory                                          translation_memory[]
+  translation_units_translation_units_edited_byTousers        translation_units[]         @relation("translation_units_edited_byTousers")
+  translation_units_translation_units_reviewed_byTousers      translation_units[]         @relation("translation_units_reviewed_byTousers")
+  user_roles_user_roles_assigned_byTousers                    user_roles[]                @relation("user_roles_assigned_byTousers")
+  user_roles_user_roles_user_idTousers                        user_roles[]                @relation("user_roles_user_idTousers")
+  user_sessions                                               user_sessions[]
+  files_users_avatar_file_idTofiles                           files?                      @relation("users_avatar_file_idTofiles", fields: [avatar_file_id], references: [id], onUpdate: NoAction, map: "fk_users_avatar_file_id")
+  voice_artists                                               voice_artists[]
+  wallet_transactions                                         wallet_transactions[]
+  wallets                                                     wallets?
+
+  @@index([full_name(ops: raw("gin_trgm_ops"))], map: "ix_users_name_trgm", type: Gin)
+  @@index([status], map: "ix_users_status")
+  @@index([user_type], map: "ix_users_user_type")
+}
+
+model voice_artists {
+  id                String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id           String?         @db.Uuid
+  display_name      String          @db.VarChar(100)
+  gender            String?         @db.VarChar(10)
+  age_range         String?         @db.VarChar(12)
+  accent            String?         @db.VarChar(60)
+  languages         Json            @default("[]")
+  tone_tags         String[]        @default([])
+  bio               String?
+  photo_file_id     String?         @db.Uuid
+  is_public         Boolean         @default(false)
+  public_consent_at DateTime?       @db.Timestamptz(6)
+  sort_order        Int             @default(0)
+  created_at        DateTime        @default(now()) @db.Timestamptz(6)
+  updated_at        DateTime        @default(now()) @db.Timestamptz(6)
+  deleted_at        DateTime?       @db.Timestamptz(6)
+  files             files?          @relation(fields: [photo_file_id], references: [id], onUpdate: NoAction, map: "fk_voice_artists_photo_file_id")
+  users             users?          @relation(fields: [user_id], references: [id], onUpdate: NoAction, map: "fk_voice_artists_user_id")
+  voice_lines       voice_lines[]
+  voice_samples     voice_samples[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model voice_lines {
+  id                 String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  service_request_id String           @db.Uuid
+  line_no            Int
+  script_text        String
+  pronunciation_note String?
+  voice_artist_id    String?          @db.Uuid
+  recording_file_id  String?          @db.Uuid
+  duration_ms        Int?
+  status             String           @default("queued") @db.VarChar(10)
+  revision_note      String?
+  audio_checks       Json             @default("{}")
+  created_at         DateTime         @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime         @default(now()) @db.Timestamptz(6)
+  files              files?           @relation(fields: [recording_file_id], references: [id], onUpdate: NoAction, map: "fk_voice_lines_recording_file_id")
+  service_requests   service_requests @relation(fields: [service_request_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_voice_lines_service_request_id")
+  voice_artists      voice_artists?   @relation(fields: [voice_artist_id], references: [id], onUpdate: NoAction, map: "fk_voice_lines_voice_artist_id")
+
+  @@unique([service_request_id, line_no], map: "uq_voice_lines_service_request_id_line_no")
+}
+
+model voice_samples {
+  id               String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  voice_artist_id  String        @db.Uuid
+  file_id          String        @db.Uuid
+  title            String        @db.VarChar(120)
+  language_id      String?       @db.Uuid
+  tone             String?       @db.VarChar(40)
+  use_case         String?       @db.VarChar(40)
+  duration_seconds Decimal?      @db.Decimal(6, 2)
+  is_public        Boolean       @default(true)
+  sort_order       Int           @default(0)
+  created_at       DateTime      @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime      @default(now()) @db.Timestamptz(6)
+  files            files         @relation(fields: [file_id], references: [id], onUpdate: NoAction, map: "fk_voice_samples_file_id")
+  languages        languages?    @relation(fields: [language_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "fk_voice_samples_language_id")
+  voice_artists    voice_artists @relation(fields: [voice_artist_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_voice_samples_voice_artist_id")
+
+  @@index([voice_artist_id], map: "ix_voice_samples_voice_artist_id")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model wallet_transactions {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  wallet_id     String    @db.Uuid
+  txn_type      String    @db.VarChar(12)
+  amount        Decimal   @db.Decimal(14, 2)
+  balance_after Decimal   @db.Decimal(14, 2)
+  invoice_id    String?   @db.Uuid
+  payment_id    String?   @db.Uuid
+  project_id    String?   @db.Uuid
+  note          String?
+  expires_at    DateTime? @db.Timestamptz(6)
+  created_by    String?   @db.Uuid
+  created_at    DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime  @default(now()) @db.Timestamptz(6)
+  users         users?    @relation(fields: [created_by], references: [id], onUpdate: NoAction, map: "fk_wallet_transactions_created_by")
+  invoices      invoices? @relation(fields: [invoice_id], references: [id], onUpdate: NoAction, map: "fk_wallet_transactions_invoice_id")
+  payments      payments? @relation(fields: [payment_id], references: [id], onUpdate: NoAction, map: "fk_wallet_transactions_payment_id")
+  projects      projects? @relation(fields: [project_id], references: [id], onUpdate: NoAction, map: "fk_wallet_transactions_project_id")
+  wallets       wallets   @relation(fields: [wallet_id], references: [id], onUpdate: NoAction, map: "fk_wallet_transactions_wallet_id")
+
+  @@index([wallet_id], map: "ix_wallet_transactions_wallet_id")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model wallets {
+  id                  String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organisation_id     String?               @unique @db.Uuid
+  user_id             String?               @unique @db.Uuid
+  currency            String                @db.VarChar(3)
+  balance             Decimal               @default(0) @db.Decimal(14, 2)
+  created_at          DateTime              @default(now()) @db.Timestamptz(6)
+  updated_at          DateTime              @default(now()) @db.Timestamptz(6)
+  wallet_transactions wallet_transactions[]
+  organisations       organisations?        @relation(fields: [organisation_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "fk_wallets_organisation_id")
+  users               users?                @relation(fields: [user_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "fk_wallets_user_id")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model webhook_events {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  provider     String    @db.VarChar(40)
+  event_id     String    @db.VarChar(120)
+  event_type   String?   @db.VarChar(80)
+  payload      Json
+  status       String    @default("received") @db.VarChar(10)
+  processed_at DateTime? @db.Timestamptz(6)
+  error        String?
+  created_at   DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@unique([provider, event_id], map: "uq_webhook_events_provider_event_id")
+}
