@@ -15,7 +15,8 @@ export default tseslint.config(
       globals: globals.node,
       parserOptions: {
         projectService: {
-          allowDefaultProject: ['*.js', '*.ts'],
+          // eslint.config.js is not part of tsconfig.json; every .ts file is.
+          allowDefaultProject: ['*.js'],
         },
         tsconfigRootDir: import.meta.dirname,
       },
@@ -39,6 +40,11 @@ export default tseslint.config(
     // Root config files are plain JS / outside the TS project.
     files: ['*.js'],
     ...tseslint.configs.disableTypeChecked,
+  },
+  {
+    // Command-line scripts print their results.
+    files: ['prisma/**/*.ts'],
+    rules: { 'no-console': 'off' },
   },
   // Turn off rules that clash with Prettier formatting (must be last).
   prettier,
