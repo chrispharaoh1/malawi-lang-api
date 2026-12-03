@@ -1,0 +1,49 @@
+# Local supporting services for development: Redis and MinIO only.
+#
+# PostgreSQL is NOT defined here on purpose. The database is the PostgreSQL 15
+# server already running on this computer (port 5435, database "transcript"),
+# configured through DATABASE_URL in .env.
+#
+# Start:  docker compose up -d
+# Stop:   docker compose down
+
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: malawi-lang-redis
+    restart: unless-stopped
+    command: ['redis-server', '--appendonly', 'yes']
+    ports:
+      - '6379:6379'
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  minio:
+    image: minio/minio:latest
+    container_name: malawi-lang-minio
+    restart: unless-stopped
+    command: ['server', '/data', '--console-address', ':9001']
+    environment:
+      # Local development credentials only. Put the same values in .env as
+      # STORAGE_ACCESS_KEY_ID / STORAGE_SECRET_ACCESS_KEY.
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
+    ports:
+      - '9000:9000' # S3 API  -> STORAGE_ENDPOINT=http://localhost:9000
+      - '9001:9001' # web console
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: ['CMD', 'mc', 'ready', 'local']
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  redis-data:
+  minio-data:
