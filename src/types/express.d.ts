@@ -1,3 +1,4 @@
+import type { AuthUser } from '../common/types.js';
 import type { Language } from '../middleware/language.js';
 
 declare global {
@@ -7,6 +8,8 @@ declare global {
       requestId: string;
       /** Set by the language middleware from Accept-Language. */
       language: Language;
+      /** Set by the authenticate middleware; undefined on public routes. */
+      user?: AuthUser;
     }
   }
 }

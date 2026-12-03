@@ -42,6 +42,15 @@ export default tseslint.config(
     ...tseslint.configs.disableTypeChecked,
   },
   {
+    // Supertest response bodies are typed `any`; tests assert on them directly.
+    files: ['**/*.test.ts', 'tests/**/*.ts'],
+    rules: {
+      '@typescript-eslint/no-unsafe-member-access': 'off',
+      '@typescript-eslint/no-unsafe-assignment': 'off',
+      '@typescript-eslint/no-unsafe-argument': 'off',
+    },
+  },
+  {
     // Command-line scripts print their results.
     files: ['prisma/**/*.ts'],
     rules: { 'no-console': 'off' },
