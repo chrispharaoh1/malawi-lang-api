@@ -1,0 +1,14 @@
+node_modules
+dist
+coverage
+src/generated
+package-lock.json
+prisma/schema.prisma
+# Hand-written specs and docs are not reformatted.
+docs
+*.md
+.env
+.env.*
+# Existing files kept in their original format.
+prisma.config.ts
+tsconfig.json
