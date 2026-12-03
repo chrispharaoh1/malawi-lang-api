@@ -1,0 +1,52 @@
+import type { RequestHandler } from 'express';
+import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
+import { RateLimitError } from '../common/errors.js';
+import { isTest } from '../config/env.js';
+
+interface LimiterOptions {
+  /** Requests allowed per window. */
+  limit: number;
+  windowMs: number;
+  /** Count per signed-in user instead of per IP (put the limiter after authenticate). */
+  perUser?: boolean;
+  /** Limiters are off under NODE_ENV=test unless this is set (used by the limiter's own test). */
+  enabledInTests?: boolean;
+}
+
+/**
+ * Rate limiter answering 429 in the standard error shape.
+ *
+ * Uses the default in-memory store: counts are per process and reset on restart.
+ * TODO: replace with a Redis store (rate-limit-redis) once Redis is available, so limits
+ * hold across several API instances.
+ */
+export function createRateLimiter(options: LimiterOptions): RequestHandler {
+  return rateLimit({
+    windowMs: options.windowMs,
+    limit: options.limit,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    skip: () => isTest && !options.enabledInTests,
+    keyGenerator: (req) =>
+      options.perUser && req.user ? `user:${req.user.id}` : ipKeyGenerator(req.ip ?? 'unknown'),
+    handler: (_req, _res, next) => {
+      next(new RateLimitError());
+    },
+  });
+}
+
+const MINUTE = 60_000;
+
+/** 10 sign-in attempts per minute per IP (login and Google). */
+export const signInLimiter = createRateLimiter({ limit: 10, windowMs: MINUTE });
+
+/** 5 per minute per IP: register and password-forgot. */
+export const registerLimiter = createRateLimiter({ limit: 5, windowMs: MINUTE });
+export const passwordForgotLimiter = createRateLimiter({ limit: 5, windowMs: MINUTE });
+
+/** 3 verification emails per 15 minutes per user. */
+export const resendVerificationLimiter = createRateLimiter({
+  limit: 3,
+  windowMs: 15 * MINUTE,
+  perUser: true,
+});

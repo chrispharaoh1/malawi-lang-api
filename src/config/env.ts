@@ -35,17 +35,30 @@ const envSchema = z.object({
   // Redis (jobs, cache)
   REDIS_URL: optionalUrl,
 
-  // JWT
-  JWT_ACCESS_SECRET: optionalString,
-  JWT_REFRESH_SECRET: optionalString,
-  JWT_ACCESS_TTL: z.preprocess(emptyToUndefined, z.string().default('15m')),
-  JWT_REFRESH_TTL_DAYS: z.preprocess(
+  // Authentication (required)
+  JWT_ACCESS_SECRET: z.string().min(32, 'must be at least 32 characters'),
+  /** Key for hashing refresh tokens and one-time tokens before they are stored. */
+  JWT_REFRESH_SECRET: z.string().min(32, 'must be at least 32 characters'),
+  /** Access token lifetime: a number followed by s, m, h or d (e.g. 15m). */
+  ACCESS_TOKEN_TTL: z.preprocess(
     emptyToUndefined,
-    z.coerce.number().int().positive().default(30),
+    z
+      .string()
+      .regex(/^\d+[smhd]$/, 'must look like 15m, 900s, 1h or 1d')
+      .default('15m'),
   ),
+  REFRESH_TOKEN_TTL_DAYS: z.preprocess(
+    emptyToUndefined,
+    z.coerce.number().int().positive().max(365).default(30),
+  ),
+  /** Public website address, used for links in emails. */
+  APP_URL: z.preprocess(emptyToUndefined, z.url().default('http://localhost:3000')),
 
-  // Google sign-in
+  // Google sign-in (optional: /auth/google returns 501 when not set)
   GOOGLE_CLIENT_ID: optionalString,
+
+  // Tests only: database used by Vitest (defaults to DATABASE_URL with the name transcript_test)
+  DATABASE_URL_TEST: optionalString,
 
   // S3-compatible storage (MinIO locally)
   STORAGE_ENDPOINT: optionalUrl,

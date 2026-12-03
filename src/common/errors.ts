@@ -57,6 +57,12 @@ export class ConflictError extends AppError {
   }
 }
 
+export class NotImplementedError extends AppError {
+  constructor(message = 'This feature is not available yet', details: ErrorDetails = null) {
+    super(501, 'NOT_IMPLEMENTED', message, details);
+  }
+}
+
 export class RateLimitError extends AppError {
   constructor(message = 'Too many requests, please try again later', details: ErrorDetails = null) {
     super(429, 'RATE_LIMITED', message, details);
