@@ -11,7 +11,7 @@ import type { AuthUser } from '../../common/types.js';
 import type { UserType } from '../../config/constants.js';
 import { logger } from '../../lib/logger.js';
 import { notificationService } from '../../services/notification.service.js';
-import { mergePermissions } from '../../services/permission.service.js';
+import { getUserPermissions } from '../../services/permission.service.js';
 import {
   authRepository,
   isUniqueViolation,
@@ -544,6 +544,19 @@ export const authService = {
     return issueTokens(result.user, result.sessionId, refreshToken, refreshExpiresAt);
   },
 
+  /* ---- Re-authentication (used by the require-reauth middleware) ---- */
+
+  /** True if `password` is the signed-in user's current password. Never logs it. */
+  async verifyCurrentPassword(userId: string, password: string): Promise<boolean> {
+    const user = await authRepository.findUserById(userId);
+    if (!user?.password_hash) {
+      // No password (e.g. Google-only account): compare anyway to keep timing similar.
+      await verifyPassword(await dummyHash(), password);
+      return false;
+    }
+    return verifyPassword(user.password_hash, password);
+  },
+
   /* ---- Access tokens (used by the authenticate middleware) ---- */
 
   async authenticateAccessToken(accessToken: string): Promise<AuthUser> {
@@ -565,16 +578,16 @@ export const authService = {
       throw new ForbiddenError('This account is not active');
     }
 
-    const [roles, permissionRows, membership] = await Promise.all([
+    const [roles, permissions, membership] = await Promise.all([
       authRepository.findActiveRoleSlugs(user.id),
-      authRepository.findPermissions(user.id),
+      getUserPermissions(user.id), // cached for 60 s; invalidated when roles change
       authRepository.findActiveOrganisationId(user.id),
     ]);
     return {
       id: user.id,
       userType: user.user_type as UserType,
       roles,
-      permissions: mergePermissions(permissionRows),
+      permissions,
       organisationId: membership?.organisation_id ?? null,
       sessionId: session.id,
       emailVerified: user.email_verified_at !== null,

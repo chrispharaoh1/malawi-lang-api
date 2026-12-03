@@ -1,4 +1,5 @@
 import type { AuthUser } from '../common/types.js';
+import type { Scope } from '../config/permissions.js';
 import type { Language } from '../middleware/language.js';
 
 declare global {
@@ -10,6 +11,8 @@ declare global {
       language: Language;
       /** Set by the authenticate middleware; undefined on public routes. */
       user?: AuthUser;
+      /** Set by requirePermission: the scope that applies to this request. */
+      permissionScope?: Scope;
     }
   }
 }
