@@ -1,0 +1,751 @@
+# API Endpoints
+
+Total endpoints: 499.
+Base path: `/api/v1`. Access column: a permission (module:action) or a role. Phase 1 = MVP, 2 = finance and team features, 3 = AI, 4 = partner API. Build Phase 1 first; mark later endpoints `TODO(phase-N)`.
+
+## Authentication and Account
+
+Sign-in, registration, password and security settings, and the signed-in user's own profile. Base paths: /auth and /me.
+
+### Sign-up and sign-in
+
+| Method | Path | Description | Access | Phase |
+|---|---|---|---|---|
+| POST | `/auth/register` | Create a client account with email or phone and password (Sends verification email or SMS) | Public | 1 |
+| POST | `/auth/login` | Sign in with email or phone and password; returns tokens or a two-factor challenge | Public | 1 |
+| POST | `/auth/google` | Sign in or register with a Google ID token | Public | 1 |
+| POST | `/auth/2fa/verify` | Complete sign-in with a two-factor code | Public (challenge token) | 2 |
+| POST | `/auth/refresh` | Exchange a refresh token for a new access token (Rotates the refresh token) | Public (refresh token) | 1 |
+| POST | `/auth/logout` | End the current session | Any user | 1 |
+| POST | `/auth/logout-all` | End every session of the user | Any user | 1 |
+
+### Verification, password and invitations
+
+| Method | Path | Description | Access | Phase |
+|---|---|---|---|---|
+| POST | `/auth/verify-email` | Confirm an email address with the emailed token | Public | 1 |
+| POST | `/auth/verify-email/resend` | Send a new verification email (Rate limited) | Any user | 1 |
+| POST | `/auth/verify-phone/send` | Send a verification code by SMS | Any user | 2 |
+| POST | `/auth/verify-phone/confirm` | Confirm the SMS code | Any user | 2 |
+| POST | `/auth/password/forgot` | Request a password reset by email or SMS (Always returns 202) | Public | 1 |
+| POST | `/auth/password/reset` | Set a new password using the reset token | Public | 1 |
+| POST | `/auth/invitations/accept` | Accept a staff, linguist or team invitation and set a password | Public (invite token) | 1 |
+
+### My profile and security
+
+| Method | Path | Description | Access | Phase |
+|---|---|---|---|---|
+| GET | `/me` | Profile, roles, permissions with scopes, organisation and unread counts (Called on every app start) | Any user | 1 |
+| PATCH | `/me` | Update name, phone, language and time zone | Any user | 1 |
+| POST | `/me/avatar` | Upload or replace profile photo (Uses the file upload flow) | Any user | 1 |
+| DELETE | `/me/avatar` | Remove profile photo | Any user | 1 |
+| PUT | `/me/password` | Change password (requires current password) | Any user | 1 |
+| GET | `/me/sessions` | List active sessions and devices | Any user | 2 |
+| DELETE | `/me/sessions/{sessionId}` | End one session | Any user | 2 |
+| POST | `/me/2fa/setup` | Start two-factor setup; returns secret and QR code | Any user | 2 |
+| POST | `/me/2fa/enable` | Confirm code and enable two-factor (Returns recovery codes) | Any user | 2 |
+| POST | `/me/2fa/disable` | Disable two-factor (requires password) | Any user | 2 |
+| GET | `/me/notification-preferences` | Channel choices per event | Any user | 2 |
+| PUT | `/me/notification-preferences` | Save channel choices per event | Any user | 2 |
+| GET | `/me/consents` | List consents given | Any user | 1 |
+| POST | `/me/consents` | Record a consent (terms, privacy, AI training, portfolio use, marketing) | Any user | 1 |
+| POST | `/me/consents/{consentId}/withdraw` | Withdraw a consent (Never deletes the record) | Any user | 1 |
+| GET | `/me/data-requests` | List my privacy requests | Any user | 2 |
+| POST | `/me/data-requests` | Request data export, correction or deletion | Any user | 2 |
+| DELETE | `/me` | Request deletion of my account (Creates a data request) | Any user | 2 |
+
+## Public Website
+
+Endpoints used by the public website and its forms. No sign-in needed. Responses are cached at the CDN. Text is returned in the language requested with Accept-Language (en or ny). Base path: /public.
+
+### Catalogue and pricing
+
+| Method | Path | Description | Access | Phase |
+|---|---|---|---|---|
+| GET | `/public/services` | List active services with descriptions | Public | 1 |
+| GET | `/public/services/{code}` | One service with options, formats and sample output | Public | 1 |
+| GET | `/public/languages` | Active languages | Public | 1 |
+| GET | `/public/turnaround-options` | Delivery speed choices (Optional service filter) | Public | 1 |
+| GET | `/public/pricing` | Rate cards by service and currency (currency=MWK or USD) | Public | 1 |
+| POST | `/public/estimates` | Instant price estimate for a service and quantity (Used by the quick estimate card) | Public | 1 |
+| GET | `/public/payment-methods` | Payment methods currently offered | Public | 1 |
+| GET | `/public/config` | Public settings: currencies, file limits, supported formats, contact details | Public | 1 |
+
+### Showcase content
+
+| Method | Path | Description | Access | Phase |
+|---|---|---|---|---|
+| GET | `/public/pages/{slug}` | Page content with visible sections in order (Landing, about, legal and custom pages) | Public | 1 |
+| GET | `/public/portfolio` | Portfolio list (Filters: service, sector, language) | Public | 1 |
+| GET | `/public/portfolio/{slug}` | One case study with media and related items | Public | 1 |
+| GET | `/public/voices` | Voice artists in the library (Filters: language, gender, age, tone, use) | Public | 1 |
+| GET | `/public/voices/{id}` | One voice artist with samples | Public | 1 |
+| GET | `/public/partners` | Partner and client logos | Public | 1 |
+| GET | `/public/testimonials` | Approved testimonials | Public | 1 |
+| GET | `/public/team` | Team members | Public | 1 |
+| GET | `/public/stats` | Headline statistics | Public | 1 |
+| GET | `/public/faqs` | FAQs (Filter: category) | Public | 1 |
+| GET | `/public/blog` | Blog posts (Filters: tag) | Public | 2 |
+| GET | `/public/blog/{slug}` | One blog post | Public | 2 |
+| GET | `/public/legal/{type}` | Current terms, privacy, refund, cookie or NDA text | Public | 1 |
+| GET | `/public/search` | Search help articles, services and blog (q parameter) | Public | 2 |
+
+### Forms and sign-ups
+
+| Method | Path | Description | Access | Phase |
+|---|---|---|---|---|
+| POST | `/public/enquiries` | Contact form (Protected by CAPTCHA) | Public | 1 |
+| POST | `/public/quote-requests` | Quick-quote or custom quote request with optional files | Public | 1 |
+| POST | `/public/voice-auditions` | Request an audition from a voice artist | Public | 1 |
+| POST | `/public/casting-requests` | Request custom voice casting | Public | 1 |
+| POST | `/public/join-requests` | Linguist or voice artist application | Public | 2 |
+| POST | `/public/newsletter/subscribe` | Subscribe to the newsletter | Public | 2 |
+| POST | `/public/newsletter/unsubscribe` | Unsubscribe using the emailed token | Public | 2 |
+| POST | `/public/uploads` | Upload a small attachment for a public form (Size limited) | Public | 1 |
+
+## Client Portal
+
+Everything a signed-in client does. Clients see only their own records, or their organisation's when they belong to one.
+
+### Dashboard
+
+| Method | Path | Description | Access | Phase |
+|---|---|---|---|---|
+| GET | `/dashboard/client` | Items needing attention, counts and recent projects | Client | 1 |
+
+### Projects
+
+| Method | Path | Description | Access | Phase |
+|---|---|---|---|---|
+| GET | `/projects` | List my projects (Filters: status, q, from, to) | Client | 1 |
+| POST | `/projects` | Create a project (wizard step 1) (Creates a draft) | Client | 1 |
+| GET | `/projects/{projectId}` | Project detail with request summaries and status timeline | Client | 1 |
+| PATCH | `/projects/{projectId}` | Update title, description, purpose, deadline, confidentiality (Limited fields after submit) | Client | 1 |
+| DELETE | `/projects/{projectId}` | Delete a draft project | Client | 1 |
+| POST | `/projects/{projectId}/submit` | Submit the project for review (Validates files, services and terms) | Client | 1 |
+| POST | `/projects/{projectId}/cancel` | Cancel a project that has not started | Client | 1 |
+| POST | `/projects/{projectId}/duplicate` | Create a new draft from this project (repeat order) | Client | 2 |
+| GET | `/projects/{projectId}/timeline` | Status history shown on the project page | Client | 1 |
+| GET | `/projects/{projectId}/summary` | Price, payment, due date and assigned officer | Client | 1 |
+
+### Files and uploads
+
+| Method | Path | Description | Access | Phase |
+|---|---|---|---|---|
+| POST | `/uploads` | Start an upload; returns upload id and signed URLs (Body: file name, size, type, project, kind) | Any user | 1 |
+| GET | `/uploads/{uploadId}` | Upload progress and which parts are received (Used to resume) | Any user | 1 |
+| POST | `/uploads/{uploadId}/parts` | Get signed URLs for more parts | Any user | 1 |
+| POST | `/uploads/{uploadId}/complete` | Finish the upload and start scanning and analysis | Any user | 1 |
+| DELETE | `/uploads/{uploadId}` | Abort an upload | Any user | 1 |
+| POST | `/projects/{projectId}/files/link` | Import a file from a YouTube, Google Drive or Dropbox link | Client | 2 |
+| GET | `/projects/{projectId}/files` | List files in a project | Client | 1 |
+| GET | `/files/{fileId}` | File details including duration and quality notes | Any user (access checked) | 1 |
+| PATCH | `/files/{fileId}` | Rename a file | Client | 1 |
+| DELETE | `/files/{fileId}` | Remove a file from a draft project | Client | 1 |
+| GET | `/files/{fileId}/download` | Short-lived signed download URL (Logged in the audit log) | Any user (access checked) | 1 |
+| GET | `/files/{fileId}/stream` | Signed URL for a compressed preview (Low-data playback) | Any user (access checked) | 1 |
+
+### Services and estimates (project wizard)
+
+| Method | Path | Description | Access | Phase |
+|---|---|---|---|---|
+| GET | `/services/{code}/options-schema` | Fields the wizard shows for a service | Client | 1 |
+| POST | `/service-requests/estimate` | Price estimate for chosen options without saving | Client | 1 |
+| GET | `/projects/{projectId}/service-requests` | List service requests in a project | Client | 1 |
+| POST | `/projects/{projectId}/service-requests` | Add a service to a file (Body: file, service, languages, options, turnaround) | Client | 1 |
+| GET | `/service-requests/{requestId}` | Request detail with status and progress | Client | 1 |
+| PATCH | `/service-requests/{requestId}` | Change options before work starts | Client | 1 |
+| DELETE | `/service-requests/{requestId}` | Remove a request from a draft project | Client | 1 |
+| POST | `/projects/{projectId}/service-requests/apply-options` | Apply the same options to all matching files | Client | 2 |
+
+### Quotes
+
+| Method | Path | Description | Access | Phase |
+|---|---|---|---|---|
+| GET | `/projects/{projectId}/quotes` | Quotes for a project | Client | 1 |
+| GET | `/quotes/{quoteId}` | Quote with items and totals | Client | 1 |
+| POST | `/quotes/{quoteId}/accept` | Accept a quote and create the invoice (Records the terms version) | Client | 1 |
+| POST | `/quotes/{quoteId}/decline` | Decline a quote with a reason | Client | 1 |
+| POST | `/projects/{projectId}/quote-requests` | Ask for a custom quote | Client | 1 |
+| GET | `/quotes/{quoteId}/pdf` | Download the quote as a PDF | Client | 1 |
+
+### Invoices, payments and wallet
+
+| Method | Path | Description | Access | Phase |
+|---|---|---|---|---|
+| GET | `/invoices` | List invoices (Filter: status) | Client | 1 |
+| GET | `/invoices/{invoiceId}` | Invoice detail | Client | 1 |
+| GET | `/invoices/{invoiceId}/pdf` | Download the invoice as a PDF | Client | 1 |
+| POST | `/invoices/{invoiceId}/promo` | Apply a promo code | Client | 1 |
+| DELETE | `/invoices/{invoiceId}/promo` | Remove a promo code | Client | 1 |
+| POST | `/invoices/{invoiceId}/payments` | Start a payment (mobile money, card, bank transfer, wallet) (Requires Idempotency-Key header) | Client | 1 |
+| GET | `/payments` | List payments | Client | 1 |
+| GET | `/payments/{paymentId}` | Payment status (Polled while a mobile money request is pending) | Client | 1 |
+| POST | `/payments/{paymentId}/retry` | Retry a failed payment | Client | 2 |
+| POST | `/payments/{paymentId}/proof` | Upload proof of a bank transfer | Client | 1 |
+| GET | `/payments/{paymentId}/receipt` | Download the receipt | Client | 1 |
+| GET | `/wallet` | Prepaid balance | Client | 2 |
+| GET | `/wallet/transactions` | Wallet ledger | Client | 2 |
+| GET | `/bundles` | Prepaid bundles for sale | Client | 2 |
+| POST | `/bundles/{bundleId}/purchase` | Buy a bundle | Client | 2 |
+
+### Deliverables and revisions
+
+| Method | Path | Description | Access | Phase |
+|---|---|---|---|---|
+| GET | `/service-requests/{requestId}/deliverables` | Versions of the deliverable | Client | 1 |
+| GET | `/deliverables/{deliverableId}` | Deliverable detail | Client | 1 |
+| GET | `/deliverables/{deliverableId}/content` | Text, subtitles or audio list for in-browser preview | Client | 1 |
+| GET | `/deliverables/{deliverableId}/download` | Signed download URL | Client | 1 |
+| POST | `/deliverables/{deliverableId}/approve` | Approve and complete | Client | 1 |
+| POST | `/deliverables/{deliverableId}/revisions` | Request a revision (Body: reason, comments) | Client | 1 |
+| GET | `/deliverables/{deliverableId}/revisions` | Revision requests for a deliverable | Client | 1 |
+| GET | `/revisions/{revisionId}` | One revision request with comments | Client | 1 |
+| POST | `/revisions/{revisionId}/comments` | Add a comment pinned to a timestamp, line or page | Client | 1 |
+| PATCH | `/revisions/comments/{commentId}` | Edit or resolve a comment | Client | 1 |
+
+### Messages and notifications
+
+| Method | Path | Description | Access | Phase |
+|---|---|---|---|---|
+| GET | `/conversations` | List conversations | Any user | 1 |
+| GET | `/projects/{projectId}/conversation` | The conversation for a project | Client | 1 |
+| GET | `/conversations/{conversationId}/messages` | Messages, newest last (Cursor pagination) | Any user (participant) | 1 |
+| POST | `/conversations/{conversationId}/messages` | Send a message with optional file ids | Any user (participant) | 1 |
+| POST | `/conversations/{conversationId}/read` | Mark as read | Any user (participant) | 1 |
+| GET | `/notifications` | List notifications | Any user | 1 |
+| GET | `/notifications/unread-count` | Number of unread notifications | Any user | 1 |
+| POST | `/notifications/{notificationId}/read` | Mark one as read | Any user | 1 |
+| POST | `/notifications/read-all` | Mark all as read | Any user | 1 |
+| GET | `/events/stream` | Server-sent events for live messages, notifications and status changes | Any user | 2 |
+
+### Support
+
+| Method | Path | Description | Access | Phase |
+|---|---|---|---|---|
+| GET | `/support/tickets` | My tickets | Any user | 1 |
+| POST | `/support/tickets` | Open a ticket | Any user | 1 |
+| GET | `/support/tickets/{ticketId}` | Ticket with replies | Any user | 1 |
+| POST | `/support/tickets/{ticketId}/replies` | Reply to a ticket | Any user | 1 |
+| POST | `/support/tickets/{ticketId}/close` | Close a ticket | Any user | 1 |
+| POST | `/support/tickets/{ticketId}/rating` | Rate the support received | Any user | 2 |
+
+### Organisation and team
+
+| Method | Path | Description | Access | Phase |
+|---|---|---|---|---|
+| GET | `/organisation` | My organisation | Client (member) | 2 |
+| PATCH | `/organisation` | Update organisation and billing details | Client (owner, manager) | 2 |
+| GET | `/organisation/members` | List team members | Client (member) | 2 |
+| POST | `/organisation/members` | Invite a team member | Client (owner, manager) | 2 |
+| PATCH | `/organisation/members/{memberId}` | Change a member's role | Client (owner) | 2 |
+| DELETE | `/organisation/members/{memberId}` | Remove a member | Client (owner) | 2 |
+| GET | `/organisation/glossaries` | Saved glossaries | Client (member) | 2 |
+| POST | `/organisation/glossaries` | Create a glossary | Client (member) | 2 |
+| PUT | `/organisation/glossaries/{glossaryId}/terms` | Replace or import terms | Client (member) | 2 |
+| GET | `/organisation/style-guide` | Saved style guide | Client (member) | 2 |
+| PUT | `/organisation/style-guide` | Save style guide | Client (member) | 2 |
+
+## Admin and Staff Portal
+
+Used by Super Admin, Admin, Moderator, Officer and custom roles. Every endpoint checks a permission (shown in the Access column); the scope (all, team, own) filters the records returned. Base path: /admin.
+
+### Dashboard
+
+| Method | Path | Description | Access | Phase |
+|---|---|---|---|---|
+| GET | `/admin/dashboard` | KPI cards and charts | requests:view | 1 |
+| GET | `/admin/dashboard/alerts` | Overdue tasks, items awaiting review, proofs to confirm | requests:view | 1 |
+| GET | `/admin/dashboard/workload` | Workload per team member | tasks:view | 1 |
+
+### Requests
+
+| Method | Path | Description | Access | Phase |
+|---|---|---|---|---|
+| GET | `/admin/requests` | List and filter service requests (Filters: status, service, assignee, deadline, priority, q) | requests:view | 1 |
+| GET | `/admin/requests/{requestId}` | Full request: files, specifications, tasks, client, activity | requests:view | 1 |
+| PATCH | `/admin/requests/{requestId}` | Edit priority, difficulty, due date, price | requests:edit | 1 |
+| POST | `/admin/requests/{requestId}/status` | Change status with a reason | requests:change_status | 1 |
+| POST | `/admin/requests/{requestId}/assign` | Assign the responsible officer | requests:assign | 1 |
+| POST | `/admin/requests/{requestId}/hold` | Put on hold with a reason | requests:change_status | 1 |
+| POST | `/admin/requests/{requestId}/cancel` | Cancel with a reason | requests:change_status | 1 |
+| POST | `/admin/requests/{requestId}/generate-tasks` | Create tasks from the service pipeline | tasks:create | 1 |
+| POST | `/admin/requests/bulk` | Bulk assign or change status (Body: ids, action) | requests:change_status | 1 |
+| GET | `/admin/requests/{requestId}/history` | Status history | requests:view | 1 |
+| GET | `/admin/requests/export` | Export the filtered list as CSV | requests:view | 2 |
+
+### Projects
+
+| Method | Path | Description | Access | Phase |
+|---|---|---|---|---|
+| GET | `/admin/projects` | List projects | requests:view | 1 |
+| POST | `/admin/projects` | Create a project on behalf of a client (For phone and WhatsApp orders) | requests:create | 1 |
+| GET | `/admin/projects/{projectId}` | Project detail | requests:view | 1 |
+| PATCH | `/admin/projects/{projectId}` | Edit project details | requests:edit | 1 |
+| POST | `/admin/projects/{projectId}/status` | Override project status | requests:change_status | 1 |
+| POST | `/admin/projects/{projectId}/files` | Add a file on behalf of a client (Uses the upload flow) | requests:edit | 1 |
+| POST | `/admin/projects/{projectId}/service-requests` | Add a service request | requests:create | 1 |
+
+### Quotes
+
+| Method | Path | Description | Access | Phase |
+|---|---|---|---|---|
+| GET | `/admin/quotes` | List quotes | quotes:view | 1 |
+| POST | `/admin/projects/{projectId}/quotes` | Create a quote (draft) | quotes:create | 1 |
+| GET | `/admin/quotes/{quoteId}` | Quote detail | quotes:view | 1 |
+| PATCH | `/admin/quotes/{quoteId}` | Edit draft quote and items | quotes:create | 1 |
+| POST | `/admin/quotes/{quoteId}/send` | Send quote to the client | quotes:send | 1 |
+| POST | `/admin/quotes/{quoteId}/revise` | Create a new version | quotes:create | 1 |
+| DELETE | `/admin/quotes/{quoteId}` | Delete a draft | quotes:create | 1 |
+
+### Tasks and assignment
+
+| Method | Path | Description | Access | Phase |
+|---|---|---|---|---|
+| GET | `/admin/tasks` | List tasks | tasks:view | 1 |
+| GET | `/admin/tasks/board` | Kanban data grouped by status | tasks:view | 2 |
+| GET | `/admin/tasks/{taskId}` | Task detail | tasks:view | 1 |
+| POST | `/admin/requests/{requestId}/tasks` | Add a task to a request | tasks:create | 1 |
+| PATCH | `/admin/tasks/{taskId}` | Edit deadline, instructions, rate | tasks:edit | 1 |
+| POST | `/admin/tasks/{taskId}/assign` | Assign to a linguist | tasks:assign | 1 |
+| POST | `/admin/tasks/{taskId}/reassign` | Reassign with a reason | tasks:assign | 1 |
+| POST | `/admin/tasks/{taskId}/status` | Change status | tasks:edit | 1 |
+| DELETE | `/admin/tasks/{taskId}` | Cancel a task | tasks:edit | 1 |
+| POST | `/admin/tasks/bulk-assign` | Assign several tasks | tasks:assign | 2 |
+| GET | `/admin/tasks/{taskId}/suggested-linguists` | Linguists suited to the task by skill, availability and workload | tasks:assign | 2 |
+
+### Quality review
+
+| Method | Path | Description | Access | Phase |
+|---|---|---|---|---|
+| GET | `/admin/quality/queue` | Work waiting for review | quality:view | 2 |
+| GET | `/admin/quality/tasks/{taskId}` | Review workspace: deliverable, draft comparison, checklist | quality:view | 2 |
+| POST | `/admin/quality/reviews` | Submit a review: score, checklist answers, decision | quality:review | 2 |
+| GET | `/admin/quality/reviews` | Past reviews | quality:view | 2 |
+| GET | `/admin/quality/checklists` | Checklist templates | quality:view | 2 |
+| PUT | `/admin/quality/checklists/{serviceId}` | Replace checklist for a service | settings:edit | 2 |
+
+### Clients and organisations
+
+| Method | Path | Description | Access | Phase |
+|---|---|---|---|---|
+| GET | `/admin/clients` | List clients | clients:view | 1 |
+| POST | `/admin/clients` | Create a client manually | clients:create | 1 |
+| GET | `/admin/clients/{userId}` | Client profile, projects, spend, notes | clients:view | 1 |
+| PATCH | `/admin/clients/{userId}` | Edit client | clients:edit | 1 |
+| GET | `/admin/clients/{userId}/projects` | Client's projects | clients:view | 1 |
+| GET | `/admin/clients/{userId}/invoices` | Client's invoices | finance:view | 1 |
+| DELETE | `/admin/clients/{userId}` | Anonymise and close account | clients:delete | 2 |
+| GET | `/admin/organisations` | List organisations | clients:view | 2 |
+| POST | `/admin/organisations` | Create an organisation | clients:create | 2 |
+| GET | `/admin/organisations/{organisationId}` | Organisation detail and members | clients:view | 2 |
+| PATCH | `/admin/organisations/{organisationId}` | Edit organisation, payment terms and credit limit | clients:edit | 2 |
+
+### Users, linguists and voice artists
+
+| Method | Path | Description | Access | Phase |
+|---|---|---|---|---|
+| GET | `/admin/users` | List staff and linguist users | users:view | 1 |
+| POST | `/admin/users/invite` | Invite a user by email or phone | users:create | 1 |
+| GET | `/admin/users/{userId}` | User detail | users:view | 1 |
+| PATCH | `/admin/users/{userId}` | Edit user | users:edit | 1 |
+| PUT | `/admin/users/{userId}/roles` | Replace the user's roles (Re-authentication required) | roles:manage | 1 |
+| POST | `/admin/users/{userId}/suspend` | Suspend an account | users:suspend | 1 |
+| POST | `/admin/users/{userId}/activate` | Reactivate an account | users:suspend | 1 |
+| POST | `/admin/users/{userId}/reset-password` | Send a password reset | users:edit | 1 |
+| POST | `/admin/users/{userId}/force-logout` | End all sessions | users:edit | 1 |
+| GET | `/admin/users/{userId}/sessions` | Active sessions | users:view | 2 |
+| GET | `/admin/users/{userId}/login-history` | Sign-in attempts | users:view | 2 |
+| DELETE | `/admin/users/{userId}` | Anonymise and delete | users:delete | 2 |
+| GET | `/admin/linguists` | List linguists with skills and performance | users:view | 1 |
+| GET | `/admin/linguists/{userId}` | Linguist profile | users:view | 1 |
+| PATCH | `/admin/linguists/{userId}` | Edit tier, availability and notes | users:edit | 1 |
+| PUT | `/admin/linguists/{userId}/skills` | Replace skills | users:edit | 1 |
+| GET | `/admin/linguists/{userId}/performance` | Quality and punctuality history | users:view | 2 |
+| GET | `/admin/voice-artists` | List voice artists | content:view | 1 |
+| POST | `/admin/voice-artists` | Add a voice artist | content:edit | 1 |
+| PATCH | `/admin/voice-artists/{id}` | Edit a voice artist | content:edit | 1 |
+| POST | `/admin/voice-artists/{id}/samples` | Add a sample | content:edit | 1 |
+| DELETE | `/admin/voice-artists/{id}/samples/{sampleId}` | Remove a sample | content:edit | 1 |
+| POST | `/admin/voice-artists/{id}/publish` | Publish to the public library (Requires consent date) | content:publish | 1 |
+
+### Roles and permissions
+
+| Method | Path | Description | Access | Phase |
+|---|---|---|---|---|
+| GET | `/admin/roles` | List roles with user counts | roles:view | 1 |
+| POST | `/admin/roles` | Create a role | roles:manage | 1 |
+| GET | `/admin/roles/{roleId}` | Role with its permissions and scopes | roles:view | 1 |
+| PATCH | `/admin/roles/{roleId}` | Rename or describe a role | roles:manage | 1 |
+| DELETE | `/admin/roles/{roleId}` | Delete a custom role (System roles refused) | roles:manage | 1 |
+| PUT | `/admin/roles/{roleId}/permissions` | Replace the permission matrix (Re-authentication for sensitive permissions) | roles:manage | 1 |
+| POST | `/admin/roles/{roleId}/duplicate` | Copy a role | roles:manage | 1 |
+| GET | `/admin/roles/{roleId}/users` | Users holding the role | roles:view | 1 |
+| GET | `/admin/permissions` | Permission catalogue by module | roles:view | 1 |
+
+### Pricing, services and languages
+
+| Method | Path | Description | Access | Phase |
+|---|---|---|---|---|
+| GET | `/admin/services` | List services | pricing:view | 1 |
+| POST | `/admin/services` | Add a service | pricing:edit | 2 |
+| PATCH | `/admin/services/{serviceId}` | Edit a service | pricing:edit | 1 |
+| PUT | `/admin/services/{serviceId}/options-schema` | Define wizard options | pricing:edit | 2 |
+| PUT | `/admin/services/{serviceId}/languages` | Set supported language pairs | pricing:edit | 1 |
+| GET | `/admin/languages` | List languages | pricing:view | 1 |
+| POST | `/admin/languages` | Add a language | pricing:edit | 2 |
+| PATCH | `/admin/languages/{languageId}` | Activate, rename or order | pricing:edit | 1 |
+| GET | `/admin/turnaround-options` | List options | pricing:view | 1 |
+| POST | `/admin/turnaround-options` | Add an option | pricing:edit | 1 |
+| PATCH | `/admin/turnaround-options/{id}` | Edit an option | pricing:edit | 1 |
+| GET | `/admin/price-rules` | List price rules (Filters: service, currency, active) | pricing:view | 1 |
+| POST | `/admin/price-rules` | Create a price rule | pricing:edit | 1 |
+| PATCH | `/admin/price-rules/{ruleId}` | Edit a price rule | pricing:edit | 1 |
+| DELETE | `/admin/price-rules/{ruleId}` | Deactivate a rule | pricing:edit | 1 |
+| GET | `/admin/price-modifiers` | List modifiers | pricing:view | 1 |
+| POST | `/admin/price-modifiers` | Create a modifier | pricing:edit | 1 |
+| PATCH | `/admin/price-modifiers/{id}` | Edit a modifier | pricing:edit | 1 |
+| POST | `/admin/pricing/test` | Calculate a price for sample inputs | pricing:view | 1 |
+| GET | `/admin/exchange-rates` | Rate history | pricing:view | 1 |
+| POST | `/admin/exchange-rates` | Set a new rate | pricing:edit | 1 |
+| GET | `/admin/tax-rates` | List tax rates | pricing:view | 2 |
+| POST | `/admin/tax-rates` | Add a tax rate | pricing:edit | 2 |
+| PATCH | `/admin/tax-rates/{id}` | Edit a tax rate | pricing:edit | 2 |
+| GET | `/admin/promo-codes` | List promo codes | pricing:view | 2 |
+| POST | `/admin/promo-codes` | Create a promo code | pricing:edit | 2 |
+| PATCH | `/admin/promo-codes/{id}` | Edit a promo code | pricing:edit | 2 |
+| GET | `/admin/bundles` | List prepaid bundles | pricing:view | 2 |
+| POST | `/admin/bundles` | Create a bundle | pricing:edit | 2 |
+| PATCH | `/admin/bundles/{id}` | Edit a bundle | pricing:edit | 2 |
+
+### Finance
+
+| Method | Path | Description | Access | Phase |
+|---|---|---|---|---|
+| GET | `/admin/finance/summary` | Revenue, outstanding, proofs and payouts due | finance:view | 1 |
+| GET | `/admin/invoices` | List invoices | finance:view | 1 |
+| POST | `/admin/invoices` | Create an invoice manually | finance:view | 1 |
+| GET | `/admin/invoices/{invoiceId}` | Invoice detail | finance:view | 1 |
+| POST | `/admin/invoices/{invoiceId}/send` | Email or message the invoice | finance:view | 1 |
+| POST | `/admin/invoices/{invoiceId}/remind` | Send a payment reminder | finance:view | 2 |
+| POST | `/admin/invoices/{invoiceId}/void` | Void an invoice | finance:refund | 1 |
+| POST | `/admin/invoices/{invoiceId}/record-payment` | Record a cash or offline payment | finance:confirm_payment | 1 |
+| GET | `/admin/payments` | List payments | finance:view | 1 |
+| GET | `/admin/payments/{paymentId}` | Payment detail with gateway response | finance:view | 1 |
+| POST | `/admin/payments/{paymentId}/confirm` | Confirm a manual payment | finance:confirm_payment | 1 |
+| POST | `/admin/payments/{paymentId}/reject` | Reject a payment with a reason | finance:confirm_payment | 1 |
+| GET | `/admin/payment-proofs` | Proofs waiting for review | finance:view | 1 |
+| POST | `/admin/payment-proofs/{proofId}/accept` | Accept a proof and confirm the payment | finance:confirm_payment | 1 |
+| POST | `/admin/payment-proofs/{proofId}/reject` | Reject a proof | finance:confirm_payment | 1 |
+| GET | `/admin/refunds` | List refunds | finance:view | 2 |
+| POST | `/admin/payments/{paymentId}/refunds` | Request a refund | finance:refund | 2 |
+| POST | `/admin/refunds/{refundId}/approve` | Approve a refund | finance:refund | 2 |
+| POST | `/admin/refunds/{refundId}/reject` | Reject a refund | finance:refund | 2 |
+| POST | `/admin/refunds/{refundId}/process` | Send the refund to the provider | finance:refund | 2 |
+| GET | `/admin/payouts` | List linguist payouts | finance:view | 2 |
+| GET | `/admin/payouts/due` | Approved tasks not yet paid, grouped by linguist | finance:payout | 2 |
+| POST | `/admin/payouts` | Create a payout from selected tasks | finance:payout | 2 |
+| GET | `/admin/payouts/{payoutId}` | Payout detail | finance:view | 2 |
+| POST | `/admin/payouts/{payoutId}/approve` | Approve a payout | finance:payout | 2 |
+| POST | `/admin/payouts/{payoutId}/mark-paid` | Record payment | finance:payout | 2 |
+| GET | `/admin/payouts/{payoutId}/statement` | Download statement | finance:export | 2 |
+| GET | `/admin/wallets` | List wallets | finance:view | 2 |
+| POST | `/admin/wallets/{walletId}/adjust` | Adjust a wallet with a reason | finance:refund | 2 |
+| GET | `/admin/finance/export` | Export payments or invoices as CSV | finance:export | 2 |
+
+### Website content (CMS)
+
+| Method | Path | Description | Access | Phase |
+|---|---|---|---|---|
+| GET | `/admin/cms/pages` | List pages | content:view | 1 |
+| POST | `/admin/cms/pages` | Create a page | content:edit | 1 |
+| GET | `/admin/cms/pages/{pageId}` | Page with sections | content:view | 1 |
+| PATCH | `/admin/cms/pages/{pageId}` | Edit title and SEO | content:edit | 1 |
+| PUT | `/admin/cms/pages/{pageId}/sections` | Reorder and show or hide sections | content:edit | 1 |
+| PATCH | `/admin/cms/sections/{sectionId}` | Edit a section's content | content:edit | 1 |
+| POST | `/admin/cms/pages/{pageId}/publish` | Publish and snapshot | content:publish | 1 |
+| POST | `/admin/cms/pages/{pageId}/unpublish` | Take a page offline | content:publish | 1 |
+| GET | `/admin/cms/pages/{pageId}/versions` | Version history | content:view | 2 |
+| POST | `/admin/cms/versions/{versionId}/restore` | Restore a version as a draft | content:edit | 2 |
+| GET | `/admin/cms/pages/{pageId}/preview` | Preview URL for desktop or mobile | content:view | 1 |
+| POST | `/admin/cms/media` | Upload an image or media file | content:edit | 1 |
+| GET | `/admin/cms/portfolio` | List portfolio items | content:view | 1 |
+| POST | `/admin/cms/portfolio` | Create an item | content:edit | 1 |
+| PATCH | `/admin/cms/portfolio/{itemId}` | Edit an item | content:edit | 1 |
+| POST | `/admin/cms/portfolio/{itemId}/publish` | Publish (needs consent) | content:publish | 1 |
+| DELETE | `/admin/cms/portfolio/{itemId}` | Archive an item | content:edit | 1 |
+| GET | `/admin/cms/partners` | List partners | content:view | 1 |
+| POST | `/admin/cms/partners` | Add a partner | content:edit | 1 |
+| PATCH | `/admin/cms/partners/{id}` | Edit a partner | content:edit | 1 |
+| DELETE | `/admin/cms/partners/{id}` | Remove a partner | content:edit | 1 |
+| GET | `/admin/cms/testimonials` | List testimonials | content:view | 1 |
+| POST | `/admin/cms/testimonials` | Add a testimonial | content:edit | 1 |
+| PATCH | `/admin/cms/testimonials/{id}` | Edit a testimonial | content:edit | 1 |
+| DELETE | `/admin/cms/testimonials/{id}` | Remove a testimonial | content:edit | 1 |
+| GET | `/admin/cms/faqs` | List FAQs | content:view | 1 |
+| POST | `/admin/cms/faqs` | Add a FAQ | content:edit | 1 |
+| PATCH | `/admin/cms/faqs/{id}` | Edit a FAQ | content:edit | 1 |
+| PUT | `/admin/cms/faqs/order` | Reorder FAQs | content:edit | 1 |
+| DELETE | `/admin/cms/faqs/{id}` | Remove a FAQ | content:edit | 1 |
+| GET | `/admin/cms/blog` | List posts | content:view | 2 |
+| POST | `/admin/cms/blog` | Create a post | content:edit | 2 |
+| PATCH | `/admin/cms/blog/{postId}` | Edit a post | content:edit | 2 |
+| POST | `/admin/cms/blog/{postId}/publish` | Publish a post | content:publish | 2 |
+| DELETE | `/admin/cms/blog/{postId}` | Archive a post | content:edit | 2 |
+| GET | `/admin/cms/team` | List team members | content:view | 1 |
+| POST | `/admin/cms/team` | Add a team member | content:edit | 1 |
+| PATCH | `/admin/cms/team/{id}` | Edit a team member | content:edit | 1 |
+| DELETE | `/admin/cms/team/{id}` | Remove a team member | content:edit | 1 |
+| PUT | `/admin/cms/stats` | Update headline statistics | content:edit | 1 |
+
+### Support inbox, enquiries and conversations
+
+| Method | Path | Description | Access | Phase |
+|---|---|---|---|---|
+| GET | `/admin/support/tickets` | List tickets (Filters: status, assignee, priority) | support:view | 1 |
+| GET | `/admin/support/tickets/{ticketId}` | Ticket with thread and linked project | support:view | 1 |
+| POST | `/admin/support/tickets/{ticketId}/reply` | Reply to the client | support:reply | 1 |
+| POST | `/admin/support/tickets/{ticketId}/note` | Add an internal note | support:reply | 1 |
+| PATCH | `/admin/support/tickets/{ticketId}` | Change status or priority | support:reply | 1 |
+| POST | `/admin/support/tickets/{ticketId}/assign` | Assign a ticket | support:assign | 1 |
+| POST | `/admin/support/tickets/{ticketId}/resolve` | Mark resolved | support:reply | 1 |
+| GET | `/admin/enquiries` | Website enquiries and leads | support:view | 1 |
+| PATCH | `/admin/enquiries/{enquiryId}` | Update status or assignee | support:reply | 1 |
+| POST | `/admin/enquiries/{enquiryId}/convert` | Convert to a client and project | requests:create | 1 |
+| GET | `/admin/newsletter/subscribers` | Subscribers | support:view | 2 |
+| GET | `/admin/conversations` | All project conversations | support:view | 1 |
+| POST | `/admin/conversations/{conversationId}/messages` | Message the client or add an internal note (internal flag) | support:reply | 1 |
+
+### Notifications and templates
+
+| Method | Path | Description | Access | Phase |
+|---|---|---|---|---|
+| GET | `/admin/notification-templates` | List templates | settings:view | 2 |
+| POST | `/admin/notification-templates` | Create a template version | settings:edit | 2 |
+| PATCH | `/admin/notification-templates/{id}` | Edit a template | settings:edit | 2 |
+| POST | `/admin/notification-templates/{id}/test` | Send a test | settings:edit | 2 |
+| GET | `/admin/notification-deliveries` | Delivery log | settings:view | 2 |
+| POST | `/admin/notification-deliveries/{id}/retry` | Retry a failed delivery | settings:edit | 2 |
+
+### Glossaries, style guides and translation memory
+
+| Method | Path | Description | Access | Phase |
+|---|---|---|---|---|
+| GET | `/admin/glossaries` | List glossaries | tasks:view | 2 |
+| POST | `/admin/glossaries` | Create a glossary | tasks:edit | 2 |
+| GET | `/admin/glossaries/{glossaryId}/terms` | List terms | tasks:view | 2 |
+| POST | `/admin/glossaries/{glossaryId}/terms` | Add or import terms | tasks:edit | 2 |
+| PATCH | `/admin/glossary-terms/{termId}` | Edit a term | tasks:edit | 2 |
+| DELETE | `/admin/glossary-terms/{termId}` | Remove a term | tasks:edit | 2 |
+| GET | `/admin/style-guides` | List style guides | tasks:view | 2 |
+| POST | `/admin/style-guides` | Create a style guide | tasks:edit | 2 |
+| PATCH | `/admin/style-guides/{guideId}` | Edit a style guide | tasks:edit | 2 |
+| GET | `/admin/translation-memory` | Search memory | tasks:view | 2 |
+| POST | `/admin/translation-memory/import` | Import a memory file | tasks:edit | 2 |
+| DELETE | `/admin/translation-memory/{entryId}` | Remove an entry | tasks:edit | 2 |
+
+### Reports
+
+| Method | Path | Description | Access | Phase |
+|---|---|---|---|---|
+| GET | `/admin/reports/overview` | Delivery, turnaround, revision rate, repeat clients | reports:view | 2 |
+| GET | `/admin/reports/revenue` | Revenue over time | reports:view | 2 |
+| GET | `/admin/reports/services` | Volume and revenue by service | reports:view | 2 |
+| GET | `/admin/reports/turnaround` | Turnaround and on-time delivery | reports:view | 2 |
+| GET | `/admin/reports/quality` | Quality scores and revision rates | reports:view | 2 |
+| GET | `/admin/reports/clients` | Top clients and retention | reports:view | 2 |
+| GET | `/admin/reports/linguists` | Linguist performance | reports:view | 2 |
+| POST | `/admin/reports/exports` | Create a CSV or PDF export | reports:export | 2 |
+| GET | `/admin/reports/exports/{exportId}` | Export status and download link | reports:export | 2 |
+
+### Audit, settings, compliance and utilities
+
+| Method | Path | Description | Access | Phase |
+|---|---|---|---|---|
+| GET | `/admin/audit-logs` | Search the audit log (Filters: user, action, entity, date) | audit:view | 1 |
+| GET | `/admin/audit-logs/{logId}` | One entry with before and after values | audit:view | 1 |
+| GET | `/admin/audit-logs/export` | Export as CSV | audit:view | 2 |
+| GET | `/admin/settings` | All settings by category | settings:view | 1 |
+| PUT | `/admin/settings/{key}` | Change a setting | settings:edit | 1 |
+| GET | `/admin/integrations` | Integration status | settings:view | 1 |
+| PUT | `/admin/integrations/{provider}` | Configure an integration | settings:edit | 1 |
+| POST | `/admin/integrations/{provider}/test` | Test connection | settings:edit | 1 |
+| POST | `/admin/maintenance-mode` | Switch maintenance mode on or off | settings:edit | 2 |
+| GET | `/admin/legal-documents` | List legal document versions | settings:view | 2 |
+| POST | `/admin/legal-documents` | Add a new version | settings:edit | 2 |
+| POST | `/admin/legal-documents/{id}/make-current` | Make a version current | settings:edit | 2 |
+| GET | `/admin/data-requests` | Privacy requests | users:view | 2 |
+| PATCH | `/admin/data-requests/{id}` | Update or complete a request | users:edit | 2 |
+| GET | `/admin/tags` | List tags | requests:view | 1 |
+| POST | `/admin/tags` | Create a tag | requests:edit | 1 |
+| POST | `/admin/{entityType}/{entityId}/tags` | Attach a tag | requests:edit | 1 |
+| DELETE | `/admin/{entityType}/{entityId}/tags/{tagId}` | Detach a tag | requests:edit | 1 |
+| GET | `/admin/{entityType}/{entityId}/notes` | Internal notes | requests:view | 1 |
+| POST | `/admin/{entityType}/{entityId}/notes` | Add an internal note | requests:edit | 1 |
+| GET | `/admin/saved-views` | My saved filters | requests:view | 2 |
+| POST | `/admin/saved-views` | Save a filter | requests:view | 2 |
+| DELETE | `/admin/saved-views/{viewId}` | Delete a saved filter | requests:view | 2 |
+
+### AI administration
+
+| Method | Path | Description | Access | Phase |
+|---|---|---|---|---|
+| GET | `/admin/ai/datasets` | List datasets | settings:view | 3 |
+| POST | `/admin/ai/datasets` | Create a dataset | settings:edit | 3 |
+| GET | `/admin/ai/datasets/{datasetId}` | Dataset detail and statistics | settings:view | 3 |
+| POST | `/admin/ai/datasets/{datasetId}/build` | Add eligible consented items | settings:edit | 3 |
+| GET | `/admin/ai/datasets/{datasetId}/items` | List items | settings:view | 3 |
+| PATCH | `/admin/ai/dataset-items/{itemId}` | Exclude or restore an item | settings:edit | 3 |
+| GET | `/admin/ai/models` | List models and metrics | settings:view | 3 |
+| POST | `/admin/ai/models` | Register a model | settings:edit | 3 |
+| POST | `/admin/ai/models/{modelId}/deploy` | Deploy or retire a model | settings:edit | 3 |
+| GET | `/admin/ai/jobs` | AI job history | settings:view | 3 |
+| GET | `/admin/ai/metrics` | Accuracy and usage over time | reports:view | 3 |
+
+## Linguist Workspace
+
+For transcribers, translators, subtitlers, proofreaders and voice artists. Linguists see only tasks assigned to them. Base path: /work.
+
+### Tasks, profile and earnings
+
+| Method | Path | Description | Access | Phase |
+|---|---|---|---|---|
+| GET | `/work/dashboard` | Open tasks, due today, earnings, quality score | Linguist | 1 |
+| GET | `/work/tasks` | My tasks (Filters: status, service, due) | Linguist | 1 |
+| GET | `/work/tasks/{taskId}` | Task with brief, files and deadline | Linguist | 1 |
+| POST | `/work/tasks/{taskId}/accept` | Accept a task offered to me | Linguist | 2 |
+| POST | `/work/tasks/{taskId}/decline` | Decline or release a task with a reason | Linguist | 2 |
+| POST | `/work/tasks/{taskId}/start` | Start work | Linguist | 1 |
+| POST | `/work/tasks/{taskId}/time` | Record time spent | Linguist | 2 |
+| POST | `/work/tasks/{taskId}/submit` | Submit for review (Runs automatic checks first) | Linguist | 1 |
+| GET | `/work/tasks/{taskId}/files` | Files for the task | Linguist | 1 |
+| GET | `/work/tasks/{taskId}/brief` | Instructions, glossary and style guide together | Linguist | 1 |
+| GET | `/work/calendar` | Deadlines in calendar form | Linguist | 2 |
+| GET | `/work/profile` | My linguist profile | Linguist | 1 |
+| PATCH | `/work/profile` | Update bio and details | Linguist | 1 |
+| PUT | `/work/availability` | Set availability | Linguist | 2 |
+| GET | `/work/performance` | Quality and punctuality history | Linguist | 2 |
+| GET | `/work/earnings/summary` | This month, pending, next payout, total | Linguist | 2 |
+| GET | `/work/earnings/monthly` | Earnings by month | Linguist | 2 |
+| GET | `/work/payouts` | Payout history | Linguist | 2 |
+| GET | `/work/payouts/{payoutId}` | Payout detail with tasks | Linguist | 2 |
+| GET | `/work/payouts/{payoutId}/statement` | Download statement | Linguist | 2 |
+| GET | `/work/payout-accounts` | My payout accounts (masked) | Linguist | 2 |
+| POST | `/work/payout-accounts` | Add a payout account | Linguist | 2 |
+| PATCH | `/work/payout-accounts/{id}` | Edit or set as default | Linguist | 2 |
+| DELETE | `/work/payout-accounts/{id}` | Remove an account | Linguist | 2 |
+
+### Transcript editor
+
+| Method | Path | Description | Access | Phase |
+|---|---|---|---|---|
+| GET | `/work/tasks/{taskId}/transcript` | Transcript with segments and speakers | Linguist | 1 |
+| PUT | `/work/transcripts/{transcriptId}/segments` | Save many segments at once (auto-save) (Optimistic version check) | Linguist | 1 |
+| POST | `/work/transcripts/{transcriptId}/segments` | Insert a segment | Linguist | 1 |
+| PATCH | `/work/transcripts/{transcriptId}/segments/{segmentId}` | Edit text, time or speaker | Linguist | 1 |
+| DELETE | `/work/transcripts/{transcriptId}/segments/{segmentId}` | Delete a segment | Linguist | 1 |
+| POST | `/work/transcripts/{transcriptId}/segments/{segmentId}/split` | Split a segment at a time | Linguist | 2 |
+| POST | `/work/transcripts/{transcriptId}/segments/merge` | Merge adjacent segments | Linguist | 2 |
+| GET | `/work/transcripts/{transcriptId}/speakers` | List speakers | Linguist | 1 |
+| POST | `/work/transcripts/{transcriptId}/speakers` | Add a speaker | Linguist | 1 |
+| PATCH | `/work/transcripts/{transcriptId}/speakers/{speakerId}` | Rename a speaker | Linguist | 1 |
+| GET | `/work/transcripts/{transcriptId}/waveform` | Waveform peaks for display | Linguist | 1 |
+| POST | `/work/transcripts/{transcriptId}/find-replace` | Find and replace text | Linguist | 2 |
+| GET | `/work/transcripts/{transcriptId}/export` | Export as DOCX, TXT, SRT or CSV | Linguist | 1 |
+| POST | `/work/transcripts/{transcriptId}/ai-draft` | Request a machine draft | Linguist | 3 |
+
+### Subtitle editor
+
+| Method | Path | Description | Access | Phase |
+|---|---|---|---|---|
+| GET | `/work/tasks/{taskId}/subtitles` | Subtitle track with cues | Linguist | 1 |
+| PUT | `/work/subtitle-tracks/{trackId}/cues` | Save many cues at once | Linguist | 1 |
+| POST | `/work/subtitle-tracks/{trackId}/cues` | Add a cue | Linguist | 1 |
+| PATCH | `/work/subtitle-tracks/{trackId}/cues/{cueId}` | Edit text or timing | Linguist | 1 |
+| DELETE | `/work/subtitle-tracks/{trackId}/cues/{cueId}` | Delete a cue | Linguist | 1 |
+| POST | `/work/subtitle-tracks/{trackId}/auto-segment` | Create cues from a transcript | Linguist | 2 |
+| POST | `/work/subtitle-tracks/{trackId}/check` | Run quality checks: length, speed, overlaps, spelling | Linguist | 1 |
+| POST | `/work/subtitle-tracks/{trackId}/import` | Import an SRT or VTT file | Linguist | 2 |
+| GET | `/work/subtitle-tracks/{trackId}/export` | Export as SRT or VTT | Linguist | 1 |
+
+### Translation editor
+
+| Method | Path | Description | Access | Phase |
+|---|---|---|---|---|
+| GET | `/work/tasks/{taskId}/translation` | Segments with source and target text | Linguist | 2 |
+| PUT | `/work/translation-units` | Save many segments at once | Linguist | 2 |
+| PATCH | `/work/translation-units/{unitId}` | Edit one segment | Linguist | 2 |
+| POST | `/work/translation-units/{unitId}/confirm` | Confirm a segment | Linguist | 2 |
+| GET | `/work/translation-units/{unitId}/matches` | Translation memory and glossary suggestions | Linguist | 2 |
+| GET | `/work/tasks/{taskId}/translation/export` | Export in the source format | Linguist | 2 |
+
+### Voice-over delivery
+
+| Method | Path | Description | Access | Phase |
+|---|---|---|---|---|
+| GET | `/work/tasks/{taskId}/voice-lines` | Script lines with pronunciation notes and status | Linguist | 2 |
+| POST | `/work/voice-lines/{lineId}/recording` | Attach an uploaded recording to a line | Linguist | 2 |
+| DELETE | `/work/voice-lines/{lineId}/recording` | Remove a recording | Linguist | 2 |
+| POST | `/work/tasks/{taskId}/voice-lines/batch-upload` | Match many uploaded files to lines by name | Linguist | 2 |
+| GET | `/work/voice-lines/{lineId}/checks` | Automatic audio check results | Linguist | 2 |
+| POST | `/work/tasks/{taskId}/voice-lines/submit` | Submit the batch for review | Linguist | 2 |
+
+### Style guides and glossaries
+
+| Method | Path | Description | Access | Phase |
+|---|---|---|---|---|
+| GET | `/work/style-guides` | Guides relevant to my tasks | Linguist | 2 |
+| GET | `/work/style-guides/{guideId}` | One guide | Linguist | 2 |
+| GET | `/work/glossaries` | Glossaries relevant to my tasks | Linguist | 2 |
+| GET | `/work/glossaries/{glossaryId}/terms` | Terms | Linguist | 2 |
+| POST | `/work/glossary-suggestions` | Suggest a new term | Linguist | 2 |
+
+## Webhooks and Operations
+
+Inbound callbacks from payment, SMS, WhatsApp and email providers, plus operational endpoints.
+
+### Inbound webhooks
+
+| Method | Path | Description | Access | Phase |
+|---|---|---|---|---|
+| POST | `/webhooks/payments/{provider}` | Payment status from mobile money and card gateways (Stored in webhook_events first) | Provider signature | 1 |
+| POST | `/webhooks/sms/{provider}` | SMS delivery reports | Provider signature | 2 |
+| POST | `/webhooks/whatsapp` | WhatsApp delivery reports and inbound messages | Provider signature | 2 |
+| POST | `/webhooks/email/{provider}` | Bounces and complaints | Provider signature | 2 |
+
+### Operations
+
+| Method | Path | Description | Access | Phase |
+|---|---|---|---|---|
+| GET | `/health` | Liveness check | Public | 1 |
+| GET | `/health/ready` | Readiness check: database, cache, storage | Public (network restricted) | 1 |
+| GET | `/version` | Application and API version | Public | 1 |
+
+## Partner API
+
+For organisations (for example language-app developers) that submit work from their own systems. Authenticated with an API key sent as X-API-Key. Available from Phase 4. Base path: /partner.
+
+### Projects and deliverables
+
+| Method | Path | Description | Access | Phase |
+|---|---|---|---|---|
+| GET | `/partner/services` | Services, languages and options available to the key | Partner key | 4 |
+| POST | `/partner/estimates` | Price estimate | Partner key | 4 |
+| POST | `/partner/projects` | Create a project with service requests | Partner key | 4 |
+| GET | `/partner/projects` | List projects | Partner key | 4 |
+| GET | `/partner/projects/{projectId}` | Project and status | Partner key | 4 |
+| POST | `/partner/projects/{projectId}/files` | Start an upload for a project | Partner key | 4 |
+| POST | `/partner/projects/{projectId}/submit` | Submit the project | Partner key | 4 |
+| GET | `/partner/projects/{projectId}/deliverables` | List deliverables | Partner key | 4 |
+| GET | `/partner/deliverables/{deliverableId}/download` | Signed download URL | Partner key | 4 |
+| GET | `/partner/invoices` | Invoices | Partner key | 4 |
+| GET | `/partner/usage` | Usage and spend in a period | Partner key | 4 |
+
+### Outbound webhooks
+
+| Method | Path | Description | Access | Phase |
+|---|---|---|---|---|
+| GET | `/partner/webhooks` | List webhook subscriptions | Partner key | 4 |
+| POST | `/partner/webhooks` | Subscribe to events | Partner key | 4 |
+| DELETE | `/partner/webhooks/{id}` | Remove a webhook subscription | Partner key | 4 |
+| POST | `/partner/webhooks/{id}/test` | Send a test event | Partner key | 4 |

@@ -1,0 +1,1677 @@
+// Paste into https://dbdiagram.io to see an interactive diagram
+Project language_platform { database_type: 'PostgreSQL' }
+
+Table users [note: 'Every person who can sign in: clients, staff and linguists. Roles are held in user_roles, not here.'] {
+  id uuid [pk]
+  email citext [unique, note: 'Login email, case-insensitive']
+  phone varchar(20) [unique, note: 'International format, for example +265991234567']
+  password_hash text [note: 'Argon2id hash. Null for social-login-only accounts']
+  full_name varchar(150) [not null]
+  display_name varchar(80)
+  avatar_file_id uuid
+  user_type varchar(10) [not null, note: 'Primary account type, used for routing after login']
+  status varchar(10) [not null, default: `'active'`]
+  language varchar(5) [not null, default: `'en'`, note: 'Interface and notification language: en or ny']
+  timezone varchar(40) [not null, default: `'Africa/Blantyre'`]
+  email_verified_at timestamptz
+  phone_verified_at timestamptz
+  two_factor_enabled boolean [not null, default: `false`]
+  two_factor_secret_enc text [note: 'Encrypted TOTP secret']
+  google_sub varchar(64) [unique, note: 'Google account identifier for social sign-in']
+  marketing_opt_in boolean [not null, default: `false`]
+  last_login_at timestamptz
+  failed_login_count integer [not null, default: `0`]
+  locked_until timestamptz
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+}
+
+Table roles [note: 'Named sets of permissions. Created and edited in the admin interface, never hard-coded.'] {
+  id uuid [pk]
+  name varchar(60) [not null, unique]
+  slug varchar(60) [not null, unique, note: 'Machine name, for example super_admin']
+  description text
+  is_system boolean [not null, default: `false`, note: 'System roles cannot be deleted; Super Admin cannot be edited by others']
+  applies_to varchar(10) [not null, default: `'staff'`]
+  sort_order integer [not null, default: `0`]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table permissions [note: 'Catalogue of everything that can be allowed, written as module and action. Added by developers with each feature.'] {
+  id uuid [pk]
+  code varchar(80) [not null, unique, note: 'module:action, for example requests:assign']
+  module varchar(40) [not null]
+  action varchar(40) [not null, note: 'view, create, edit, delete, approve, export, assign, confirm']
+  description text
+  is_sensitive boolean [not null, default: `false`, note: 'Sensitive permissions require re-authentication when granted']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  indexes {
+    (module, action) [unique]
+  }
+}
+
+Table role_permissions [note: 'Which permissions each role holds and how far they reach.'] {
+  role_id uuid [not null]
+  permission_id uuid [not null]
+  scope varchar(10) [not null, default: `'all'`, note: 'Limits the permission to all records, the users team, own records or own organisation']
+  indexes {
+    (role_id, permission_id) [pk]
+  }
+}
+
+Table user_roles [note: 'Assigns one or more roles to each user.'] {
+  user_id uuid [not null]
+  role_id uuid [not null]
+  assigned_by uuid
+  assigned_at timestamptz [not null, default: `now()`]
+  expires_at timestamptz [note: 'Optional temporary role']
+  indexes {
+    (user_id, role_id) [pk]
+  }
+}
+
+Table organisations [note: 'Companies, schools, NGOs and other groups that place orders together.'] {
+  id uuid [pk]
+  name varchar(200) [not null]
+  org_type varchar(12) [not null, default: `'company'`]
+  registration_no varchar(60)
+  tax_no varchar(60)
+  billing_email citext
+  billing_phone varchar(20)
+  billing_address text
+  country varchar(2) [not null, default: `'MW'`, note: 'ISO 3166-1 alpha-2']
+  default_currency varchar(3) [not null, default: `'MWK'`]
+  payment_terms_days integer [not null, default: `0`, note: '0 means pay before work starts; 14 or 30 for approved accounts']
+  credit_limit decimal(14,2) [not null, default: `0`]
+  status varchar(10) [not null, default: `'active'`]
+  owner_user_id uuid
+  account_manager_id uuid [note: 'Staff member who looks after this client']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+}
+
+Table organisation_members [note: 'Links users to organisations with a limited role inside that organisation.'] {
+  id uuid [pk]
+  organisation_id uuid [not null]
+  user_id uuid [not null]
+  org_role varchar(10) [not null, default: `'member'`]
+  status varchar(10) [not null, default: `'active'`]
+  invited_by uuid
+  invited_at timestamptz
+  joined_at timestamptz
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  indexes {
+    (organisation_id, user_id) [unique]
+  }
+}
+
+Table user_sessions [note: 'Active sign-ins so that users can see and end sessions on other devices.'] {
+  id uuid [pk]
+  user_id uuid [not null]
+  refresh_token_hash text [not null, unique, note: 'Hash only; the raw token is never stored']
+  ip_address inet
+  user_agent text
+  device_label varchar(100)
+  expires_at timestamptz [not null]
+  revoked_at timestamptz
+  last_seen_at timestamptz
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table auth_tokens [note: 'Single-use tokens for email verification, password reset and invitations.'] {
+  id uuid [pk]
+  user_id uuid [not null]
+  token_type varchar(16) [not null]
+  token_hash text [not null, unique]
+  expires_at timestamptz [not null]
+  used_at timestamptz
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table api_keys [note: 'Keys for organisations that submit work through the API (Phase 4).'] {
+  id uuid [pk]
+  organisation_id uuid [not null]
+  name varchar(80) [not null]
+  key_prefix varchar(12) [not null, note: 'First characters, shown in the interface']
+  key_hash text [not null, unique]
+  scopes jsonb [not null, default: `'[]'`]
+  last_used_at timestamptz
+  expires_at timestamptz
+  revoked_at timestamptz
+  created_by uuid [not null]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table login_attempts [note: 'Sign-in attempts used for lockout and abuse detection.'] {
+  id bigint [pk]
+  identifier varchar(190) [not null, note: 'Email or phone entered']
+  user_id uuid
+  ip_address inet
+  succeeded boolean [not null]
+  failure_reason varchar(60)
+  attempted_at timestamptz [not null, default: `now()`]
+}
+
+Table services [note: 'The services offered. New services can be added without code changes.'] {
+  id uuid [pk]
+  code varchar(30) [not null, unique, note: 'transcription, translation, subtitling, voice_over']
+  name varchar(80) [not null]
+  description text
+  unit varchar(16) [not null, note: 'Billing unit']
+  options_schema jsonb [not null, default: `'{}'`, note: 'Describes the options the project wizard shows for this service']
+  is_active boolean [not null, default: `true`]
+  sort_order integer [not null, default: `0`]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table languages [note: 'Languages supported as source, target or spoken language.'] {
+  id uuid [pk]
+  code varchar(8) [not null, unique, note: 'ISO 639: ny, en, tum, yao, lom, sen']
+  name varchar(60) [not null]
+  native_name varchar(60)
+  is_active boolean [not null, default: `true`]
+  text_direction varchar(3) [not null, default: `'ltr'`]
+  sort_order integer [not null, default: `0`]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table service_languages [note: 'Which language pairs each service supports.'] {
+  id uuid [pk]
+  service_id uuid [not null]
+  source_language_id uuid [not null]
+  target_language_id uuid [note: 'Null for single-language services such as transcription']
+  is_active boolean [not null, default: `true`]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  indexes {
+    (service_id, source_language_id, target_language_id) [unique]
+  }
+}
+
+Table turnaround_options [note: 'Delivery speed choices and their price effect.'] {
+  id uuid [pk]
+  service_id uuid [note: 'Null means the option applies to every service']
+  code varchar(20) [not null, note: 'standard, rush, urgent']
+  name varchar(60) [not null]
+  hours integer [not null]
+  price_multiplier decimal(5,3) [not null, default: `1`]
+  is_default boolean [not null, default: `false`]
+  is_active boolean [not null, default: `true`]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  indexes {
+    (service_id, code) [unique]
+  }
+}
+
+Table price_rules [note: 'Base rate for a service and language pair. Old rows are kept so past quotes remain explainable.'] {
+  id uuid [pk]
+  service_id uuid [not null]
+  source_language_id uuid
+  target_language_id uuid
+  currency varchar(3) [not null]
+  unit_price decimal(14,4) [not null]
+  min_charge decimal(14,2) [not null, default: `0`]
+  effective_from date [not null, default: `current_date`]
+  effective_to date
+  is_active boolean [not null, default: `true`]
+  created_by uuid
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  indexes {
+    (service_id, source_language_id, target_language_id, currency)
+  }
+}
+
+Table price_modifiers [note: 'Surcharges and discounts such as rush, difficult audio, extra speakers and usage licences.'] {
+  id uuid [pk]
+  code varchar(40) [not null, unique]
+  name varchar(100) [not null]
+  service_id uuid
+  modifier_type varchar(16) [not null]
+  value decimal(12,4) [not null]
+  condition jsonb [not null, default: `'{}'`, note: 'Rule for when it applies, for example number of speakers above 2']
+  is_active boolean [not null, default: `true`]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table exchange_rates [note: 'Exchange rates maintained by an administrator.'] {
+  id bigint [pk]
+  base_currency varchar(3) [not null]
+  quote_currency varchar(3) [not null]
+  rate decimal(14,6) [not null]
+  effective_from timestamptz [not null, default: `now()`]
+  set_by uuid
+  indexes {
+    (base_currency, quote_currency, effective_from)
+  }
+}
+
+Table tax_rates [note: 'Tax rates such as VAT, applied to invoices.'] {
+  id uuid [pk]
+  name varchar(60) [not null]
+  rate_percent decimal(5,2) [not null]
+  is_default boolean [not null, default: `false`]
+  effective_from date [not null, default: `current_date`]
+  effective_to date
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table promo_codes [note: 'Discount codes.'] {
+  id uuid [pk]
+  code varchar(30) [not null, unique]
+  description text
+  discount_type varchar(10) [not null]
+  discount_value decimal(12,2) [not null]
+  currency varchar(3)
+  min_order decimal(14,2) [not null, default: `0`]
+  max_uses integer
+  used_count integer [not null, default: `0`]
+  valid_from timestamptz
+  valid_to timestamptz
+  applies_to jsonb [not null, default: `'{}'`, note: 'Optional restriction by service or client']
+  is_active boolean [not null, default: `true`]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table prepaid_bundles [note: 'Bundles of credit or units sold at a discount.'] {
+  id uuid [pk]
+  name varchar(100) [not null]
+  service_id uuid
+  units decimal(12,2)
+  price decimal(14,2) [not null]
+  currency varchar(3) [not null]
+  validity_days integer
+  is_active boolean [not null, default: `true`]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table projects [note: 'A client order. One project can hold several files and several services.'] {
+  id uuid [pk]
+  reference varchar(20) [not null, unique, note: 'PRJ-0042, generated from a sequence']
+  organisation_id uuid
+  client_user_id uuid [not null]
+  title varchar(200) [not null]
+  description text
+  purpose varchar(20)
+  status varchar(20) [not null, default: `'draft'`]
+  deadline_at timestamptz
+  is_confidential boolean [not null, default: `false`]
+  contact_preference varchar(10) [not null, default: `'email'`]
+  source varchar(10) [not null, default: `'web'`]
+  currency varchar(3) [not null, default: `'MWK'`]
+  total_amount decimal(14,2) [not null, default: `0`]
+  assigned_officer_id uuid
+  submitted_at timestamptz
+  completed_at timestamptz
+  cancelled_at timestamptz
+  cancel_reason text
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+  indexes {
+    (client_user_id, status)
+    (status, deadline_at)
+  }
+}
+
+Table files [note: 'Metadata for every stored file. The file itself lives in object storage.'] {
+  id uuid [pk]
+  project_id uuid
+  uploaded_by uuid
+  kind varchar(12) [not null, default: `'source'`]
+  original_name varchar(255) [not null]
+  storage_key text [not null, unique, note: 'Path in object storage']
+  mime_type varchar(100) [not null]
+  size_bytes bigint [not null]
+  duration_seconds decimal(10,2) [note: 'Audio and video only']
+  sample_rate_hz integer
+  channels smallint
+  checksum_sha256 varchar(64) [not null]
+  upload_status varchar(10) [not null, default: `'uploading'`]
+  scan_status varchar(10) [not null, default: `'pending'`]
+  quality_flags jsonb [not null, default: `'{}'`, note: 'Automatic findings such as noise level, clipping, speakers detected']
+  delete_after timestamptz [note: 'Retention date']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+  indexes {
+    (project_id, kind)
+  }
+}
+
+Table service_requests [note: 'One service applied to one file or script within a project, for example transcription of Lecture_01.mp3.'] {
+  id uuid [pk]
+  reference varchar(20) [not null, unique, note: 'REQ-0188']
+  project_id uuid [not null]
+  service_id uuid [not null]
+  file_id uuid
+  source_language_id uuid
+  target_language_id uuid
+  options jsonb [not null, default: `'{}'`, note: 'Answers from the wizard: style, timestamps, speakers, accent, tone and so on']
+  turnaround_id uuid
+  status varchar(20) [not null, default: `'submitted'`]
+  priority varchar(8) [not null, default: `'normal'`]
+  difficulty varchar(10) [not null, default: `'normal'`]
+  quantity decimal(12,3) [not null, default: `0`, note: 'Minutes, words, lines or 1 for a project']
+  unit varchar(16) [not null]
+  unit_price decimal(14,4) [not null, default: `0`]
+  line_total decimal(14,2) [not null, default: `0`]
+  currency varchar(3) [not null, default: `'MWK'`]
+  due_at timestamptz
+  assigned_officer_id uuid
+  client_notes text
+  estimated_by_system boolean [not null, default: `true`, note: 'False once an officer has set the price by hand']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  indexes {
+    (service_id, status)
+    (assigned_officer_id, status)
+  }
+}
+
+Table status_history [note: 'One row per status change, for any entity with a lifecycle (project, request, task, ticket, quote, invoice, payment).'] {
+  id bigint [pk]
+  entity_type varchar(20) [not null]
+  entity_id uuid [not null]
+  from_status varchar(24)
+  to_status varchar(24) [not null]
+  changed_by uuid
+  reason text
+  changed_at timestamptz [not null, default: `now()`]
+  indexes {
+    (entity_type, entity_id, changed_at)
+  }
+}
+
+Table tasks [note: 'A unit of work for one person, such as transcribe, proofread, record or review.'] {
+  id uuid [pk]
+  reference varchar(20) [not null, unique, note: 'TSK-0412']
+  service_request_id uuid [not null]
+  task_type varchar(20) [not null]
+  sequence integer [not null, default: `1`, note: 'Order inside the pipeline']
+  assignee_id uuid
+  status varchar(12) [not null, default: `'queued'`]
+  due_at timestamptz
+  instructions text
+  pay_unit varchar(16)
+  pay_rate decimal(14,4)
+  pay_amount decimal(14,2) [note: 'Agreed amount for this task']
+  currency varchar(3) [not null, default: `'MWK'`]
+  assigned_at timestamptz
+  started_at timestamptz
+  submitted_at timestamptz
+  approved_at timestamptz
+  time_spent_seconds integer [not null, default: `0`]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  indexes {
+    (assignee_id, status)
+    (service_request_id, sequence)
+  }
+}
+
+Table deliverables [note: 'Versioned results that the client downloads or reviews.'] {
+  id uuid [pk]
+  service_request_id uuid [not null]
+  file_id uuid [not null]
+  version integer [not null, default: `1`]
+  format varchar(10) [not null, note: 'docx, txt, srt, vtt, mp4, wav, mp3, zip']
+  status varchar(16) [not null, default: `'draft'`]
+  qa_score smallint [note: '1 to 5 from quality review']
+  notes text
+  delivered_at timestamptz
+  client_approved_at timestamptz
+  auto_complete_at timestamptz [note: 'End of review window']
+  created_by uuid
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  indexes {
+    (service_request_id, version, format) [unique]
+  }
+}
+
+Table revision_requests [note: 'Corrections requested by a client after delivery.'] {
+  id uuid [pk]
+  deliverable_id uuid [not null]
+  requested_by uuid [not null]
+  reason_type varchar(10) [not null, default: `'error'`]
+  is_billable boolean [not null, default: `false`, note: 'True for client-initiated changes outside the free-revision policy']
+  status varchar(12) [not null, default: `'open'`]
+  summary text
+  resolved_at timestamptz
+  resolved_by uuid
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table revision_comments [note: 'Individual comments pinned to a timestamp, segment, line or page.'] {
+  id uuid [pk]
+  revision_request_id uuid [not null]
+  author_id uuid [not null]
+  anchor_type varchar(10) [not null, default: `'general'`]
+  anchor_ms bigint
+  anchor_ref uuid [note: 'Segment or cue id when applicable']
+  comment text [not null]
+  is_resolved boolean [not null, default: `false`]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table transcripts [note: 'A transcript of one audio or video file. Versions are kept.'] {
+  id uuid [pk]
+  service_request_id uuid [not null]
+  file_id uuid [not null]
+  language_id uuid [not null]
+  style varchar(10) [not null, default: `'clean'`]
+  version integer [not null, default: `1`]
+  status varchar(12) [not null, default: `'draft'`]
+  origin varchar(8) [not null, default: `'human'`, note: 'Used when building training data']
+  word_count integer [not null, default: `0`]
+  average_confidence decimal(5,4) [note: 'AI drafts only']
+  created_by uuid
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  indexes {
+    (service_request_id, file_id, version) [unique]
+  }
+}
+
+Table transcript_speakers [note: 'Speakers identified in a transcript.'] {
+  id uuid [pk]
+  transcript_id uuid [not null]
+  label varchar(40) [not null, note: 'Speaker 1, Teacher, Student']
+  name varchar(100)
+  gender varchar(10)
+  age_range varchar(12)
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table transcript_segments [note: 'Timed paragraphs of a transcript.'] {
+  id uuid [pk]
+  transcript_id uuid [not null]
+  speaker_id uuid
+  seq integer [not null]
+  start_ms bigint [not null]
+  end_ms bigint [not null]
+  text text [not null]
+  ai_text text [note: 'Original machine draft, kept to measure corrections']
+  confidence decimal(5,4)
+  is_unclear boolean [not null, default: `false`]
+  edited_by uuid
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  indexes {
+    (transcript_id, seq) [unique]
+    (transcript_id, start_ms)
+  }
+}
+
+Table subtitle_tracks [note: 'A set of subtitles or captions for a video in one language.'] {
+  id uuid [pk]
+  service_request_id uuid [not null]
+  language_id uuid [not null]
+  track_type varchar(10) [not null, default: `'subtitles'`, note: 'Captions include sound descriptions']
+  format varchar(10) [not null, default: `'srt'`]
+  version integer [not null, default: `1`]
+  status varchar(12) [not null, default: `'draft'`]
+  frame_rate decimal(6,3)
+  style_config jsonb [not null, default: `'{}'`, note: 'Max characters per line, reading speed, font for burned-in output']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  indexes {
+    (service_request_id, language_id, version, track_type) [unique]
+  }
+}
+
+Table subtitle_cues [note: 'Individual timed subtitle lines.'] {
+  id uuid [pk]
+  track_id uuid [not null]
+  seq integer [not null]
+  start_ms bigint [not null]
+  end_ms bigint [not null]
+  text text [not null]
+  char_count smallint [not null]
+  reading_speed_cps decimal(5,2)
+  warnings jsonb [not null, default: `'[]'`, note: 'Line too long, speed too high, overlap and so on']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  indexes {
+    (track_id, seq) [unique]
+  }
+}
+
+Table translation_units [note: 'Source and target text broken into segments for translation.'] {
+  id uuid [pk]
+  service_request_id uuid [not null]
+  source_language_id uuid [not null]
+  target_language_id uuid [not null]
+  seq integer [not null]
+  source_text text [not null]
+  target_text text
+  status varchar(10) [not null, default: `'todo'`]
+  tm_match_percent smallint
+  locked boolean [not null, default: `false`]
+  edited_by uuid
+  reviewed_by uuid
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  indexes {
+    (service_request_id, seq) [unique]
+  }
+}
+
+Table voice_lines [note: 'Lines of a voice-over script and the recording for each.'] {
+  id uuid [pk]
+  service_request_id uuid [not null]
+  line_no integer [not null]
+  script_text text [not null]
+  pronunciation_note text
+  voice_artist_id uuid
+  recording_file_id uuid
+  duration_ms integer
+  status varchar(10) [not null, default: `'queued'`]
+  revision_note text
+  audio_checks jsonb [not null, default: `'{}'`, note: 'Sample rate, bit depth, peak, noise floor, silence and clipping results']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  indexes {
+    (service_request_id, line_no) [unique]
+  }
+}
+
+Table quality_reviews [note: 'A moderators check of finished work.'] {
+  id uuid [pk]
+  task_id uuid [not null, note: 'The task being reviewed']
+  deliverable_id uuid
+  reviewer_id uuid [not null]
+  accuracy_score smallint [note: '1 to 5']
+  decision varchar(10) [not null]
+  comments text
+  reviewed_at timestamptz [not null, default: `now()`]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table review_checklist_templates [note: 'Checklist items per service, edited by administrators.'] {
+  id uuid [pk]
+  service_id uuid [not null]
+  label varchar(150) [not null]
+  sort_order integer [not null, default: `0`]
+  is_active boolean [not null, default: `true`]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table review_checklist_results [note: 'Answers to the checklist for each review.'] {
+  id uuid [pk]
+  review_id uuid [not null]
+  template_id uuid [not null]
+  passed boolean [not null]
+  note text
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  indexes {
+    (review_id, template_id) [unique]
+  }
+}
+
+Table style_guides [note: 'Rules for how work must be written or recorded.'] {
+  id uuid [pk]
+  scope varchar(12) [not null, default: `'global'`]
+  organisation_id uuid
+  service_id uuid
+  title varchar(150) [not null]
+  content text [not null, note: 'Markdown']
+  version integer [not null, default: `1`]
+  is_active boolean [not null, default: `true`]
+  updated_by uuid
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table glossaries [note: 'Lists of approved terms, global or per client.'] {
+  id uuid [pk]
+  organisation_id uuid
+  name varchar(120) [not null]
+  source_language_id uuid [not null]
+  target_language_id uuid
+  is_active boolean [not null, default: `true`]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table glossary_terms [note: 'Individual approved terms.'] {
+  id uuid [pk]
+  glossary_id uuid [not null]
+  source_term varchar(200) [not null]
+  target_term varchar(200)
+  note text
+  do_not_translate boolean [not null, default: `false`]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  indexes {
+    (glossary_id, source_term) [unique]
+  }
+}
+
+Table translation_memory [note: 'Previously approved translated segments, reused to save time and keep wording consistent.'] {
+  id uuid [pk]
+  organisation_id uuid
+  source_language_id uuid [not null]
+  target_language_id uuid [not null]
+  source_text text [not null]
+  target_text text [not null]
+  source_hash varchar(64) [not null, note: 'SHA-256 of normalised source text for fast lookup']
+  origin_unit_id uuid
+  quality varchar(10) [not null, default: `'unverified'`]
+  use_count integer [not null, default: `0`]
+  created_by uuid
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  indexes {
+    (source_language_id, target_language_id, source_hash)
+  }
+}
+
+Table linguist_profiles [note: 'Extra details for users who do the work.'] {
+  id uuid [pk]
+  user_id uuid [not null, unique]
+  bio text
+  availability varchar(10) [not null, default: `'available'`]
+  tier varchar(10) [not null, default: `'standard'`]
+  quality_score decimal(3,2) [not null, default: `0`, note: 'Rolling average of review scores']
+  on_time_rate decimal(5,2) [not null, default: `0`]
+  tasks_completed integer [not null, default: `0`]
+  nda_signed_at timestamptz
+  contract_ref varchar(60)
+  joined_at date [not null, default: `current_date`]
+  notes text
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table linguist_skills [note: 'Services and languages each linguist can handle.'] {
+  id uuid [pk]
+  linguist_id uuid [not null]
+  service_id uuid [not null]
+  language_id uuid [not null]
+  level varchar(10) [not null, default: `'standard'`]
+  rate_override decimal(14,4)
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  indexes {
+    (linguist_id, service_id, language_id) [unique]
+  }
+}
+
+Table voice_artists [note: 'Voice artists listed in the public voice library.'] {
+  id uuid [pk]
+  user_id uuid
+  display_name varchar(100) [not null]
+  gender varchar(10)
+  age_range varchar(12)
+  accent varchar(60)
+  languages jsonb [not null, default: `'[]'`]
+  tone_tags text[] [not null, default: `'{}'`]
+  bio text
+  photo_file_id uuid
+  is_public boolean [not null, default: `false`]
+  public_consent_at timestamptz [note: 'Required before the profile can be published']
+  sort_order integer [not null, default: `0`]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+}
+
+Table voice_samples [note: 'Audio demos for each voice artist.'] {
+  id uuid [pk]
+  voice_artist_id uuid [not null]
+  file_id uuid [not null]
+  title varchar(120) [not null]
+  language_id uuid
+  tone varchar(40)
+  use_case varchar(40)
+  duration_seconds decimal(6,2)
+  is_public boolean [not null, default: `true`]
+  sort_order integer [not null, default: `0`]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table payout_accounts [note: 'Where linguists are paid. Account details are encrypted.'] {
+  id uuid [pk]
+  user_id uuid [not null]
+  method varchar(14) [not null]
+  account_name varchar(150) [not null]
+  account_ref_enc text [not null, note: 'Encrypted number or account reference']
+  bank_name varchar(100)
+  is_default boolean [not null, default: `false`]
+  verified_at timestamptz
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+}
+
+Table quotes [note: 'Price proposals sent to clients. Each revision creates a new version.'] {
+  id uuid [pk]
+  reference varchar(20) [not null, unique, note: 'QUO-0310']
+  project_id uuid [not null]
+  version integer [not null, default: `1`]
+  status varchar(12) [not null, default: `'draft'`]
+  currency varchar(3) [not null]
+  subtotal decimal(14,2) [not null, default: `0`]
+  discount_total decimal(14,2) [not null, default: `0`]
+  tax_total decimal(14,2) [not null, default: `0`]
+  total decimal(14,2) [not null, default: `0`]
+  valid_until date
+  prepared_by uuid
+  sent_at timestamptz
+  accepted_at timestamptz
+  accepted_by uuid
+  terms_version varchar(20)
+  notes text
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  indexes {
+    (project_id, version) [unique]
+  }
+}
+
+Table quote_items [note: 'Lines of a quote.'] {
+  id uuid [pk]
+  quote_id uuid [not null]
+  service_request_id uuid
+  description varchar(255) [not null]
+  quantity decimal(12,3) [not null]
+  unit varchar(16) [not null]
+  unit_price decimal(14,4) [not null]
+  modifiers jsonb [not null, default: `'[]'`, note: 'Applied modifiers and their effect, so the price can be explained later']
+  line_total decimal(14,2) [not null]
+  sort_order integer [not null, default: `0`]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table invoices [note: 'Legal payment requests. Totals are snapshots and never recalculated after issue.'] {
+  id uuid [pk]
+  reference varchar(20) [not null, unique, note: 'INV-0042']
+  project_id uuid [not null]
+  quote_id uuid
+  organisation_id uuid
+  client_user_id uuid [not null]
+  status varchar(16) [not null, default: `'draft'`]
+  currency varchar(3) [not null]
+  subtotal decimal(14,2) [not null]
+  discount_total decimal(14,2) [not null, default: `0`]
+  tax_total decimal(14,2) [not null, default: `0`]
+  total decimal(14,2) [not null]
+  amount_paid decimal(14,2) [not null, default: `0`]
+  promo_code_id uuid
+  billing_snapshot jsonb [not null, default: `'{}'`, note: 'Client name, address and tax number at time of issue']
+  issued_at timestamptz
+  due_at date
+  paid_at timestamptz
+  pdf_file_id uuid
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table invoice_items [note: 'Lines of an invoice.'] {
+  id uuid [pk]
+  invoice_id uuid [not null]
+  service_request_id uuid
+  description varchar(255) [not null]
+  quantity decimal(12,3) [not null]
+  unit_price decimal(14,4) [not null]
+  line_total decimal(14,2) [not null]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table payments [note: 'Every attempt to pay an invoice, successful or not.'] {
+  id uuid [pk]
+  reference varchar(20) [not null, unique, note: 'PAY-0231']
+  invoice_id uuid [not null]
+  client_user_id uuid [not null]
+  method varchar(14) [not null]
+  provider varchar(40) [note: 'Gateway name']
+  provider_reference varchar(120) [unique, note: 'Transaction id from the gateway']
+  idempotency_key varchar(80) [not null, unique, note: 'Prevents double charging when a request is retried']
+  amount decimal(14,2) [not null]
+  currency varchar(3) [not null]
+  status varchar(10) [not null, default: `'initiated'`]
+  payer_phone varchar(20)
+  initiated_at timestamptz [not null, default: `now()`]
+  confirmed_at timestamptz
+  confirmed_by uuid [note: 'Set for manual confirmations']
+  failure_reason text
+  provider_response jsonb [not null, default: `'{}'`]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  indexes {
+    (invoice_id, status)
+  }
+}
+
+Table payment_proofs [note: 'Uploaded evidence for bank transfers, reviewed by finance staff.'] {
+  id uuid [pk]
+  payment_id uuid [not null]
+  file_id uuid [not null]
+  submitted_by uuid [not null]
+  status varchar(10) [not null, default: `'pending'`]
+  reviewed_by uuid
+  reviewed_at timestamptz
+  reject_reason text
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table refunds [note: 'Money returned to clients.'] {
+  id uuid [pk]
+  payment_id uuid [not null]
+  amount decimal(14,2) [not null]
+  reason text [not null]
+  status varchar(10) [not null, default: `'requested'`]
+  requested_by uuid [not null]
+  approved_by uuid
+  processed_at timestamptz
+  provider_reference varchar(120)
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table promo_redemptions [note: 'Records of promo codes used.'] {
+  id uuid [pk]
+  promo_code_id uuid [not null]
+  invoice_id uuid [not null]
+  user_id uuid [not null]
+  discount_amount decimal(14,2) [not null]
+  redeemed_at timestamptz [not null, default: `now()`]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  indexes {
+    (promo_code_id, invoice_id) [unique]
+  }
+}
+
+Table wallets [note: 'Prepaid credit held by a user or organisation.'] {
+  id uuid [pk]
+  organisation_id uuid [unique]
+  user_id uuid [unique]
+  currency varchar(3) [not null]
+  balance decimal(14,2) [not null, default: `0`]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table wallet_transactions [note: 'Ledger of every change to a wallet. Balance is always the sum of the ledger.'] {
+  id uuid [pk]
+  wallet_id uuid [not null]
+  txn_type varchar(12) [not null]
+  amount decimal(14,2) [not null, note: 'Positive adds credit, negative removes it']
+  balance_after decimal(14,2) [not null]
+  invoice_id uuid
+  payment_id uuid
+  project_id uuid
+  note text
+  expires_at timestamptz
+  created_by uuid
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table linguist_payouts [note: 'Payments owed to and paid to linguists for approved tasks.'] {
+  id uuid [pk]
+  reference varchar(20) [not null, unique, note: 'PO-0045']
+  user_id uuid [not null]
+  payout_account_id uuid
+  period_start date [not null]
+  period_end date [not null]
+  currency varchar(3) [not null]
+  total_amount decimal(14,2) [not null]
+  status varchar(10) [not null, default: `'draft'`]
+  approved_by uuid
+  paid_at timestamptz
+  provider_reference varchar(120)
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table payout_items [note: 'Tasks included in a payout. A task can be paid only once.'] {
+  id uuid [pk]
+  payout_id uuid [not null]
+  task_id uuid [not null, unique]
+  amount decimal(14,2) [not null]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table conversations [note: 'A message thread, normally one per project.'] {
+  id uuid [pk]
+  conversation_type varchar(10) [not null, default: `'project'`]
+  project_id uuid
+  ticket_id uuid
+  subject varchar(200)
+  last_message_at timestamptz
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table conversation_participants [note: 'Who can see a conversation and what they have read.'] {
+  id uuid [pk]
+  conversation_id uuid [not null]
+  user_id uuid [not null]
+  last_read_at timestamptz
+  is_muted boolean [not null, default: `false`]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  indexes {
+    (conversation_id, user_id) [unique]
+  }
+}
+
+Table messages [note: 'Individual messages, including system events and internal staff notes.'] {
+  id uuid [pk]
+  conversation_id uuid [not null]
+  sender_id uuid [note: 'Null for system messages']
+  message_type varchar(10) [not null, default: `'user'`, note: 'Internal messages are never shown to clients']
+  channel varchar(10) [not null, default: `'portal'`]
+  body text [not null]
+  reply_to_id uuid
+  edited_at timestamptz
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+  indexes {
+    (conversation_id, created_at)
+  }
+}
+
+Table message_attachments [note: 'Files attached to messages.'] {
+  id bigint [pk]
+  message_id uuid [not null]
+  file_id uuid [not null]
+}
+
+Table support_tickets [note: 'Support requests from clients and linguists.'] {
+  id uuid [pk]
+  reference varchar(20) [not null, unique, note: 'TCK-0204']
+  user_id uuid
+  organisation_id uuid
+  project_id uuid
+  subject varchar(200) [not null]
+  description text [not null]
+  category varchar(20) [not null, default: `'other'`]
+  priority varchar(8) [not null, default: `'normal'`]
+  status varchar(12) [not null, default: `'open'`]
+  source varchar(10) [not null, default: `'portal'`]
+  assigned_to uuid
+  first_response_due_at timestamptz
+  first_responded_at timestamptz
+  resolved_at timestamptz
+  satisfaction_rating smallint
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table enquiries [note: 'Website contact forms, quick-quote requests and other leads from visitors.'] {
+  id uuid [pk]
+  enquiry_type varchar(10) [not null, default: `'contact'`]
+  name varchar(150) [not null]
+  email citext
+  phone varchar(20)
+  subject varchar(200)
+  message text
+  service_interest varchar(30)
+  attachments jsonb [not null, default: `'[]'`]
+  source varchar(40)
+  utm jsonb [not null, default: `'{}'`, note: 'Marketing source tracking']
+  status varchar(10) [not null, default: `'new'`]
+  assigned_to uuid
+  converted_project_id uuid
+  consent_privacy boolean [not null, default: `false`]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table newsletter_subscribers [note: 'People who asked for updates.'] {
+  id uuid [pk]
+  email citext [not null, unique]
+  name varchar(150)
+  status varchar(12) [not null, default: `'subscribed'`]
+  source varchar(40)
+  subscribed_at timestamptz [not null, default: `now()`]
+  unsubscribed_at timestamptz
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table notification_templates [note: 'Editable message templates per event, channel and language.'] {
+  id uuid [pk]
+  code varchar(60) [not null, note: 'quote_ready, payment_received, delivery_ready']
+  channel varchar(10) [not null]
+  language_id uuid [not null]
+  subject varchar(200)
+  body text [not null]
+  variables jsonb [not null, default: `'[]'`]
+  whatsapp_template_id varchar(100) [note: 'Pre-approved template name when using the WhatsApp Business API']
+  version integer [not null, default: `1`]
+  is_active boolean [not null, default: `true`]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  indexes {
+    (code, channel, language_id, version) [unique]
+  }
+}
+
+Table notifications [note: 'Events shown in the in-app notification panel.'] {
+  id uuid [pk]
+  user_id uuid [not null]
+  event_type varchar(60) [not null]
+  title varchar(200) [not null]
+  body text
+  entity_type varchar(20)
+  entity_id uuid
+  data jsonb [not null, default: `'{}'`]
+  is_read boolean [not null, default: `false`]
+  read_at timestamptz
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  indexes {
+    (user_id, is_read, created_at)
+  }
+}
+
+Table notification_deliveries [note: 'Each attempt to send a notification by email, SMS or WhatsApp.'] {
+  id uuid [pk]
+  notification_id uuid
+  user_id uuid
+  template_id uuid
+  channel varchar(10) [not null]
+  to_address varchar(190) [not null]
+  status varchar(10) [not null, default: `'queued'`]
+  provider_message_id varchar(120)
+  error text
+  sent_at timestamptz
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table notification_preferences [note: 'Each users choice of channels per event.'] {
+  id uuid [pk]
+  user_id uuid [not null]
+  event_type varchar(60) [not null]
+  channel varchar(10) [not null]
+  enabled boolean [not null, default: `true`]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  indexes {
+    (user_id, event_type, channel) [unique]
+  }
+}
+
+Table site_pages [note: 'Public pages managed in the CMS.'] {
+  id uuid [pk]
+  slug varchar(120) [not null, unique]
+  page_type varchar(12) [not null, default: `'custom'`]
+  title jsonb [not null, note: 'Localised: {"en": "...", "ny": "..."}']
+  seo jsonb [not null, default: `'{}'`]
+  status varchar(10) [not null, default: `'draft'`]
+  published_at timestamptz
+  updated_by uuid
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table page_sections [note: 'Blocks that make up a page, such as hero, services and statistics.'] {
+  id uuid [pk]
+  page_id uuid [not null]
+  section_type varchar(24) [not null, note: 'hero, services, voice_samples, how_it_works, featured_work, partners, stats, testimonials, quote_strip']
+  content jsonb [not null, default: `'{}'`, note: 'Localised text, button labels, image file ids']
+  sort_order integer [not null, default: `0`]
+  is_visible boolean [not null, default: `true`]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  indexes {
+    (page_id, sort_order)
+  }
+}
+
+Table content_versions [note: 'Snapshots taken on every publish so changes can be compared or restored.'] {
+  id uuid [pk]
+  entity_type varchar(20) [not null]
+  entity_id uuid [not null]
+  version_no integer [not null]
+  snapshot jsonb [not null]
+  created_by uuid
+  note text
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  indexes {
+    (entity_type, entity_id, version_no) [unique]
+  }
+}
+
+Table portfolio_items [note: 'Case studies shown in the portfolio.'] {
+  id uuid [pk]
+  slug varchar(120) [not null, unique]
+  title jsonb [not null]
+  summary jsonb [not null, default: `'{}'`]
+  body jsonb [not null, default: `'{}'`, note: 'Brief, approach and result, localised']
+  service_id uuid
+  sector varchar(40)
+  languages jsonb [not null, default: `'[]'`]
+  client_name varchar(150)
+  year smallint
+  cover_file_id uuid
+  project_id uuid [note: 'Original project, if any']
+  consent_status varchar(16) [not null, default: `'pending'`]
+  consent_record_id uuid
+  is_featured boolean [not null, default: `false`]
+  status varchar(10) [not null, default: `'draft'`]
+  sort_order integer [not null, default: `0`]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table portfolio_item_media [note: 'Images, audio and video attached to a case study.'] {
+  id uuid [pk]
+  portfolio_item_id uuid [not null]
+  file_id uuid [not null]
+  caption jsonb [not null, default: `'{}'`]
+  sort_order integer [not null, default: `0`]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table partners [note: 'Partner and client logos.'] {
+  id uuid [pk]
+  name varchar(150) [not null]
+  logo_file_id uuid
+  website_url text
+  partner_type varchar(12) [not null, default: `'client'`]
+  consent_at timestamptz
+  is_visible boolean [not null, default: `false`]
+  sort_order integer [not null, default: `0`]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table testimonials [note: 'Client quotes.'] {
+  id uuid [pk]
+  author_name varchar(150) [not null]
+  author_role varchar(150)
+  organisation_name varchar(150)
+  quote jsonb [not null]
+  rating smallint
+  avatar_file_id uuid
+  portfolio_item_id uuid
+  consent_record_id uuid
+  is_visible boolean [not null, default: `false`]
+  sort_order integer [not null, default: `0`]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table faqs [note: 'Questions and answers.'] {
+  id uuid [pk]
+  category varchar(30) [not null]
+  question jsonb [not null]
+  answer jsonb [not null]
+  sort_order integer [not null, default: `0`]
+  is_published boolean [not null, default: `true`]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table blog_posts [note: 'Articles and resources.'] {
+  id uuid [pk]
+  slug varchar(150) [not null, unique]
+  title jsonb [not null]
+  excerpt jsonb [not null, default: `'{}'`]
+  body jsonb [not null]
+  cover_file_id uuid
+  author_id uuid
+  tags text[] [not null, default: `'{}'`]
+  seo jsonb [not null, default: `'{}'`]
+  status varchar(10) [not null, default: `'draft'`]
+  published_at timestamptz
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table team_members [note: 'People shown on the About page.'] {
+  id uuid [pk]
+  user_id uuid
+  name varchar(150) [not null]
+  role_title jsonb [not null]
+  bio jsonb [not null, default: `'{}'`]
+  photo_file_id uuid
+  is_public boolean [not null, default: `true`]
+  sort_order integer [not null, default: `0`]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table site_stats [note: 'Headline numbers on the landing page.'] {
+  id uuid [pk]
+  stat_key varchar(40) [not null, unique, note: 'hours_transcribed, words_translated']
+  label jsonb [not null]
+  value_number decimal(14,2) [not null]
+  is_automatic boolean [not null, default: `false`, note: 'True when calculated from real data']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table legal_documents [note: 'Versions of terms, privacy policy and other agreements.'] {
+  id uuid [pk]
+  doc_type varchar(14) [not null]
+  version varchar(20) [not null]
+  content_file_id uuid
+  body text
+  effective_from date [not null]
+  is_current boolean [not null, default: `false`]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  indexes {
+    (doc_type, version) [unique]
+  }
+}
+
+Table consent_records [note: 'Proof of what each person agreed to and when. Withdrawal is recorded, never deleted.'] {
+  id uuid [pk]
+  user_id uuid [not null]
+  project_id uuid
+  consent_type varchar(18) [not null]
+  granted boolean [not null]
+  document_id uuid
+  granted_at timestamptz [not null, default: `now()`]
+  withdrawn_at timestamptz
+  ip_address inet
+  evidence jsonb [not null, default: `'{}'`]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  indexes {
+    (user_id, consent_type)
+  }
+}
+
+Table data_requests [note: 'Privacy requests: export, correction and deletion.'] {
+  id uuid [pk]
+  user_id uuid [not null]
+  request_type varchar(12) [not null]
+  status varchar(12) [not null, default: `'received'`]
+  details text
+  handled_by uuid
+  due_at date
+  completed_at timestamptz
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table audit_logs [note: 'Append-only record of important actions. Rows are never updated or deleted.'] {
+  id bigint [pk]
+  actor_id uuid
+  action varchar(60) [not null, note: 'status_changed, file_downloaded, role_updated, payment_confirmed']
+  entity_type varchar(30)
+  entity_id uuid
+  before_data jsonb
+  after_data jsonb
+  ip_address inet
+  user_agent text
+  occurred_at timestamptz [not null, default: `now()`]
+  indexes {
+    (entity_type, entity_id)
+    (occurred_at)
+  }
+}
+
+Table ai_datasets [note: 'Collections of consented audio and transcripts for training.'] {
+  id uuid [pk]
+  name varchar(150) [not null, unique]
+  purpose text
+  language_id uuid [not null]
+  status varchar(10) [not null, default: `'building'`]
+  consent_basis varchar(20) [not null, default: `'opt_in'`]
+  created_by uuid
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table ai_dataset_items [note: 'Audio and transcript pairs in a dataset.'] {
+  id uuid [pk]
+  dataset_id uuid [not null]
+  file_id uuid [not null]
+  transcript_id uuid
+  consent_record_id uuid [not null, note: 'Required: no consent, no item']
+  language_id uuid [not null]
+  dialect varchar(40)
+  speaker_gender varchar(10)
+  speaker_age_range varchar(12)
+  duration_seconds decimal(10,2) [not null]
+  quality_score decimal(4,2)
+  data_split varchar(5) [not null, default: `'train'`]
+  excluded boolean [not null, default: `false`]
+  excluded_reason text
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  indexes {
+    (dataset_id, file_id) [unique]
+  }
+}
+
+Table ai_models [note: 'Trained models and their measured quality.'] {
+  id uuid [pk]
+  name varchar(100) [not null]
+  version varchar(30) [not null]
+  model_type varchar(5) [not null]
+  base_model varchar(100)
+  dataset_id uuid
+  metrics jsonb [not null, default: `'{}'`, note: 'Word error rate, BLEU and so on']
+  status varchar(10) [not null, default: `'training'`]
+  storage_ref text
+  deployed_at timestamptz
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  indexes {
+    (name, version) [unique]
+  }
+}
+
+Table ai_jobs [note: 'Each time a model is run on a customer file.'] {
+  id uuid [pk]
+  model_id uuid [not null]
+  service_request_id uuid
+  input_file_id uuid [not null]
+  output_transcript_id uuid
+  job_type varchar(5) [not null]
+  status varchar(10) [not null, default: `'queued'`]
+  average_confidence decimal(5,4)
+  cost decimal(12,4)
+  started_at timestamptz
+  finished_at timestamptz
+  error text
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table settings [note: 'Business and system settings editable in the admin portal.'] {
+  id uuid [pk]
+  setting_key varchar(80) [not null, unique]
+  value jsonb [not null]
+  category varchar(30) [not null]
+  description text
+  updated_by uuid
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table webhook_events [note: 'Inbound callbacks from payment, SMS and WhatsApp providers, stored before processing.'] {
+  id uuid [pk]
+  provider varchar(40) [not null]
+  event_id varchar(120) [not null]
+  event_type varchar(80)
+  payload jsonb [not null]
+  status varchar(10) [not null, default: `'received'`]
+  processed_at timestamptz
+  error text
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  indexes {
+    (provider, event_id) [unique]
+  }
+}
+
+Table saved_views [note: 'Filters that staff save in the admin portal.'] {
+  id uuid [pk]
+  user_id uuid [not null]
+  view_scope varchar(16) [not null]
+  name varchar(80) [not null]
+  filters jsonb [not null]
+  is_shared boolean [not null, default: `false`]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table internal_notes [note: 'Private staff notes on requests, clients, tasks and other records.'] {
+  id uuid [pk]
+  entity_type varchar(20) [not null]
+  entity_id uuid [not null]
+  author_id uuid [not null]
+  body text [not null]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  indexes {
+    (entity_type, entity_id)
+  }
+}
+
+Table tags [note: 'Labels such as Priority or Voice-over used to organise records.'] {
+  id uuid [pk]
+  name varchar(50) [not null, unique]
+  colour varchar(7) [not null, default: `'#1E6B45'`]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table entity_tags [note: 'Applies tags to any record.'] {
+  tag_id uuid [not null]
+  entity_type varchar(20) [not null]
+  entity_id uuid [not null]
+  indexes {
+    (tag_id, entity_type, entity_id) [pk]
+  }
+}
+
+Ref: users.avatar_file_id > files.id
+Ref: role_permissions.role_id > roles.id
+Ref: role_permissions.permission_id > permissions.id
+Ref: user_roles.user_id > users.id
+Ref: user_roles.role_id > roles.id
+Ref: user_roles.assigned_by > users.id
+Ref: organisations.owner_user_id > users.id
+Ref: organisations.account_manager_id > users.id
+Ref: organisation_members.organisation_id > organisations.id
+Ref: organisation_members.user_id > users.id
+Ref: organisation_members.invited_by > users.id
+Ref: user_sessions.user_id > users.id
+Ref: auth_tokens.user_id > users.id
+Ref: api_keys.organisation_id > organisations.id
+Ref: api_keys.created_by > users.id
+Ref: login_attempts.user_id > users.id
+Ref: service_languages.service_id > services.id
+Ref: service_languages.source_language_id > languages.id
+Ref: service_languages.target_language_id > languages.id
+Ref: turnaround_options.service_id > services.id
+Ref: price_rules.service_id > services.id
+Ref: price_rules.source_language_id > languages.id
+Ref: price_rules.target_language_id > languages.id
+Ref: price_rules.created_by > users.id
+Ref: price_modifiers.service_id > services.id
+Ref: exchange_rates.set_by > users.id
+Ref: prepaid_bundles.service_id > services.id
+Ref: projects.organisation_id > organisations.id
+Ref: projects.client_user_id > users.id
+Ref: projects.assigned_officer_id > users.id
+Ref: files.project_id > projects.id
+Ref: files.uploaded_by > users.id
+Ref: service_requests.project_id > projects.id
+Ref: service_requests.service_id > services.id
+Ref: service_requests.file_id > files.id
+Ref: service_requests.source_language_id > languages.id
+Ref: service_requests.target_language_id > languages.id
+Ref: service_requests.turnaround_id > turnaround_options.id
+Ref: service_requests.assigned_officer_id > users.id
+Ref: status_history.changed_by > users.id
+Ref: tasks.service_request_id > service_requests.id
+Ref: tasks.assignee_id > users.id
+Ref: deliverables.service_request_id > service_requests.id
+Ref: deliverables.file_id > files.id
+Ref: deliverables.created_by > users.id
+Ref: revision_requests.deliverable_id > deliverables.id
+Ref: revision_requests.requested_by > users.id
+Ref: revision_requests.resolved_by > users.id
+Ref: revision_comments.revision_request_id > revision_requests.id
+Ref: revision_comments.author_id > users.id
+Ref: transcripts.service_request_id > service_requests.id
+Ref: transcripts.file_id > files.id
+Ref: transcripts.language_id > languages.id
+Ref: transcripts.created_by > users.id
+Ref: transcript_speakers.transcript_id > transcripts.id
+Ref: transcript_segments.transcript_id > transcripts.id
+Ref: transcript_segments.speaker_id > transcript_speakers.id
+Ref: transcript_segments.edited_by > users.id
+Ref: subtitle_tracks.service_request_id > service_requests.id
+Ref: subtitle_tracks.language_id > languages.id
+Ref: subtitle_cues.track_id > subtitle_tracks.id
+Ref: translation_units.service_request_id > service_requests.id
+Ref: translation_units.source_language_id > languages.id
+Ref: translation_units.target_language_id > languages.id
+Ref: translation_units.edited_by > users.id
+Ref: translation_units.reviewed_by > users.id
+Ref: voice_lines.service_request_id > service_requests.id
+Ref: voice_lines.voice_artist_id > voice_artists.id
+Ref: voice_lines.recording_file_id > files.id
+Ref: quality_reviews.task_id > tasks.id
+Ref: quality_reviews.deliverable_id > deliverables.id
+Ref: quality_reviews.reviewer_id > users.id
+Ref: review_checklist_templates.service_id > services.id
+Ref: review_checklist_results.review_id > quality_reviews.id
+Ref: review_checklist_results.template_id > review_checklist_templates.id
+Ref: style_guides.organisation_id > organisations.id
+Ref: style_guides.service_id > services.id
+Ref: style_guides.updated_by > users.id
+Ref: glossaries.organisation_id > organisations.id
+Ref: glossaries.source_language_id > languages.id
+Ref: glossaries.target_language_id > languages.id
+Ref: glossary_terms.glossary_id > glossaries.id
+Ref: translation_memory.organisation_id > organisations.id
+Ref: translation_memory.source_language_id > languages.id
+Ref: translation_memory.target_language_id > languages.id
+Ref: translation_memory.origin_unit_id > translation_units.id
+Ref: translation_memory.created_by > users.id
+Ref: linguist_profiles.user_id > users.id
+Ref: linguist_skills.linguist_id > linguist_profiles.id
+Ref: linguist_skills.service_id > services.id
+Ref: linguist_skills.language_id > languages.id
+Ref: voice_artists.user_id > users.id
+Ref: voice_artists.photo_file_id > files.id
+Ref: voice_samples.voice_artist_id > voice_artists.id
+Ref: voice_samples.file_id > files.id
+Ref: voice_samples.language_id > languages.id
+Ref: payout_accounts.user_id > users.id
+Ref: quotes.project_id > projects.id
+Ref: quotes.prepared_by > users.id
+Ref: quotes.accepted_by > users.id
+Ref: quote_items.quote_id > quotes.id
+Ref: quote_items.service_request_id > service_requests.id
+Ref: invoices.project_id > projects.id
+Ref: invoices.quote_id > quotes.id
+Ref: invoices.organisation_id > organisations.id
+Ref: invoices.client_user_id > users.id
+Ref: invoices.promo_code_id > promo_codes.id
+Ref: invoices.pdf_file_id > files.id
+Ref: invoice_items.invoice_id > invoices.id
+Ref: invoice_items.service_request_id > service_requests.id
+Ref: payments.invoice_id > invoices.id
+Ref: payments.client_user_id > users.id
+Ref: payments.confirmed_by > users.id
+Ref: payment_proofs.payment_id > payments.id
+Ref: payment_proofs.file_id > files.id
+Ref: payment_proofs.submitted_by > users.id
+Ref: payment_proofs.reviewed_by > users.id
+Ref: refunds.payment_id > payments.id
+Ref: refunds.requested_by > users.id
+Ref: refunds.approved_by > users.id
+Ref: promo_redemptions.promo_code_id > promo_codes.id
+Ref: promo_redemptions.invoice_id > invoices.id
+Ref: promo_redemptions.user_id > users.id
+Ref: wallets.organisation_id > organisations.id
+Ref: wallets.user_id > users.id
+Ref: wallet_transactions.wallet_id > wallets.id
+Ref: wallet_transactions.invoice_id > invoices.id
+Ref: wallet_transactions.payment_id > payments.id
+Ref: wallet_transactions.project_id > projects.id
+Ref: wallet_transactions.created_by > users.id
+Ref: linguist_payouts.user_id > users.id
+Ref: linguist_payouts.payout_account_id > payout_accounts.id
+Ref: linguist_payouts.approved_by > users.id
+Ref: payout_items.payout_id > linguist_payouts.id
+Ref: payout_items.task_id > tasks.id
+Ref: conversations.project_id > projects.id
+Ref: conversations.ticket_id > support_tickets.id
+Ref: conversation_participants.conversation_id > conversations.id
+Ref: conversation_participants.user_id > users.id
+Ref: messages.conversation_id > conversations.id
+Ref: messages.sender_id > users.id
+Ref: messages.reply_to_id > messages.id
+Ref: message_attachments.message_id > messages.id
+Ref: message_attachments.file_id > files.id
+Ref: support_tickets.user_id > users.id
+Ref: support_tickets.organisation_id > organisations.id
+Ref: support_tickets.project_id > projects.id
+Ref: support_tickets.assigned_to > users.id
+Ref: enquiries.assigned_to > users.id
+Ref: enquiries.converted_project_id > projects.id
+Ref: notification_templates.language_id > languages.id
+Ref: notifications.user_id > users.id
+Ref: notification_deliveries.notification_id > notifications.id
+Ref: notification_deliveries.user_id > users.id
+Ref: notification_deliveries.template_id > notification_templates.id
+Ref: notification_preferences.user_id > users.id
+Ref: site_pages.updated_by > users.id
+Ref: page_sections.page_id > site_pages.id
+Ref: content_versions.created_by > users.id
+Ref: portfolio_items.service_id > services.id
+Ref: portfolio_items.cover_file_id > files.id
+Ref: portfolio_items.project_id > projects.id
+Ref: portfolio_items.consent_record_id > consent_records.id
+Ref: portfolio_item_media.portfolio_item_id > portfolio_items.id
+Ref: portfolio_item_media.file_id > files.id
+Ref: partners.logo_file_id > files.id
+Ref: testimonials.avatar_file_id > files.id
+Ref: testimonials.portfolio_item_id > portfolio_items.id
+Ref: testimonials.consent_record_id > consent_records.id
+Ref: blog_posts.cover_file_id > files.id
+Ref: blog_posts.author_id > users.id
+Ref: team_members.user_id > users.id
+Ref: team_members.photo_file_id > files.id
+Ref: legal_documents.content_file_id > files.id
+Ref: consent_records.user_id > users.id
+Ref: consent_records.project_id > projects.id
+Ref: consent_records.document_id > legal_documents.id
+Ref: data_requests.user_id > users.id
+Ref: data_requests.handled_by > users.id
+Ref: audit_logs.actor_id > users.id
+Ref: ai_datasets.language_id > languages.id
+Ref: ai_datasets.created_by > users.id
+Ref: ai_dataset_items.dataset_id > ai_datasets.id
+Ref: ai_dataset_items.file_id > files.id
+Ref: ai_dataset_items.transcript_id > transcripts.id
+Ref: ai_dataset_items.consent_record_id > consent_records.id
+Ref: ai_dataset_items.language_id > languages.id
+Ref: ai_models.dataset_id > ai_datasets.id
+Ref: ai_jobs.model_id > ai_models.id
+Ref: ai_jobs.service_request_id > service_requests.id
+Ref: ai_jobs.input_file_id > files.id
+Ref: ai_jobs.output_transcript_id > transcripts.id
+Ref: settings.updated_by > users.id
+Ref: saved_views.user_id > users.id
+Ref: internal_notes.author_id > users.id
+Ref: entity_tags.tag_id > tags.id
