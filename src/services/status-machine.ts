@@ -60,6 +60,7 @@ const CLIENT = ['client'] as const;
 const STAFF = ['staff'] as const;
 const STAFF_SYSTEM = ['staff', 'system'] as const;
 const CLIENT_STAFF = ['client', 'staff'] as const;
+const ALL_ACTORS = ['client', 'staff', 'system'] as const;
 
 /** Statuses that staff can put on hold and resume back to. */
 const HOLDABLE = [
@@ -116,8 +117,12 @@ export const TRANSITIONS: Record<StatusEntity, readonly Transition[]> = {
     { from: 'completed', to: 'refunded', actors: STAFF },
   ],
   service_request: [
-    ...sharedFlow,
-    { from: 'delivered', to: 'revision_requested', actors: STAFF_SYSTEM },
+    // The client approves a delivered request (POST /deliverables/{id}/approve); staff or
+    // the system (auto-approval) can too.
+    ...sharedFlow.filter((t) => !(t.from === 'delivered' && t.to === 'completed')),
+    { from: 'delivered', to: 'completed', actors: ALL_ACTORS },
+    // The client asks for changes (POST /deliverables/{id}/revisions).
+    { from: 'delivered', to: 'revision_requested', actors: ALL_ACTORS },
     { from: 'revision_requested', to: 'in_progress', actors: STAFF_SYSTEM },
     { from: 'revision_requested', to: 'cancelled', actors: STAFF },
   ],

@@ -58,10 +58,15 @@ describe('transition rules', () => {
         'under_review->cancelled',
       ].sort(),
     );
-    expect(clientMoves('service_request')).toEqual([
-      'submitted->cancelled',
-      'under_review->cancelled',
-    ]);
+    expect(clientMoves('service_request')).toEqual(
+      [
+        'submitted->cancelled',
+        'under_review->cancelled',
+        // Deliverable approval and revision requests (deliverables module).
+        'delivered->completed',
+        'delivered->revision_requested',
+      ].sort(),
+    );
   });
 
   it('rejects illegal transitions', () => {

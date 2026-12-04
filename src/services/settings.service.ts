@@ -46,6 +46,21 @@ export const settingsService = {
       : null;
   },
 
+  /**
+   * Days after delivery before a deliverable the client has not answered is approved
+   * automatically, from settings "deliverables.auto_complete_days" (default 14).
+   */
+  async deliverableAutoCompleteDays(): Promise<number> {
+    const value = Number(await cachedValue('deliverables.auto_complete_days'));
+    return Number.isInteger(value) && value >= 1 && value <= 365 ? value : 14;
+  },
+
+  /** Hours to the first support answer, from "support.first_response_hours" (default 24). */
+  async supportFirstResponseHours(): Promise<number> {
+    const value = Number(await cachedValue('support.first_response_hours'));
+    return Number.isFinite(value) && value > 0 && value <= 24 * 30 ? value : 24;
+  },
+
   /** Forget cached settings (tests, or after an admin edits settings). */
   clearCache(): void {
     cache.clear();

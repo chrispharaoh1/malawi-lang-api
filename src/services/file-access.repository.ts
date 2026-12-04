@@ -1,6 +1,18 @@
 import { prisma } from '../lib/prisma.js';
 
+/** Deliverable statuses a client may see (never draft or pending_review). */
+export const CLIENT_DELIVERABLE_STATUSES = ['delivered', 'approved', 'superseded'] as const;
+
 export const fileAccessRepository = {
+  /** True if a client-visible deliverable uses the file. */
+  async isReleasedDeliverableFile(fileId: string): Promise<boolean> {
+    const deliverable = await prisma.deliverables.findFirst({
+      where: { file_id: fileId, status: { in: [...CLIENT_DELIVERABLE_STATUSES] } },
+      select: { id: true },
+    });
+    return deliverable !== null;
+  },
+
   /**
    * True if the user is assigned to a live (not cancelled) task on a service request that
    * uses the file.

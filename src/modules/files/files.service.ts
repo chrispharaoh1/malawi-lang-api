@@ -26,6 +26,7 @@ async function loadFile(user: AuthUser, fileId: string, action: FileAction): Pro
       user,
       {
         id: file.id,
+        kind: file.kind,
         uploaded_by: file.uploaded_by,
         deleted_at: file.deleted_at,
         project: file.projects,
@@ -54,6 +55,8 @@ export const filesService = {
     const { rows, count } = await filesRepository.listProjectFiles({
       projectId,
       kind: query.kind,
+      // Clients never see deliverable files that are not released to them yet.
+      onlyReleasedDeliverables: user.userType === 'client',
       q: query.q,
       orderBy: orderByArgs(query.sort),
       ...pageArgs(query),

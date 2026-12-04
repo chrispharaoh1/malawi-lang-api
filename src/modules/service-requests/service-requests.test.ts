@@ -310,16 +310,13 @@ describe('GET, PATCH and DELETE /service-requests/{id}', () => {
 describe('POST /service-requests/estimate', () => {
   it('prices without saving, using the file duration when known', async () => {
     const before = await prisma.service_requests.count();
-    const res = await api
-      .post('/api/v1/service-requests/estimate')
-      .set(owner.auth)
-      .send({
-        service: minuteService,
-        source_language: 'ny',
-        quantity: 10,
-        difficulty: 'difficult',
-        currency: 'USD',
-      });
+    const res = await api.post('/api/v1/service-requests/estimate').set(owner.auth).send({
+      service: minuteService,
+      source_language: 'ny',
+      quantity: 10,
+      difficulty: 'difficult',
+      currency: 'USD',
+    });
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     expect(res.body).toMatchObject({
       currency: 'USD',

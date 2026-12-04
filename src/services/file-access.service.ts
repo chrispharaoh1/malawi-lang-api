@@ -8,6 +8,8 @@ export type FileAction = 'view' | 'download' | 'edit' | 'delete';
 /** The fields of a file (and its project) the rules need. */
 export interface FileForAccess {
   id: string;
+  /** files.kind; deliverable files have an extra rule for clients (see below). */
+  kind?: string;
   uploaded_by: string | null;
   deleted_at: Date | null;
   project: { client_user_id: string; organisation_id: string | null } | null;
@@ -26,6 +28,9 @@ function isFileStaff(user: AuthUser): boolean {
  *        organisation; org without an organisation counts as own;
  *      a linguist assigned to a task on a service request that uses the file;
  *      staff with files:download scope all.
+ *  - deliverable files (kind "deliverable") reach a client only through a deliverable the
+ *    client may see (status delivered, approved or superseded): drafts and files waiting for
+ *    review stay hidden;
  *  - edit / delete: the uploader only.
  *  - deleted files: staff only (view and download).
  * Callers answer 404 (not 403) when this is false, so hidden files cannot be discovered.
@@ -50,7 +55,11 @@ export async function canAccessFile(
     })
   ) {
     // Only clients reach files through project ownership; staff need scope all (above).
-    if (user.userType === 'client') return true;
+    if (user.userType === 'client') {
+      return file.kind === 'deliverable'
+        ? fileAccessRepository.isReleasedDeliverableFile(file.id)
+        : true;
+    }
   }
 
   if (user.userType === 'linguist') {
