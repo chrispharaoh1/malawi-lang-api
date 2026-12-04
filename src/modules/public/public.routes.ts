@@ -3,7 +3,9 @@ import type { z } from 'zod';
 import { CACHE_SECONDS, cacheFor, noStore } from '../../middleware/cache-control.js';
 import { verifyCaptcha } from '../../middleware/captcha.js';
 import { honeypot } from '../../middleware/honeypot.js';
-import { publicFormLimiter } from '../../middleware/rate-limit.js';
+import { env } from '../../config/env.js';
+import { singleFileUpload } from '../../middleware/file-upload.js';
+import { publicFormLimiter, publicUploadLimiter } from '../../middleware/rate-limit.js';
 import { validate } from '../../middleware/validate.js';
 import { publicController as c } from './public.controller.js';
 import {
@@ -17,6 +19,7 @@ import {
   listQuery,
   portfolioQuery,
   pricingQuery,
+  publicUploadFields,
   quoteRequestBody,
   slugParams,
   turnaroundQuery,
@@ -76,5 +79,15 @@ form('/quote-requests', quoteRequestBody, 'quote', c.quoteRequest);
 form('/voice-auditions', voiceAuditionBody, 'voice_audition', c.voiceAudition);
 form('/casting-requests', castingRequestBody, 'casting', c.castingRequest);
 
-// TODO: POST /uploads (Phase 1) needs the storage module (signed multipart uploads).
+/* ---- Small attachment for the forms (multipart/form-data, field "file") ---- */
+publicRouter.post(
+  '/uploads',
+  noStore,
+  publicUploadLimiter,
+  singleFileUpload({ maxBytes: env.PUBLIC_UPLOAD_MAX_MB * 1024 * 1024 }),
+  validate({ body: publicUploadFields }),
+  verifyCaptcha(),
+  c.upload,
+);
+
 // TODO(phase-2): POST /join-requests, /newsletter/subscribe, /newsletter/unsubscribe.

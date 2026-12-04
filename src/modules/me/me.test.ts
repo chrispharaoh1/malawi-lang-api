@@ -127,13 +127,66 @@ describe('PUT /me/password', () => {
 });
 
 describe('avatar', () => {
-  it('is not available until uploads exist', async () => {
+  const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
+  const sendAvatar = (token: string, data: Buffer, filename: string, contentType: string) =>
+    api
+      .post('/api/v1/me/avatar')
+      .set(bearer(token))
+      .attach('file', data, { filename, contentType });
+
+  it('uploads a photo, replaces the old one and removes it', async () => {
+    const { access_token, user } = await registerClient();
+
+    const first = await sendAvatar(access_token, PNG, 'me.png', 'image/png');
+    expect(first.status, JSON.stringify(first.body)).toBe(200);
+    const firstId = first.body.avatar_file_id as string;
+    expect(firstId).toBeTruthy();
+    const file = await prisma.files.findUniqueOrThrow({ where: { id: firstId } });
+    expect(file).toMatchObject({ kind: 'asset', uploaded_by: user.id, upload_status: 'complete' });
+    expect(file.storage_key.startsWith(`avatars/${user.id}/${firstId}/`)).toBe(true);
+
+    const second = await sendAvatar(access_token, PNG, 'new.webp', 'image/webp');
+    expect(second.status).toBe(200);
+    expect(second.body.avatar_file_id).not.toBe(firstId);
+    const old = await prisma.files.findUniqueOrThrow({ where: { id: firstId } });
+    expect(old.deleted_at).not.toBeNull();
+
+    expect((await api.delete('/api/v1/me/avatar').set(bearer(access_token))).status).toBe(204);
+    const me = await api.get('/api/v1/me').set(bearer(access_token));
+    expect(me.body.user?.avatar_file_id ?? me.body.avatar_file_id).toBeNull();
+    const removed = await prisma.files.findUniqueOrThrow({
+      where: { id: second.body.avatar_file_id as string },
+    });
+    expect(removed.deleted_at).not.toBeNull();
+  });
+
+  it('accepts images up to 2 MB only', async () => {
     const { access_token } = await registerClient();
     expectError(
-      await api.post('/api/v1/me/avatar').set(bearer(access_token)),
-      501,
-      'NOT_IMPLEMENTED',
+      await sendAvatar(access_token, Buffer.from('%PDF'), 'cv.pdf', 'application/pdf'),
+      415,
+      'UNSUPPORTED_FILE_TYPE',
     );
+    expectError(
+      await sendAvatar(access_token, PNG, 'me.png', 'image/jpeg'),
+      415,
+      'UNSUPPORTED_FILE_TYPE',
+    );
+    expectError(
+      await sendAvatar(access_token, Buffer.alloc(2 * 1024 * 1024 + 1), 'big.png', 'image/png'),
+      413,
+      'FILE_TOO_LARGE',
+    );
+    expectError(
+      await api.post('/api/v1/me/avatar').set(bearer(access_token)),
+      400,
+      'VALIDATION_ERROR',
+    );
+  });
+
+  it('needs sign-in', async () => {
+    expectError(await api.post('/api/v1/me/avatar'), 401, 'UNAUTHORIZED');
+    expectError(await api.delete('/api/v1/me/avatar'), 401, 'UNAUTHORIZED');
   });
 });
 

@@ -440,6 +440,7 @@ export const publicRepository = {
     serviceInterest: string | null;
     source: string | null;
     utm: Prisma.InputJsonObject;
+    attachments?: string[];
   }) {
     return prisma.enquiries.create({
       data: {
@@ -452,9 +453,44 @@ export const publicRepository = {
         service_interest: data.serviceInterest,
         source: data.source,
         utm: data.utm,
+        attachments: data.attachments ?? [],
         consent_privacy: true,
       },
       select: { id: true, enquiry_type: true, created_at: true },
     });
+  },
+
+  /** Public form attachments (POST /public/uploads) created since `since`. */
+  findPublicAttachments(ids: readonly string[], since: Date) {
+    return prisma.files.findMany({
+      where: {
+        id: { in: [...ids] },
+        kind: 'attachment',
+        project_id: null,
+        uploaded_by: null,
+        deleted_at: null,
+        upload_status: 'complete',
+        storage_key: { startsWith: 'public/' },
+        created_at: { gte: since },
+      },
+      select: { id: true },
+    });
+  },
+
+  /** Which of the ids an enquiry already lists in its attachments. */
+  async findClaimedAttachmentIds(ids: readonly string[]): Promise<Set<string>> {
+    const claimed = new Set<string>();
+    const rows = await Promise.all(
+      ids.map((id) =>
+        prisma.enquiries.findFirst({
+          where: { attachments: { array_contains: [id] } },
+          select: { id: true },
+        }),
+      ),
+    );
+    rows.forEach((row, i) => {
+      if (row) claimed.add(ids[i]);
+    });
+    return claimed;
   },
 };

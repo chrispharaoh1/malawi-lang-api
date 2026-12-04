@@ -75,17 +75,18 @@ describe('reading roles and permissions', () => {
   });
 
   it('GET /admin/roles lists roles with user and permission counts', async () => {
-    const res = await api.get('/api/v1/admin/roles?page_size=100').set(superAdmin.auth);
-    expect(res.status).toBe(200);
-    const bySlug = new Map(
-      (res.body.results as { slug: string; permission_count: number; user_count: number }[]).map(
-        (r) => [r.slug, r],
-      ),
-    );
+    // Look the system roles up by q: custom test roles pile up and can fill page 1.
+    type RoleRow = { slug: string; permission_count: number; user_count: number };
+    const bySlug = new Map<string, RoleRow>();
+    for (const q of ['super_admin', 'client']) {
+      const res = await api.get(`/api/v1/admin/roles?page_size=100&q=${q}`).set(superAdmin.auth);
+      expect(res.status).toBe(200);
+      expect(res.body).toHaveProperty('count');
+      for (const r of res.body.results as RoleRow[]) bySlug.set(r.slug, r);
+    }
     expect(bySlug.get('super_admin')).toMatchObject({ permission_count: 48, is_system: true });
     expect(bySlug.get('super_admin')!.user_count).toBeGreaterThanOrEqual(1);
     expect(bySlug.get('client')).toMatchObject({ permission_count: 3 });
-    expect(res.body).toHaveProperty('count');
   });
 
   it('GET /admin/roles/{id} returns permissions with scopes, and 404 for unknown ids', async () => {

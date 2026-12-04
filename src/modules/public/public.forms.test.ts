@@ -86,9 +86,7 @@ describe('public forms', () => {
     expect(JSON.stringify(unknown.details)).toContain('service_interest');
   });
 
-  // SKIPPED: enquiries.enquiry_type is varchar(10) in docs/schema.sql, but 'voice_audition' has 14
-  // characters, so PostgreSQL rejects the insert. Un-skip once the column is widened (needs approval).
-  it.skip('POST /public/voice-auditions saves a voice_audition enquiry for a public artist', async () => {
+  it('POST /public/voice-auditions saves a voice_audition enquiry for a public artist', async () => {
     const body = { ...person(), voice_artist_id: voiceId, use: 'radio', message: 'Short advert' };
     const res = await post('voice-auditions', body);
     expect(res.status, JSON.stringify(res.body)).toBe(201);

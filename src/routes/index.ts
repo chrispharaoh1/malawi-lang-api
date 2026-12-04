@@ -2,8 +2,10 @@ import { Router } from 'express';
 import { adminRouter } from '../modules/admin/admin.routes.js';
 import { authRouter } from '../modules/auth/auth.routes.js';
 import { healthRouter } from '../modules/health/health.routes.js';
+import { filesRouter } from '../modules/files/files.routes.js';
 import { meRouter } from '../modules/me/me.routes.js';
 import { publicRouter } from '../modules/public/public.routes.js';
+import { uploadsRouter } from '../modules/uploads/uploads.routes.js';
 
 /** Every module is mounted here; app.ts mounts this router under /api/v1. */
 export const apiRouter = Router();
@@ -13,3 +15,6 @@ apiRouter.use('/auth', authRouter);
 apiRouter.use('/me', meRouter);
 apiRouter.use('/admin', adminRouter);
 apiRouter.use('/public', publicRouter);
+apiRouter.use('/uploads', uploadsRouter);
+// /projects/:projectId/files and /files/...: each route signs in on its own.
+apiRouter.use(filesRouter);

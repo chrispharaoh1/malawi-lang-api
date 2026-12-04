@@ -1,8 +1,10 @@
 import { Router } from 'express';
 import { authenticate } from '../../middleware/authenticate.js';
+import { singleFileUpload } from '../../middleware/file-upload.js';
 import { validate } from '../../middleware/validate.js';
 import { emptyBody } from '../auth/auth.schema.js';
 import { meController } from './me.controller.js';
+import { AVATAR_MAX_BYTES } from './me.service.js';
 import {
   changePasswordBody,
   consentIdParams,
@@ -20,7 +22,13 @@ meRouter.use(authenticate);
 meRouter.get('/', meController.get);
 meRouter.patch('/', validate({ body: patchMeBody }), meController.patch);
 // TODO(phase-2): DELETE /me (request account deletion; creates a data request)
-meRouter.post('/avatar', meController.uploadAvatar);
+// Profile photo: multipart/form-data with the image in the field "file" (jpg, png, webp; 2 MB).
+meRouter.post(
+  '/avatar',
+  singleFileUpload({ maxBytes: AVATAR_MAX_BYTES }),
+  validate({ body: emptyBody }),
+  meController.uploadAvatar,
+);
 meRouter.delete('/avatar', meController.removeAvatar);
 meRouter.put('/password', validate({ body: changePasswordBody }), meController.changePassword);
 // TODO(phase-2): GET /me/sessions, DELETE /me/sessions/{sessionId}

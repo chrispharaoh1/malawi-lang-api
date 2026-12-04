@@ -33,6 +33,27 @@ export const meRepository = {
     return prisma.notifications.count({ where: { user_id: userId, is_read: false } });
   },
 
+  /**
+   * Points users.avatar_file_id at `fileId` (null removes it) and soft-deletes the previous
+   * avatar file, in one transaction. Returns the previous avatar's storage key, if any.
+   */
+  async replaceAvatar(userId: string, fileId: string | null): Promise<string | null> {
+    return prisma.$transaction(async (tx) => {
+      const user = await tx.users.findUniqueOrThrow({
+        where: { id: userId },
+        select: { avatar_file_id: true },
+      });
+      await tx.users.update({ where: { id: userId }, data: { avatar_file_id: fileId } });
+      if (!user.avatar_file_id || user.avatar_file_id === fileId) return null;
+      const old = await tx.files.update({
+        where: { id: user.avatar_file_id },
+        data: { deleted_at: new Date() },
+        select: { storage_key: true },
+      });
+      return old.storage_key;
+    });
+  },
+
   async updateProfile(userId: string, data: Prisma.usersUpdateInput): Promise<UserRecord> {
     await prisma.users.update({ where: { id: userId }, data });
     return (await authRepository.findUserById(userId))!;
