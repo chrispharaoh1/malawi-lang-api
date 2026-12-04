@@ -1,4 +1,6 @@
 import 'dotenv/config';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { defineConfig } from 'vitest/config';
 import { resolveTestDatabaseUrl } from './tests/helpers/test-database.js';
 
@@ -20,6 +22,14 @@ export default defineConfig({
       APP_URL: 'http://localhost:3000',
       GOOGLE_CLIENT_ID: '',
       LOG_LEVEL: 'silent',
+      // Files: the local driver in a temp folder, never real storage.
+      STORAGE_DRIVER: 'local',
+      LOCAL_STORAGE_DIR: join(tmpdir(), 'malawi-lang-api-test-storage'),
+      STORAGE_SIGNING_SECRET: 'test-storage-signing-secret-at-least-32-characters',
+      PUBLIC_API_URL: 'http://localhost:4000',
+      SIGNED_URL_TTL_SECONDS: '300',
+      UPLOAD_PART_SIZE_MB: '5',
+      PUBLIC_UPLOAD_MAX_MB: '1',
     },
   },
 });

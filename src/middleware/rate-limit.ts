@@ -55,6 +55,13 @@ export const publicFormLimiter = createRateLimiter({
   enabledInTests: true,
 });
 
+/** 5 per minute per IP: POST /public/uploads (separate from the form limit). */
+export const publicUploadLimiter = createRateLimiter({
+  limit: 5,
+  windowMs: MINUTE,
+  enabledInTests: true,
+});
+
 /** 3 verification emails per 15 minutes per user. */
 export const resendVerificationLimiter = createRateLimiter({
   limit: 3,

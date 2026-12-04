@@ -19,100 +19,142 @@ const optionalBoolean = z.preprocess(
     .optional(),
 );
 
-const envSchema = z.object({
-  // Required now
-  NODE_ENV: z.enum(['development', 'test', 'production']),
-  PORT: z.coerce.number().int().min(1).max(65535),
-  DATABASE_URL: z.string().trim().min(1),
+const envSchema = z
+  .object({
+    // Required now
+    NODE_ENV: z.enum(['development', 'test', 'production']),
+    PORT: z.coerce.number().int().min(1).max(65535),
+    DATABASE_URL: z.string().trim().min(1),
 
-  // Server
-  LOG_LEVEL: z.preprocess(
-    emptyToUndefined,
-    z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).optional(),
-  ),
-  CORS_ORIGINS: z.preprocess(emptyToUndefined, z.string().default('http://localhost:3000')),
+    // Server
+    LOG_LEVEL: z.preprocess(
+      emptyToUndefined,
+      z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).optional(),
+    ),
+    CORS_ORIGINS: z.preprocess(emptyToUndefined, z.string().default('http://localhost:3000')),
 
-  // Redis (jobs, cache)
-  REDIS_URL: optionalUrl,
+    // Redis (jobs, cache)
+    REDIS_URL: optionalUrl,
 
-  // Authentication (required)
-  JWT_ACCESS_SECRET: z.string().min(32, 'must be at least 32 characters'),
-  /** Key for hashing refresh tokens and one-time tokens before they are stored. */
-  JWT_REFRESH_SECRET: z.string().min(32, 'must be at least 32 characters'),
-  /** Access token lifetime: a number followed by s, m, h or d (e.g. 15m). */
-  ACCESS_TOKEN_TTL: z.preprocess(
-    emptyToUndefined,
-    z
-      .string()
-      .regex(/^\d+[smhd]$/, 'must look like 15m, 900s, 1h or 1d')
-      .default('15m'),
-  ),
-  REFRESH_TOKEN_TTL_DAYS: z.preprocess(
-    emptyToUndefined,
-    z.coerce.number().int().positive().max(365).default(30),
-  ),
-  /** Public website address, used for links in emails. */
-  APP_URL: z.preprocess(emptyToUndefined, z.url().default('http://localhost:3000')),
+    // Authentication (required)
+    JWT_ACCESS_SECRET: z.string().min(32, 'must be at least 32 characters'),
+    /** Key for hashing refresh tokens and one-time tokens before they are stored. */
+    JWT_REFRESH_SECRET: z.string().min(32, 'must be at least 32 characters'),
+    /** Access token lifetime: a number followed by s, m, h or d (e.g. 15m). */
+    ACCESS_TOKEN_TTL: z.preprocess(
+      emptyToUndefined,
+      z
+        .string()
+        .regex(/^\d+[smhd]$/, 'must look like 15m, 900s, 1h or 1d')
+        .default('15m'),
+    ),
+    REFRESH_TOKEN_TTL_DAYS: z.preprocess(
+      emptyToUndefined,
+      z.coerce.number().int().positive().max(365).default(30),
+    ),
+    /** Public website address, used for links in emails. */
+    APP_URL: z.preprocess(emptyToUndefined, z.url().default('http://localhost:3000')),
 
-  // Google sign-in (optional: /auth/google returns 501 when not set)
-  GOOGLE_CLIENT_ID: optionalString,
+    // Google sign-in (optional: /auth/google returns 501 when not set)
+    GOOGLE_CLIENT_ID: optionalString,
 
-  // CAPTCHA on public forms (optional: skipped when CAPTCHA_SECRET is not set).
-  // Any provider with the standard siteverify call: Cloudflare Turnstile (default), hCaptcha
-  // (https://api.hcaptcha.com/siteverify) or reCAPTCHA (https://www.google.com/recaptcha/api/siteverify).
-  CAPTCHA_SECRET: optionalString,
-  CAPTCHA_VERIFY_URL: z.preprocess(
-    emptyToUndefined,
-    z.url().default('https://challenges.cloudflare.com/turnstile/v0/siteverify'),
-  ),
+    // CAPTCHA on public forms (optional: skipped when CAPTCHA_SECRET is not set).
+    // Any provider with the standard siteverify call: Cloudflare Turnstile (default), hCaptcha
+    // (https://api.hcaptcha.com/siteverify) or reCAPTCHA (https://www.google.com/recaptcha/api/siteverify).
+    CAPTCHA_SECRET: optionalString,
+    CAPTCHA_VERIFY_URL: z.preprocess(
+      emptyToUndefined,
+      z.url().default('https://challenges.cloudflare.com/turnstile/v0/siteverify'),
+    ),
 
-  // Tests only: database used by Vitest (defaults to DATABASE_URL with the name transcript_test)
-  DATABASE_URL_TEST: optionalString,
+    // Tests only: database used by Vitest (defaults to DATABASE_URL with the name transcript_test)
+    DATABASE_URL_TEST: optionalString,
 
-  // S3-compatible storage (MinIO locally)
-  STORAGE_ENDPOINT: optionalUrl,
-  STORAGE_REGION: optionalString,
-  STORAGE_BUCKET: optionalString,
-  STORAGE_ACCESS_KEY_ID: optionalString,
-  STORAGE_SECRET_ACCESS_KEY: optionalString,
-  STORAGE_FORCE_PATH_STYLE: optionalBoolean,
+    // File storage. "local" (default) keeps files under LOCAL_STORAGE_DIR and the API serves
+    // signed URLs itself (development only). "s3" works with AWS S3, Cloudflare R2 and MinIO;
+    // set S3_ENDPOINT for R2/MinIO (path-style addressing is then used).
+    STORAGE_DRIVER: z.preprocess(emptyToUndefined, z.enum(['local', 's3']).default('local')),
+    LOCAL_STORAGE_DIR: z.preprocess(emptyToUndefined, z.string().trim().default('./uploads-tmp')),
+    /** Signs local-driver URLs; required when STORAGE_DRIVER=local. */
+    STORAGE_SIGNING_SECRET: z.preprocess(
+      emptyToUndefined,
+      z.string().min(32, 'must be at least 32 characters').optional(),
+    ),
+    /** This API's base URL as browsers reach it (local-driver links). Default http://localhost:PORT. */
+    PUBLIC_API_URL: optionalUrl,
+    S3_ENDPOINT: optionalUrl,
+    S3_REGION: optionalString,
+    S3_BUCKET: optionalString,
+    S3_ACCESS_KEY: optionalString,
+    S3_SECRET_KEY: optionalString,
+    SIGNED_URL_TTL_SECONDS: z.preprocess(
+      emptyToUndefined,
+      z.coerce.number().int().min(30).max(604_800).default(300),
+    ),
+    UPLOAD_PART_SIZE_MB: z.preprocess(
+      emptyToUndefined,
+      z.coerce.number().int().min(5).max(5000).default(8),
+    ),
+    PUBLIC_UPLOAD_MAX_MB: z.preprocess(
+      emptyToUndefined,
+      z.coerce.number().int().min(1).max(100).default(10),
+    ),
 
-  // Mail
-  SMTP_HOST: optionalString,
-  SMTP_PORT: optionalPort,
-  SMTP_USER: optionalString,
-  SMTP_PASSWORD: optionalString,
-  SMTP_SECURE: optionalBoolean,
-  MAIL_FROM: optionalString,
+    // Mail
+    SMTP_HOST: optionalString,
+    SMTP_PORT: optionalPort,
+    SMTP_USER: optionalString,
+    SMTP_PASSWORD: optionalString,
+    SMTP_SECURE: optionalBoolean,
+    MAIL_FROM: optionalString,
 
-  // SMS
-  SMS_PROVIDER: optionalString,
-  SMS_API_KEY: optionalString,
-  SMS_SENDER_ID: optionalString,
+    // SMS
+    SMS_PROVIDER: optionalString,
+    SMS_API_KEY: optionalString,
+    SMS_SENDER_ID: optionalString,
 
-  // WhatsApp
-  WHATSAPP_API_URL: optionalUrl,
-  WHATSAPP_ACCESS_TOKEN: optionalString,
-  WHATSAPP_PHONE_NUMBER_ID: optionalString,
+    // WhatsApp
+    WHATSAPP_API_URL: optionalUrl,
+    WHATSAPP_ACCESS_TOKEN: optionalString,
+    WHATSAPP_PHONE_NUMBER_ID: optionalString,
 
-  // Payments: Airtel Money
-  AIRTEL_MONEY_BASE_URL: optionalUrl,
-  AIRTEL_MONEY_CLIENT_ID: optionalString,
-  AIRTEL_MONEY_CLIENT_SECRET: optionalString,
-  AIRTEL_MONEY_WEBHOOK_SECRET: optionalString,
+    // Payments: Airtel Money
+    AIRTEL_MONEY_BASE_URL: optionalUrl,
+    AIRTEL_MONEY_CLIENT_ID: optionalString,
+    AIRTEL_MONEY_CLIENT_SECRET: optionalString,
+    AIRTEL_MONEY_WEBHOOK_SECRET: optionalString,
 
-  // Payments: TNM Mpamba
-  TNM_MPAMBA_BASE_URL: optionalUrl,
-  TNM_MPAMBA_API_KEY: optionalString,
-  TNM_MPAMBA_API_SECRET: optionalString,
-  TNM_MPAMBA_WEBHOOK_SECRET: optionalString,
+    // Payments: TNM Mpamba
+    TNM_MPAMBA_BASE_URL: optionalUrl,
+    TNM_MPAMBA_API_KEY: optionalString,
+    TNM_MPAMBA_API_SECRET: optionalString,
+    TNM_MPAMBA_WEBHOOK_SECRET: optionalString,
 
-  // Payments: card gateway
-  CARD_GATEWAY_BASE_URL: optionalUrl,
-  CARD_GATEWAY_PUBLIC_KEY: optionalString,
-  CARD_GATEWAY_SECRET_KEY: optionalString,
-  CARD_GATEWAY_WEBHOOK_SECRET: optionalString,
-});
+    // Payments: card gateway
+    CARD_GATEWAY_BASE_URL: optionalUrl,
+    CARD_GATEWAY_PUBLIC_KEY: optionalString,
+    CARD_GATEWAY_SECRET_KEY: optionalString,
+    CARD_GATEWAY_WEBHOOK_SECRET: optionalString,
+  })
+  .superRefine((env, ctx) => {
+    const required = (key: keyof typeof env, message: string) => {
+      if (!env[key]) ctx.addIssue({ code: 'custom', path: [key], message });
+    };
+    if (env.STORAGE_DRIVER === 'local') {
+      if (env.NODE_ENV === 'production') {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['STORAGE_DRIVER'],
+          message: 'local storage is for development only; use s3 in production',
+        });
+      }
+      required('STORAGE_SIGNING_SECRET', 'required when STORAGE_DRIVER=local');
+    } else {
+      for (const key of ['S3_BUCKET', 'S3_ACCESS_KEY', 'S3_SECRET_KEY'] as const) {
+        required(key, 'required when STORAGE_DRIVER=s3');
+      }
+    }
+  });
 
 export type Env = z.infer<typeof envSchema>;
 

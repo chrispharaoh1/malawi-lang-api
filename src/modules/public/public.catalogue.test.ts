@@ -68,10 +68,11 @@ describe('catalogue', () => {
     expect(codes).toContain(service.code);
     expect(codes).not.toContain(inactive.code);
 
-    const all = await api.get('/api/v1/public/services');
-    expect((all.body.results as { code: string }[]).map((s) => s.code)).toEqual(
-      expect.arrayContaining(['transcription', 'translation', 'subtitling', 'voice_over']),
-    );
+    // Look each core service up by q: test services pile up and can push them off page 1.
+    for (const code of ['transcription', 'translation', 'subtitling', 'voice_over']) {
+      const one = await api.get(`/api/v1/public/services?q=${code}`);
+      expect((one.body.results as { code: string }[]).map((s) => s.code)).toContain(code);
+    }
   });
 
   it('GET /public/services/{code} has pairs, turnarounds and localised options', async () => {

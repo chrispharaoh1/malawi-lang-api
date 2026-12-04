@@ -1145,7 +1145,7 @@ CREATE TABLE support_tickets (
 -- Website contact forms, quick-quote requests and other leads from visitors.
 CREATE TABLE enquiries (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  enquiry_type varchar(10) NOT NULL DEFAULT 'contact',
+  enquiry_type varchar(20) NOT NULL DEFAULT 'contact',
   CONSTRAINT ck_enquiries_enquiry_type CHECK (enquiry_type IN ('contact', 'quote', 'voice_audition', 'casting', 'join_team')),
   name varchar(150) NOT NULL,
   email citext,

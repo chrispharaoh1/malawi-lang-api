@@ -3,13 +3,14 @@ import {
   AppError,
   ConflictError,
   NotFoundError,
-  NotImplementedError,
   UnauthorizedError,
   ValidationError,
 } from '../../common/errors.js';
 import { hashPassword, verifyPassword } from '../../common/crypto.js';
 import { buildPage, pageArgs, type Page } from '../../common/pagination.js';
 import type { AuthUser } from '../../common/types.js';
+import { storage, storageKeys } from '../../lib/storage.js';
+import { storeSmallFile, type ReceivedFile } from '../../services/small-file.service.js';
 import { isUniqueViolation } from '../auth/auth.repository.js';
 import { toUserResponse, type ClientInfo } from '../auth/auth.service.js';
 import type { UserResponse } from '../auth/auth.schema.js';
@@ -24,6 +25,9 @@ import type {
 } from './me.schema.js';
 
 const DOCUMENT_CONSENTS = new Set(['terms', 'privacy']);
+
+/** Profile photos: images up to 2 MB. */
+export const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
 
 function toConsentResponse(record: ConsentRecord): ConsentResponse {
   const evidence = (record.evidence ?? {}) as Record<string, unknown>;
@@ -104,14 +108,35 @@ export const meService = {
     }
   },
 
-  uploadAvatar(): never {
-    // TODO: build once the uploads module exists (POST /uploads flow, then link the file id).
-    throw new NotImplementedError('Profile photos are not available yet');
+  /**
+   * Stores a new profile photo (jpg, png or webp, at most 2 MB, kind "asset") and points
+   * users.avatar_file_id at it. The previous photo is soft-deleted and its object removed.
+   */
+  async uploadAvatar(authUser: AuthUser, file: ReceivedFile): Promise<UserResponse> {
+    const stored = await storeSmallFile({
+      file,
+      allowed: ['images'],
+      maxBytes: AVATAR_MAX_BYTES,
+      kind: 'asset',
+      projectId: null,
+      uploadedBy: authUser.id,
+      keyFor: (fileId, name) => storageKeys.avatar(authUser.id, fileId, name),
+    });
+    const oldKey = await meRepository.replaceAvatar(authUser.id, stored.id);
+    if (oldKey)
+      await storage()
+        .deleteObject(oldKey)
+        .catch(() => undefined);
+    return toUserResponse(await loadUser(authUser.id));
   },
 
-  removeAvatar(): never {
-    // TODO: clear users.avatar_file_id once file handling exists.
-    throw new NotImplementedError('Profile photos are not available yet');
+  /** Removes the profile photo (soft-deletes the file). */
+  async removeAvatar(authUser: AuthUser): Promise<void> {
+    const oldKey = await meRepository.replaceAvatar(authUser.id, null);
+    if (oldKey)
+      await storage()
+        .deleteObject(oldKey)
+        .catch(() => undefined);
   },
 
   /** Changes the password and signs out every other session (this one stays). */

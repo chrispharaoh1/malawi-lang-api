@@ -291,7 +291,7 @@ model deliverables {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model enquiries {
   id                   String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  enquiry_type         String    @default("contact") @db.VarChar(10)
+  enquiry_type         String    @default("contact") @db.VarChar(20)
   name                 String    @db.VarChar(150)
   email                String?   @db.Citext
   phone                String?   @db.VarChar(20)

@@ -17,6 +17,9 @@ const codeField = (max: number) =>
     .max(max)
     .regex(/^[a-z0-9_]+$/, 'Use a code such as "transcription"');
 
+/** Most files one form may attach. */
+export const MAX_FORM_ATTACHMENTS = 5;
+
 const languageCode = codeField(8);
 const serviceCode = codeField(30);
 const text = (max: number) => z.string().trim().max(max);
@@ -167,7 +170,12 @@ export const quoteRequestBody = z
     turnaround: codeField(20).optional(),
     deadline: z.iso.date('Use YYYY-MM-DD').optional(),
     message: z.string().trim().max(5000).optional(),
-    // TODO: attachments, once POST /public/uploads exists (needs the storage module).
+    /** Files from POST /public/uploads (unclaimed, less than an hour old). */
+    attachment_ids: z
+      .array(z.uuid('Not a valid attachment id'))
+      .max(MAX_FORM_ATTACHMENTS, `At most ${MAX_FORM_ATTACHMENTS} attachments`)
+      .refine((ids) => new Set(ids).size === ids.length, 'Each attachment may appear only once')
+      .optional(),
   })
   .strict()
   .refine(needsContact, contactRequired);
@@ -201,6 +209,11 @@ export const castingRequestBody = z
   .strict()
   .refine(needsContact, contactRequired);
 export type CastingRequestBody = z.infer<typeof castingRequestBody>;
+
+/** Text fields allowed next to the file in POST /public/uploads. */
+export const publicUploadFields = z
+  .object({ captcha_token: z.string().max(4096).optional() })
+  .strict();
 
 export interface FormReceipt {
   id: string;

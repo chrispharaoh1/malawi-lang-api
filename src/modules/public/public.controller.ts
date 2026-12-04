@@ -113,6 +113,10 @@ export const publicController = {
     res.status(201).json(await publicService.submitVoiceAudition(req.body as VoiceAuditionBody));
   }) satisfies RequestHandler,
 
+  upload: (async (req, res) => {
+    res.status(201).json(await publicService.uploadPublicAttachment(req.file!));
+  }) satisfies RequestHandler,
+
   castingRequest: (async (req, res) => {
     res.status(201).json(await publicService.submitCastingRequest(req.body as CastingRequestBody));
   }) satisfies RequestHandler,

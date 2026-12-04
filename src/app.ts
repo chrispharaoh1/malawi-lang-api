@@ -4,10 +4,12 @@ import cors from 'cors';
 import helmet from 'helmet';
 import { pinoHttp } from 'pino-http';
 import { corsOrigins } from './config/env.js';
-import { logger } from './lib/logger.js';
+import { logger, redactUrl } from './lib/logger.js';
+import { devStorageEnabled } from './lib/storage.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
 import { language } from './middleware/language.js';
 import { REQUEST_ID_HEADER, requestId } from './middleware/request-id.js';
+import { devStorageRouter } from './modules/dev-storage/dev-storage.routes.js';
 import { healthRouter } from './modules/health/health.routes.js';
 import { apiRouter } from './routes/index.js';
 
@@ -24,6 +26,10 @@ app.use(
   pinoHttp({
     logger,
     genReqId: (req) => (req as express.Request).requestId,
+    // Signed links carry their token in the query string: never log it.
+    serializers: {
+      req: (req: { url?: string }) => (req.url ? { ...req, url: redactUrl(req.url) } : req),
+    },
     customLogLevel: (_req, res, err) =>
       err || res.statusCode >= 500 ? 'error' : res.statusCode >= 400 ? 'warn' : 'info',
   }),
@@ -35,9 +41,15 @@ app.use(
   cors({
     origin: corsOrigins,
     credentials: true,
-    exposedHeaders: [REQUEST_ID_HEADER],
+    // ETag: browsers read it after uploading a part, to send it back on complete.
+    exposedHeaders: [REQUEST_ID_HEADER, 'ETag'],
   }),
 );
+
+// Development stand-in for S3 (local storage driver only, never in production). Before
+// compression and body parsing: parts arrive as raw bodies and downloads support Range.
+if (devStorageEnabled) app.use('/dev-storage', devStorageRouter);
+
 app.use(compression());
 
 // 3. Body parsing and language.

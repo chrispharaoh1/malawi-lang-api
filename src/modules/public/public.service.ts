@@ -4,7 +4,11 @@ import { NotFoundError, ValidationError } from '../../common/errors.js';
 import { localizeDeep, pickText } from '../../common/localize.js';
 import { formatMoney, type Currency } from '../../common/money.js';
 import { buildPage, pageArgs, type Page } from '../../common/pagination.js';
+import { env } from '../../config/env.js';
+import { supportedFormats } from '../../config/file-types.js';
 import type { Language } from '../../middleware/language.js';
+import { storageKeys } from '../../lib/storage.js';
+import { storeSmallFile, type ReceivedFile } from '../../services/small-file.service.js';
 import { notificationService } from '../../services/notification.service.js';
 import { pricingRepository } from '../../services/pricing.repository.js';
 import {
@@ -38,13 +42,6 @@ const DEFAULT_PAYMENT_METHODS = [
   { code: 'bank_transfer', name: 'Bank transfer', enabled: true },
 ];
 
-const DEFAULT_SUPPORTED_FORMATS = {
-  audio: ['mp3', 'wav', 'm4a', 'aac', 'ogg', 'flac'],
-  video: ['mp4', 'mov', 'mkv', 'webm', 'avi'],
-  documents: ['docx', 'doc', 'pdf', 'txt', 'rtf'],
-  subtitles: ['srt', 'vtt'],
-};
-
 /** settings."payments.methods": [{ code, name?, enabled? }] or ["airtel_money", ...]. */
 const paymentMethodsSetting = z.array(
   z.union([
@@ -56,7 +53,6 @@ const paymentMethodsSetting = z.array(
     }),
   ]),
 );
-const formatsSetting = z.record(z.string(), z.array(z.string()));
 const stringSetting = z.string();
 const numberSetting = z.coerce.number().positive();
 
@@ -70,7 +66,6 @@ function setting<T>(settings: Map<string, unknown>, key: string, schema: z.ZodTy
 const CONFIG_KEYS = [
   'currency.default',
   'files.max_size_gb',
-  'files.supported_formats',
   'contact.email',
   'contact.phone',
   'contact.whatsapp',
@@ -197,10 +192,7 @@ export const publicService = {
   async getService(code: string, language: Language) {
     const service = await publicRepository.findService(code);
     if (!service) throw new NotFoundError('Service not found');
-    const [turnarounds, settings] = await Promise.all([
-      publicRepository.listTurnarounds(service.id),
-      publicRepository.settings(['files.supported_formats']),
-    ]);
+    const turnarounds = await publicRepository.listTurnarounds(service.id);
     return {
       code: service.code,
       name: service.name,
@@ -213,8 +205,8 @@ export const publicService = {
           pair.languages_service_languages_target_language_idTolanguages?.code ?? null,
       })),
       turnaround_options: mergeTurnarounds(turnarounds).map(toTurnaround),
-      supported_formats:
-        setting(settings, 'files.supported_formats', formatsSetting) ?? DEFAULT_SUPPORTED_FORMATS,
+      // The same list the upload checks use (config/file-types.ts).
+      supported_formats: supportedFormats(),
       // TODO: sample output (no column yet; would come from the CMS).
       sample_output: null,
     };
@@ -352,8 +344,8 @@ export const publicService = {
       files: {
         max_size_gb: maxSizeGb,
         max_size_bytes: Math.round(maxSizeGb * 1024 ** 3),
-        supported_formats:
-          setting(settings, 'files.supported_formats', formatsSetting) ?? DEFAULT_SUPPORTED_FORMATS,
+        supported_formats: supportedFormats(),
+        public_upload_max_bytes: env.PUBLIC_UPLOAD_MAX_MB * 1024 * 1024,
       },
       contact: {
         email: text('contact.email'),
@@ -546,10 +538,32 @@ export const publicService = {
       Turnaround: body.turnaround,
       Deadline: body.deadline,
     });
-    return saveEnquiry('quote', body, {
-      subject: `Quote request: ${body.service_interest}`,
-      message: joinMessage(details, body.message),
-      serviceInterest: body.service_interest,
+    const attachments = await claimableAttachments(body.attachment_ids ?? []);
+    return saveEnquiry(
+      'quote',
+      body,
+      {
+        subject: `Quote request: ${body.service_interest}`,
+        message: joinMessage(details, body.message),
+        serviceInterest: body.service_interest,
+      },
+      attachments,
+    );
+  },
+
+  /**
+   * A small attachment for a public form (documents and images only). Stored under
+   * public/, no project and no uploader; a form claims it with attachment_ids within an hour.
+   */
+  async uploadPublicAttachment(file: ReceivedFile): Promise<{ id: string; name: string }> {
+    return storeSmallFile({
+      file,
+      allowed: PUBLIC_UPLOAD_CATEGORIES,
+      maxBytes: env.PUBLIC_UPLOAD_MAX_MB * 1024 * 1024,
+      kind: 'attachment',
+      projectId: null,
+      uploadedBy: null,
+      keyFor: storageKeys.public,
     });
   },
 
@@ -647,6 +661,36 @@ async function assertServiceExists(code: string): Promise<void> {
   }
 }
 
+/** Public form uploads: documents and images only. */
+const PUBLIC_UPLOAD_CATEGORIES = ['documents', 'images'] as const;
+/** A public attachment must be claimed by a form within this time. */
+const ATTACHMENT_CLAIM_WINDOW_MS = 60 * 60 * 1000;
+
+/**
+ * Checks that every id is a public attachment from POST /public/uploads, less than an hour
+ * old and not already used by another enquiry. Returns the ids to store.
+ */
+async function claimableAttachments(ids: readonly string[]): Promise<string[]> {
+  if (!ids.length) return [];
+  const since = new Date(Date.now() - ATTACHMENT_CLAIM_WINDOW_MS);
+  const [files, claimed] = await Promise.all([
+    publicRepository.findPublicAttachments(ids, since),
+    publicRepository.findClaimedAttachmentIds(ids),
+  ]);
+  const usable = new Set(files.map((f) => f.id));
+  const bad = ids.filter((id) => !usable.has(id) || claimed.has(id));
+  if (bad.length) {
+    throw new ValidationError('The request is not valid', {
+      issues: bad.map((id) => ({
+        path: 'attachment_ids',
+        code: 'invalid_value',
+        message: `Attachment ${id} is unknown, expired or already used`,
+      })),
+    });
+  }
+  return [...ids];
+}
+
 async function saveEnquiry(
   enquiryType: string,
   body: {
@@ -657,6 +701,7 @@ async function saveEnquiry(
     utm?: Record<string, string | undefined>;
   },
   fields: { subject: string | null; message: string | null; serviceInterest: string | null },
+  attachments: string[] = [],
 ): Promise<FormReceipt> {
   const utm = Object.fromEntries(
     Object.entries(body.utm ?? {}).filter(
@@ -673,6 +718,7 @@ async function saveEnquiry(
     serviceInterest: fields.serviceInterest,
     source: body.source ?? null,
     utm,
+    attachments,
   });
   notificationService.notifyNewEnquiry({ enquiryId: row.id, enquiryType });
   return {

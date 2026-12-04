@@ -20,14 +20,13 @@ export const meController = {
     res.json(await meService.updateMe(requireUser(req), req.body as PatchMeBody));
   }) satisfies RequestHandler,
 
-  uploadAvatar: ((req) => {
-    requireUser(req);
-    meService.uploadAvatar();
+  uploadAvatar: (async (req, res) => {
+    res.json(await meService.uploadAvatar(requireUser(req), req.file!));
   }) satisfies RequestHandler,
 
-  removeAvatar: ((req) => {
-    requireUser(req);
-    meService.removeAvatar();
+  removeAvatar: (async (req, res) => {
+    await meService.removeAvatar(requireUser(req));
+    res.status(204).end();
   }) satisfies RequestHandler,
 
   changePassword: (async (req, res) => {

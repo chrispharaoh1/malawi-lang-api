@@ -1,6 +1,14 @@
 import { pino } from 'pino';
 import { env, isDevelopment, isTest } from '../config/env.js';
 
+/** Replaces secret query values (signed storage links) in a logged URL. */
+export function redactUrl(url: string): string {
+  return url.replace(
+    /([?&](?:token|signature|X-Amz-Signature|X-Amz-Credential)=)[^&]*/gi,
+    '$1[REDACTED]',
+  );
+}
+
 export const logger = pino({
   level: env.LOG_LEVEL ?? (isTest ? 'silent' : isDevelopment ? 'debug' : 'info'),
   // Never log credentials or tokens.
@@ -15,6 +23,7 @@ export const logger = pino({
       '*.token',
       '*.access_token',
       '*.refresh_token',
+      'req.query.token',
     ],
     censor: '[REDACTED]',
   },
