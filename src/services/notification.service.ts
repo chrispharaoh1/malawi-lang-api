@@ -40,6 +40,8 @@ export interface NotifyInput {
   data?: Variables;
   /** What the notification is about (notifications.entity_type / entity_id). */
   entity?: { type: string; id: string } | null;
+  /** Limits the external channels (e.g. [] for in-app only). Default: all of them. */
+  externalChannels?: readonly ('email' | 'sms' | 'whatsapp')[];
 }
 
 export interface NotifyResult {
@@ -166,7 +168,9 @@ export async function notify(input: NotifyInput): Promise<NotifyResult> {
     result.notificationId = row.id;
   }
 
-  const channels = account ? (['email'] as const) : EXTERNAL_CHANNELS;
+  const channels = (account ? (['email'] as const) : EXTERNAL_CHANNELS).filter(
+    (channel) => !input.externalChannels || input.externalChannels.includes(channel),
+  );
   for (const channel of channels) {
     const address = channel === 'email' ? recipient.email : recipient.phone;
     if (!address || disabled.has(channel)) continue;
@@ -227,6 +231,9 @@ export async function notifyStaff(input: {
 /* ------------------------------------------------------------------------- */
 /* Background running: never breaks the caller                               */
 /* ------------------------------------------------------------------------- */
+
+/** At most one new-message email per conversation per recipient in this time. */
+export const NEW_MESSAGE_EMAIL_INTERVAL_MS = 15 * 60 * 1000;
 
 const pending = new Set<Promise<void>>();
 
@@ -456,6 +463,141 @@ export const notificationService = {
           client_name: payment.users_payments_client_user_idTousers.full_name,
         },
         entity: { type: 'payment', id: payment.id },
+      });
+    });
+  },
+
+  /**
+   * Tells the client a deliverable is ready to review. Called by the dev helper now and by
+   * the staff delivery step later.
+   */
+  notifyDeliverableReady(input: { deliverableId: string }) {
+    inBackground('deliverable_ready', async () => {
+      const deliverable = await notificationRepository.findDeliverable(input.deliverableId);
+      if (!deliverable) return;
+      const request = deliverable.service_requests;
+      await notify({
+        userId: request.projects.client_user_id,
+        eventKey: 'deliverable_ready',
+        data: {
+          project_reference: request.projects.reference,
+          project_title: request.projects.title,
+          request_reference: request.reference,
+          version: deliverable.version,
+          deliverable_link: appLink(`/deliverables/${deliverable.id}`),
+        },
+        entity: { type: 'deliverable', id: deliverable.id },
+      });
+    });
+  },
+
+  /** Tells staff a deliverable was approved by the client or automatically. */
+  notifyDeliverableApproved(input: { deliverableId: string; automatic: boolean }) {
+    inBackground('deliverable_approved', async () => {
+      const deliverable = await notificationRepository.findDeliverable(input.deliverableId);
+      if (!deliverable) return;
+      const request = deliverable.service_requests;
+      await notifyStaff({
+        permission: staffAlert('deliverable_approved'),
+        eventKey: 'deliverable_approved',
+        data: {
+          project_reference: request.projects.reference,
+          request_reference: request.reference,
+          version: deliverable.version,
+          approved_by: input.automatic ? 'automatically (no answer in time)' : 'by the client',
+          client_name: request.projects.users_projects_client_user_idTousers.full_name,
+          project_link: appLink(`/admin/projects/${request.projects.id}`),
+        },
+        entity: { type: 'deliverable', id: deliverable.id },
+      });
+    });
+  },
+
+  /** Tells staff (tasks:assign) a client asked for a revision. */
+  notifyRevisionRequested(input: { revisionId: string }) {
+    inBackground('revision_requested', async () => {
+      const revision = await notificationRepository.findRevision(input.revisionId);
+      if (!revision) return;
+      const deliverable = await notificationRepository.findDeliverable(revision.deliverable_id);
+      if (!deliverable) return;
+      const request = deliverable.service_requests;
+      await notifyStaff({
+        permission: staffAlert('revision_requested'),
+        eventKey: 'revision_requested',
+        data: {
+          project_reference: request.projects.reference,
+          request_reference: request.reference,
+          version: deliverable.version,
+          reason_type: revision.reason_type,
+          summary: revision.summary ?? '',
+          client_name: revision.users_revision_requests_requested_byTousers.full_name,
+          project_link: appLink(`/admin/projects/${request.projects.id}`),
+        },
+        entity: { type: 'revision', id: revision.id },
+      });
+    });
+  },
+
+  /**
+   * Tells the other participants of a conversation about a new message. The in-app
+   * notification always appears; the email goes out at most once per conversation per
+   * recipient every 15 minutes, and not to participants who muted the conversation. The
+   * message text is never put in the notification or the logs.
+   */
+  notifyNewMessage(input: { messageId: string }) {
+    inBackground('new_message', async () => {
+      const message = await notificationRepository.findMessage(input.messageId);
+      if (!message || message.message_type === 'internal') return;
+      const conversation = message.conversations;
+      const subject =
+        conversation.subject ??
+        (conversation.projects
+          ? `${conversation.projects.reference}: ${conversation.projects.title}`
+          : conversation.support_tickets
+            ? `${conversation.support_tickets.reference}: ${conversation.support_tickets.subject}`
+            : 'your conversation');
+      const since = new Date(Date.now() - NEW_MESSAGE_EMAIL_INTERVAL_MS);
+      for (const participant of conversation.conversation_participants) {
+        if (participant.user_id === message.sender_id) continue;
+        const emailed =
+          participant.is_muted ||
+          (await notificationRepository.emailedSince(
+            participant.user_id,
+            'new_message',
+            conversation.id,
+            since,
+          ));
+        await notify({
+          userId: participant.user_id,
+          eventKey: 'new_message',
+          data: {
+            sender_name: message.users?.full_name ?? 'Our team',
+            subject,
+            conversation_link: appLink(`/messages/${conversation.id}`),
+          },
+          entity: { type: 'conversation', id: conversation.id },
+          externalChannels: emailed ? [] : ['email'],
+        });
+      }
+    });
+  },
+
+  /** Tells support staff a ticket was opened (event ticket_created) or the client replied. */
+  notifyTicket(input: { ticketId: string; event: 'ticket_created' | 'ticket_reply' }) {
+    inBackground(input.event, async () => {
+      const ticket = await notificationRepository.findTicket(input.ticketId);
+      if (!ticket) return;
+      await notifyStaff({
+        permission: staffAlert(input.event),
+        eventKey: input.event,
+        data: {
+          ticket_reference: ticket.reference,
+          subject: ticket.subject,
+          category: ticket.category,
+          client_name: ticket.users_support_tickets_user_idTousers?.full_name ?? 'A user',
+          ticket_link: appLink(`/admin/support/tickets/${ticket.id}`),
+        },
+        entity: { type: 'ticket', id: ticket.id },
       });
     });
   },

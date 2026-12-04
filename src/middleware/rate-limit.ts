@@ -75,3 +75,14 @@ export const quoteRequestLimiter = createRateLimiter({
   windowMs: MINUTE,
   perUser: true,
 });
+
+/**
+ * 30 messages per minute per user: POST /conversations/{id}/messages and support replies.
+ * Also on in tests (counted per user, so other tests are not affected).
+ */
+export const messageLimiter = createRateLimiter({
+  limit: 30,
+  windowMs: MINUTE,
+  perUser: true,
+  enabledInTests: true,
+});

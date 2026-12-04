@@ -21,6 +21,7 @@
     "db:matrix": "tsx prisma/permission-matrix.ts",
     "db:test:setup": "tsx prisma/test-db.ts",
     "dev:make-quote": "tsx scripts/dev-make-quote.ts",
+    "dev:make-deliverable": "tsx scripts/dev-make-deliverable.ts",
     "worker": "tsx watch src/jobs/worker.ts",
     "db:seed:templates": "tsx prisma/seed-templates.ts"
   },

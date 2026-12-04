@@ -197,16 +197,13 @@ describe('GET /projects and /projects/{id}', () => {
 describe('PATCH and DELETE /projects/{id}', () => {
   it('a draft can change everything; a new currency re-prices the requests', async () => {
     const { projectId } = await draftWithRequest();
-    const res = await api
-      .patch(`/api/v1/projects/${projectId}`)
-      .set(owner.auth)
-      .send({
-        title: 'New title',
-        purpose: 'research',
-        is_confidential: true,
-        currency: 'USD',
-        deadline_at: future(),
-      });
+    const res = await api.patch(`/api/v1/projects/${projectId}`).set(owner.auth).send({
+      title: 'New title',
+      purpose: 'research',
+      is_confidential: true,
+      currency: 'USD',
+      deadline_at: future(),
+    });
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     expect(res.body).toMatchObject({ title: 'New title', currency: 'USD', total_amount: '20.00' });
     const [req] = await prisma.service_requests.findMany({ where: { project_id: projectId } });

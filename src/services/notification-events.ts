@@ -108,6 +108,57 @@ export const NOTIFICATION_EVENTS = {
     title: 'Bank transfer proof to review',
     variables: ['payment_reference', 'invoice_reference', 'amount', 'currency', 'client_name'],
   },
+  deliverable_ready: {
+    audience: 'client',
+    title: 'Your files are ready',
+    variables: [
+      'project_reference',
+      'project_title',
+      'request_reference',
+      'version',
+      'deliverable_link',
+    ],
+  },
+  deliverable_approved: {
+    audience: 'staff',
+    title: 'Deliverable approved',
+    variables: [
+      'project_reference',
+      'request_reference',
+      'version',
+      'approved_by',
+      'client_name',
+      'project_link',
+    ],
+  },
+  revision_requested: {
+    audience: 'staff',
+    title: 'Revision requested',
+    variables: [
+      'project_reference',
+      'request_reference',
+      'version',
+      'reason_type',
+      'summary',
+      'client_name',
+      'project_link',
+    ],
+  },
+  new_message: {
+    audience: 'any',
+    title: 'New message',
+    variables: ['sender_name', 'subject', 'conversation_link'],
+  },
+  ticket_created: {
+    audience: 'staff',
+    title: 'New support ticket',
+    variables: ['ticket_reference', 'subject', 'category', 'client_name', 'ticket_link'],
+  },
+  ticket_reply: {
+    audience: 'staff',
+    title: 'Reply on a support ticket',
+    variables: ['ticket_reference', 'subject', 'client_name', 'ticket_link'],
+  },
 } as const satisfies Record<string, EventDefinition>;
 
 export type EventKey = keyof typeof NOTIFICATION_EVENTS;
@@ -129,4 +180,8 @@ export const STAFF_ALERT_PERMISSIONS = {
   quote_expired: 'quotes:create',
   payment_confirmed_staff: 'finance:view',
   payment_proof_submitted: 'finance:confirm_payment',
+  deliverable_approved: 'tasks:assign',
+  revision_requested: 'tasks:assign',
+  ticket_created: 'support:view',
+  ticket_reply: 'support:view',
 } as const satisfies Partial<Record<EventKey, string>>;

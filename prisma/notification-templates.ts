@@ -24,7 +24,8 @@ const button = (href: string, label: string) => p(`<a href="{{${href}}}">${label
 const signOff = p('Thank you,<br>The Malawi Language Services team');
 
 /** Email (HTML body), in-app (title + short text) and SMS (one short line) per event. */
-const CONTENT: Record<EventKey, { subject: string; email: string; inApp: string; sms: string }> = {
+/** sms is left out for events that are not worth a text message. */
+const CONTENT: Record<EventKey, { subject: string; email: string; inApp: string; sms?: string }> = {
   verify_email: {
     subject: 'Please verify your email address',
     email:
@@ -187,6 +188,67 @@ const CONTENT: Record<EventKey, { subject: string; email: string; inApp: string;
       '{{client_name}} sent bank transfer proof for {{payment_reference}} ({{amount}} {{currency}}).',
     sms: 'Bank transfer proof for {{payment_reference}} to review.',
   },
+  deliverable_ready: {
+    subject: 'Your files are ready: {{project_reference}}',
+    email:
+      p('Hi {{name}},') +
+      p(
+        'Good news: the work on <strong>{{project_title}}</strong> ({{request_reference}}, version {{version}}) is ready.',
+      ) +
+      p('Please review it. You can approve it or ask for changes from your project page.') +
+      button('deliverable_link', 'Review your files') +
+      signOff,
+    inApp:
+      'Version {{version}} of {{request_reference}} ({{project_reference}}) is ready to review.',
+    sms: 'Your files for {{project_reference}} are ready: {{deliverable_link}}',
+  },
+  deliverable_approved: {
+    subject: '{{request_reference}} approved',
+    email:
+      p('Hi {{name}},') +
+      p(
+        'Version {{version}} of {{request_reference}} (project {{project_reference}}, {{client_name}}) was approved {{approved_by}}. The request is completed.',
+      ) +
+      button('project_link', 'Open the project'),
+    inApp: 'Version {{version}} of {{request_reference}} was approved {{approved_by}}.',
+  },
+  revision_requested: {
+    subject: 'Revision requested on {{request_reference}}',
+    email:
+      p('Hi {{name}},') +
+      p(
+        '{{client_name}} asked for a revision of version {{version}} of {{request_reference}} (project {{project_reference}}).',
+      ) +
+      p('Type: {{reason_type}}') +
+      p('Summary: {{summary}}') +
+      button('project_link', 'Open the project'),
+    inApp: '{{client_name}} asked for a revision of {{request_reference}}: {{summary}}',
+  },
+  new_message: {
+    subject: 'New message: {{subject}}',
+    email:
+      p('Hi {{name}},') +
+      p('{{sender_name}} sent you a message about <strong>{{subject}}</strong>.') +
+      button('conversation_link', 'Read and reply') +
+      signOff,
+    inApp: '{{sender_name}} sent a message about {{subject}}.',
+  },
+  ticket_created: {
+    subject: 'New support ticket {{ticket_reference}}: {{subject}}',
+    email:
+      p('Hi {{name}},') +
+      p('{{client_name}} opened a {{category}} support ticket: <strong>{{subject}}</strong>.') +
+      button('ticket_link', 'Open the ticket'),
+    inApp: '{{client_name}} opened ticket {{ticket_reference}}: {{subject}}',
+  },
+  ticket_reply: {
+    subject: 'Reply on {{ticket_reference}}: {{subject}}',
+    email:
+      p('Hi {{name}},') +
+      p('{{client_name}} replied on ticket {{ticket_reference}} (<strong>{{subject}}</strong>).') +
+      button('ticket_link', 'Open the ticket'),
+    inApp: '{{client_name}} replied on ticket {{ticket_reference}}.',
+  },
 };
 
 export function templatesToSeed(): SeedTemplate[] {
@@ -195,7 +257,7 @@ export function templatesToSeed(): SeedTemplate[] {
     return [
       { code, channel: 'email' as const, subject: c.subject, body: c.email },
       { code, channel: 'in_app' as const, subject: NOTIFICATION_EVENTS[code].title, body: c.inApp },
-      { code, channel: 'sms' as const, subject: null, body: c.sms },
+      ...(c.sms ? [{ code, channel: 'sms' as const, subject: null, body: c.sms }] : []),
     ];
   });
 }

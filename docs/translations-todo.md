@@ -146,3 +146,21 @@ quote_*, new_enquiry, payment_proof_submitted) can stay English if all staff rea
 
 Note: `reason` in payment_failed and quote_declined is free text (from the provider or the
 client) and is not translated.
+
+### Added with deliverables, messaging and support
+
+The same rules as above (keep the `{{variables}}` in English). `sms` is listed only where an
+English SMS template exists.
+
+| Code | Channels | Extra variables |
+|---|---|---|
+| deliverable_ready | email, in_app, sms | project_reference, project_title, request_reference, version, deliverable_link |
+| new_message | email, in_app | sender_name, subject, conversation_link |
+| deliverable_approved (staff) | email, in_app | project_reference, request_reference, version, approved_by, client_name, project_link |
+| revision_requested (staff) | email, in_app | project_reference, request_reference, version, reason_type, summary, client_name, project_link |
+| ticket_created (staff) | email, in_app | ticket_reference, subject, category, client_name, ticket_link |
+| ticket_reply (staff) | email, in_app | ticket_reference, subject, client_name, ticket_link |
+
+Priority: deliverable_ready and new_message (client-facing). Note: in deliverable_approved,
+`approved_by` is filled in English by the API ("by the client" / "automatically (no answer
+in time)"); a Chichewa template should not rely on its wording.

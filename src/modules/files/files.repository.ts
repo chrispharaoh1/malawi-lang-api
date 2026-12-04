@@ -1,5 +1,6 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../../lib/prisma.js';
+import { CLIENT_DELIVERABLE_STATUSES } from '../../services/file-access.repository.js';
 
 const fileSelect = {
   id: true,
@@ -38,6 +39,8 @@ export const filesRepository = {
   async listProjectFiles(input: {
     projectId: string;
     kind?: string;
+    /** Hide deliverable files without a client-visible deliverable (draft, pending_review). */
+    onlyReleasedDeliverables?: boolean;
     q?: string;
     orderBy: Prisma.filesOrderByWithRelationInput[];
     skip: number;
@@ -48,6 +51,12 @@ export const filesRepository = {
       deleted_at: null,
       ...(input.kind && { kind: input.kind }),
       ...(input.q && { original_name: { contains: input.q, mode: 'insensitive' } }),
+      ...(input.onlyReleasedDeliverables && {
+        NOT: {
+          kind: 'deliverable',
+          deliverables: { none: { status: { in: [...CLIENT_DELIVERABLE_STATUSES] } } },
+        },
+      }),
     };
     const [rows, count] = await Promise.all([
       prisma.files.findMany({

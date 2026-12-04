@@ -105,8 +105,11 @@ export function startQueues(): Promise<PgBoss> {
     });
     await instance.start();
     for (const [name, options] of Object.entries(QUEUE_OPTIONS)) {
-      if (await instance.getQueue(name)) await instance.updateQueue(name, options);
-      else await instance.createQueue(name, options);
+      if (await instance.getQueue(name)) {
+        // pg-boss refuses `policy` in updateQueue (it is fixed when the queue is created).
+        const { policy: _policy, ...changeable } = options;
+        await instance.updateQueue(name, changeable);
+      } else await instance.createQueue(name, options);
     }
     boss = instance;
     logger.info({ event: 'jobs.started' }, 'Job queue started');

@@ -2,9 +2,11 @@ import { Router } from 'express';
 import { adminRouter } from '../modules/admin/admin.routes.js';
 import { authRouter } from '../modules/auth/auth.routes.js';
 import { dashboardRouter } from '../modules/dashboard/dashboard.routes.js';
+import { deliverablesRouter } from '../modules/deliverables/deliverables.routes.js';
 import { healthRouter } from '../modules/health/health.routes.js';
 import { filesRouter } from '../modules/files/files.routes.js';
 import { meRouter } from '../modules/me/me.routes.js';
+import { messagingRouter } from '../modules/messaging/messaging.routes.js';
 import { notificationsRouter } from '../modules/notifications/notifications.routes.js';
 import { invoicesRouter } from '../modules/invoices/invoices.routes.js';
 import { paymentsRouter } from '../modules/payments/payments.routes.js';
@@ -12,6 +14,7 @@ import { projectsRouter } from '../modules/projects/projects.routes.js';
 import { publicRouter } from '../modules/public/public.routes.js';
 import { quotesRouter } from '../modules/quotes/quotes.routes.js';
 import { serviceRequestsRouter } from '../modules/service-requests/service-requests.routes.js';
+import { supportRouter } from '../modules/support/support.routes.js';
 import { uploadsRouter } from '../modules/uploads/uploads.routes.js';
 
 /** Every module is mounted here; app.ts mounts this router under /api/v1. */
@@ -35,3 +38,8 @@ apiRouter.use(quotesRouter);
 apiRouter.use('/invoices', invoicesRouter);
 // /invoices/:invoiceId/payments and /payments/...
 apiRouter.use(paymentsRouter);
+// /service-requests/:requestId/deliverables, /deliverables/... and /revisions/...
+apiRouter.use(deliverablesRouter);
+// /conversations/... and /projects/:projectId/conversation
+apiRouter.use(messagingRouter);
+apiRouter.use('/support', supportRouter);

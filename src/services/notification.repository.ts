@@ -176,6 +176,102 @@ export const notificationRepository = {
     });
   },
 
+  /** A deliverable with its request, project and client, for messages. */
+  findDeliverable(deliverableId: string) {
+    return prisma.deliverables.findUnique({
+      where: { id: deliverableId },
+      select: {
+        id: true,
+        version: true,
+        service_requests: {
+          select: {
+            reference: true,
+            projects: {
+              select: {
+                id: true,
+                reference: true,
+                title: true,
+                client_user_id: true,
+                users_projects_client_user_idTousers: { select: { full_name: true } },
+              },
+            },
+          },
+        },
+      },
+    });
+  },
+
+  findRevision(revisionId: string) {
+    return prisma.revision_requests.findUnique({
+      where: { id: revisionId },
+      select: {
+        id: true,
+        reason_type: true,
+        summary: true,
+        deliverable_id: true,
+        users_revision_requests_requested_byTousers: { select: { full_name: true } },
+      },
+    });
+  },
+
+  /** A message with its conversation and the participants to tell (not the body). */
+  findMessage(messageId: string) {
+    return prisma.messages.findUnique({
+      where: { id: messageId },
+      select: {
+        id: true,
+        sender_id: true,
+        message_type: true,
+        users: { select: { full_name: true } },
+        conversations: {
+          select: {
+            id: true,
+            conversation_type: true,
+            subject: true,
+            projects: { select: { id: true, reference: true, title: true } },
+            support_tickets: { select: { reference: true, subject: true } },
+            conversation_participants: { select: { user_id: true, is_muted: true } },
+          },
+        },
+      },
+    });
+  },
+
+  /**
+   * True if the user was emailed about this event and entity since `since` (used to send at
+   * most one new-message email per conversation every 15 minutes).
+   */
+  async emailedSince(
+    userId: string,
+    eventType: string,
+    entityId: string,
+    since: Date,
+  ): Promise<boolean> {
+    const row = await prisma.notification_deliveries.findFirst({
+      where: {
+        user_id: userId,
+        channel: 'email',
+        created_at: { gte: since },
+        notifications: { event_type: eventType, entity_id: entityId },
+      },
+      select: { id: true },
+    });
+    return row !== null;
+  },
+
+  findTicket(ticketId: string) {
+    return prisma.support_tickets.findUnique({
+      where: { id: ticketId },
+      select: {
+        id: true,
+        reference: true,
+        subject: true,
+        category: true,
+        users_support_tickets_user_idTousers: { select: { full_name: true } },
+      },
+    });
+  },
+
   findPayment(paymentId: string) {
     return prisma.payments.findUnique({
       where: { id: paymentId },
