@@ -52,7 +52,7 @@ export default tseslint.config(
   },
   {
     // Command-line scripts print their results.
-    files: ['prisma/**/*.ts'],
+    files: ['prisma/**/*.ts', 'scripts/**/*.ts'],
     rules: { 'no-console': 'off' },
   },
   // Turn off rules that clash with Prettier formatting (must be last).

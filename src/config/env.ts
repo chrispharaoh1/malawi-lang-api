@@ -100,6 +100,17 @@ const envSchema = z
       z.coerce.number().int().min(1).max(100).default(10),
     ),
 
+    // Payments. sandbox = the built-in simulator (no real money); live = real providers.
+    PAYMENT_PROVIDER_MODE: z.preprocess(
+      emptyToUndefined,
+      z.enum(['sandbox', 'live']).default('sandbox'),
+    ),
+    /** Simulator only: seconds after starting before a payment reports "confirmed". */
+    PAYMENT_SIMULATOR_CONFIRM_SECONDS: z.preprocess(
+      emptyToUndefined,
+      z.coerce.number().int().min(0).max(3600).default(8),
+    ),
+
     // Mail
     SMTP_HOST: optionalString,
     SMTP_PORT: optionalPort,
@@ -153,6 +164,14 @@ const envSchema = z
       for (const key of ['S3_BUCKET', 'S3_ACCESS_KEY', 'S3_SECRET_KEY'] as const) {
         required(key, 'required when STORAGE_DRIVER=s3');
       }
+    }
+    if (env.NODE_ENV === 'production' && env.PAYMENT_PROVIDER_MODE === 'sandbox') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['PAYMENT_PROVIDER_MODE'],
+        message:
+          'the payment simulator fakes confirmations; set PAYMENT_PROVIDER_MODE=live in production',
+      });
     }
   });
 

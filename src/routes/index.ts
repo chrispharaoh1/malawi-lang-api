@@ -5,8 +5,11 @@ import { dashboardRouter } from '../modules/dashboard/dashboard.routes.js';
 import { healthRouter } from '../modules/health/health.routes.js';
 import { filesRouter } from '../modules/files/files.routes.js';
 import { meRouter } from '../modules/me/me.routes.js';
+import { invoicesRouter } from '../modules/invoices/invoices.routes.js';
+import { paymentsRouter } from '../modules/payments/payments.routes.js';
 import { projectsRouter } from '../modules/projects/projects.routes.js';
 import { publicRouter } from '../modules/public/public.routes.js';
+import { quotesRouter } from '../modules/quotes/quotes.routes.js';
 import { serviceRequestsRouter } from '../modules/service-requests/service-requests.routes.js';
 import { uploadsRouter } from '../modules/uploads/uploads.routes.js';
 
@@ -25,3 +28,8 @@ apiRouter.use('/dashboard', dashboardRouter);
 apiRouter.use('/projects', projectsRouter);
 // /services/:code/options-schema, /service-requests/..., /projects/:projectId/service-requests
 apiRouter.use(serviceRequestsRouter);
+// /projects/:projectId/quotes, /projects/:projectId/quote-requests, /quotes/...
+apiRouter.use(quotesRouter);
+apiRouter.use('/invoices', invoicesRouter);
+// /invoices/:invoiceId/payments and /payments/...
+apiRouter.use(paymentsRouter);

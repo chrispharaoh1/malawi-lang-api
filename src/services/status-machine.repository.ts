@@ -1,5 +1,5 @@
 import type { Prisma } from '@prisma/client';
-import type { StatusEntity } from './status-machine.js';
+import type { HistoryEntity, StatusEntity } from './status-machine.js';
 
 type Tx = Prisma.TransactionClient;
 
@@ -37,9 +37,9 @@ export const statusMachineRepository = {
   insertHistory(
     tx: Tx,
     row: {
-      entityType: StatusEntity;
+      entityType: HistoryEntity;
       entityId: string;
-      fromStatus: string;
+      fromStatus: string | null;
       toStatus: string;
       changedBy: string | null;
       reason: string | null;
@@ -55,6 +55,15 @@ export const statusMachineRepository = {
         reason: row.reason,
       },
       select: { id: true },
+    });
+  },
+
+  /** Requests of a project that currently have `status`. */
+  requestsWithStatus(tx: Tx, projectId: string, status: string) {
+    return tx.service_requests.findMany({
+      where: { project_id: projectId, status },
+      select: { id: true },
+      orderBy: { created_at: 'asc' },
     });
   },
 

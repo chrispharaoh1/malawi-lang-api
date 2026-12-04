@@ -47,6 +47,8 @@ export type ServiceRequestStatus = (typeof SERVICE_REQUEST_STATUSES)[number];
 
 export type StatusEntity = 'project' | 'service_request';
 export type StatusActor = 'client' | 'staff' | 'system';
+/** Entities with rows in status_history (CHECK ck_status_history_entity_type). */
+export type HistoryEntity = StatusEntity | 'quote' | 'invoice' | 'payment';
 
 export interface Transition {
   from: string;
@@ -214,4 +216,54 @@ export async function changeStatus(
   return entity === 'project'
     ? statusMachineRepository.findProject(tx, id)
     : statusMachineRepository.findServiceRequest(tx, id);
+}
+
+/**
+ * Writes a status_history row for a quote, invoice or payment. Their statuses are changed by
+ * their own modules (with conditional updates); this only records the change.
+ */
+export async function recordStatusHistory(
+  tx: Prisma.TransactionClient,
+  entity: 'quote' | 'invoice' | 'payment',
+  id: string,
+  from: string | null,
+  to: string,
+  changedBy: string | null,
+  reason: string | null = null,
+): Promise<void> {
+  await statusMachineRepository.insertHistory(tx, {
+    entityType: entity,
+    entityId: id,
+    fromStatus: from,
+    toStatus: to,
+    changedBy,
+    reason,
+  });
+}
+
+/**
+ * Moves a project from `from` to `to`, and every one of its requests that is also in `from`
+ * (requests in other statuses, e.g. cancelled, are left alone). Same rules as changeStatus.
+ */
+export async function changeProjectAndRequests(
+  tx: Prisma.TransactionClient,
+  projectId: string,
+  from: string,
+  to: string,
+  options: Omit<ChangeStatusOptions, 'expectedFrom'>,
+): Promise<projects> {
+  const project = await changeStatus(tx, 'project', projectId, to, {
+    ...options,
+    expectedFrom: from,
+  });
+  const requests = await statusMachineRepository.requestsWithStatus(tx, projectId, from);
+  for (const request of requests) {
+    await changeStatus(tx, 'service_request', request.id, to, {
+      actorId: options.actorId,
+      actor: options.actor,
+      reason: options.reason,
+      expectedFrom: from,
+    });
+  }
+  return project;
 }

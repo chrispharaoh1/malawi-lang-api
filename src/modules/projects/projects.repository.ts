@@ -196,6 +196,8 @@ export const projectsRepository = {
       version: string;
       ipAddress: string | null;
       userAgent: string | null;
+      /** evidence.source; default "project_submit". */
+      source?: string;
     },
   ) {
     const doc = await tx.legal_documents.findUnique({
@@ -212,7 +214,7 @@ export const projectsRepository = {
         ip_address: input.ipAddress,
         evidence: {
           version: input.version,
-          source: 'project_submit',
+          source: input.source ?? 'project_submit',
           user_agent: input.userAgent,
         },
       },

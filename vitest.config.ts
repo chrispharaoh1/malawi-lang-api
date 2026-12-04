@@ -30,6 +30,8 @@ export default defineConfig({
       SIGNED_URL_TTL_SECONDS: '300',
       UPLOAD_PART_SIZE_MB: '5',
       PUBLIC_UPLOAD_MAX_MB: '1',
+      PAYMENT_PROVIDER_MODE: 'sandbox',
+      PAYMENT_SIMULATOR_CONFIRM_SECONDS: '0',
     },
   },
 });

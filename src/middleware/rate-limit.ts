@@ -68,3 +68,10 @@ export const resendVerificationLimiter = createRateLimiter({
   windowMs: 15 * MINUTE,
   perUser: true,
 });
+
+/** 5 custom quote requests per minute per user (POST /projects/{id}/quote-requests). */
+export const quoteRequestLimiter = createRateLimiter({
+  limit: 5,
+  windowMs: MINUTE,
+  perUser: true,
+});
