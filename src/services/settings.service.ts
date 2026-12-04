@@ -23,6 +23,29 @@ export const settingsService = {
     return Math.floor(gb * GIB);
   },
 
+  /** Days until an invoice is due, from settings "invoices.due_days" (default 7). */
+  async invoiceDueDays(): Promise<number> {
+    const value = Number(await cachedValue('invoices.due_days'));
+    return Number.isInteger(value) && value >= 0 && value <= 365 ? value : 7;
+  },
+
+  /** Business name for documents, from settings "business.name". */
+  async businessName(): Promise<string> {
+    const value = await cachedValue('business.name');
+    return typeof value === 'string' && value.trim() ? value.trim() : 'Malawi Language Services';
+  },
+
+  /**
+   * Bank details shown for bank transfers, from settings "payments.bank_details" (any JSON
+   * object), or null when not set up.
+   */
+  async bankDetails(): Promise<Record<string, unknown> | null> {
+    const value = await cachedValue('payments.bank_details');
+    return value && typeof value === 'object' && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : null;
+  },
+
   /** Forget cached settings (tests, or after an admin edits settings). */
   clearCache(): void {
     cache.clear();

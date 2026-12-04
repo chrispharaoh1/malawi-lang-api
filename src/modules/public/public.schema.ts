@@ -98,7 +98,11 @@ const quantityField = z
 
 export const estimateOptions = z
   .object({
-    difficulty: z.enum(['standard', 'difficult']).optional(),
+    // "normal" matches service_requests.difficulty; the older "standard" means the same.
+    difficulty: z
+      .enum(['normal', 'standard', 'difficult'])
+      .transform((v) => (v === 'standard' ? 'normal' : v))
+      .optional(),
     speakers: z.number().int().min(1).max(50).optional(),
     timestamps: text(10).optional(),
     usage: text(30).optional(),

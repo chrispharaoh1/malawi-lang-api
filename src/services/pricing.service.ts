@@ -292,7 +292,8 @@ function selectTurnaround(options: readonly TurnaroundData[], code: string | nul
   return ordered.find((t) => t.isDefault) ?? null;
 }
 
-function appliesToServices(appliesTo: unknown): string[] | null {
+/** The service codes a promo is limited to (applies_to.services), or null for all services. */
+export function appliesToServices(appliesTo: unknown): string[] | null {
   if (appliesTo && typeof appliesTo === 'object' && !Array.isArray(appliesTo)) {
     const services = (appliesTo as Record<string, unknown>).services;
     if (Array.isArray(services) && services.length > 0) return services.map(String);
@@ -301,9 +302,23 @@ function appliesToServices(appliesTo: unknown): string[] | null {
 }
 
 /** Why the promo cannot be used, or null when it can. */
-function promoProblem(
+export function promoProblem(
   promo: PromoData,
   serviceCode: string,
+  currency: string,
+  subtotal: Decimal,
+  now: Date,
+): string | null {
+  return promoProblemFor(promo, [serviceCode], currency, subtotal, now);
+}
+
+/**
+ * Like promoProblem for several services (an invoice): the promo must apply to at least one
+ * of them; `subtotal` is the amount it applies to (checked against min_order).
+ */
+export function promoProblemFor(
+  promo: PromoData,
+  serviceCodes: readonly string[],
   currency: string,
   subtotal: Decimal,
   now: Date,
@@ -315,8 +330,10 @@ function promoProblem(
     return `Promo code ${promo.code} has reached its usage limit.`;
   }
   const services = appliesToServices(promo.appliesTo);
-  if (services && !services.includes(serviceCode)) {
-    return `Promo code ${promo.code} does not apply to this service.`;
+  if (services && !serviceCodes.some((code) => services.includes(code))) {
+    return serviceCodes.length === 1
+      ? `Promo code ${promo.code} does not apply to this service.`
+      : `Promo code ${promo.code} does not apply to these services.`;
   }
   if (promo.currency && promo.currency !== currency) {
     return `Promo code ${promo.code} can only be used for prices in ${promo.currency}.`;

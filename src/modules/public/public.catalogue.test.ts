@@ -232,6 +232,27 @@ describe('POST /public/estimates', () => {
     expect(Array.isArray(res.body.warnings)).toBe(true);
   });
 
+  it('accepts difficulty "standard" as "normal" (no difficult surcharge)', async () => {
+    const base = {
+      service: service.code,
+      source_language: 'en',
+      target_language: 'ny',
+      quantity: 10,
+    };
+    const standard = await estimate({ ...base, options: { difficulty: 'standard' } });
+    const normal = await estimate({ ...base, options: { difficulty: 'normal' } });
+    expect(standard.status, JSON.stringify(standard.body)).toBe(200);
+    expect(normal.status, JSON.stringify(normal.body)).toBe(200);
+    expect(standard.body.subtotal).toBe('15000.00');
+    expect(standard.body.modifiers).toEqual([]);
+    expect(normal.body.subtotal).toBe(standard.body.subtotal);
+    expectError(
+      await estimate({ ...base, options: { difficulty: 'hard' } }),
+      400,
+      'VALIDATION_ERROR',
+    );
+  });
+
   it('applies the minimum charge and converts to USD with a warning', async () => {
     const res = await estimate({
       service: service.code,

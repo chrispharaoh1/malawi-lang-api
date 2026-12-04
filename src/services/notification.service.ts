@@ -75,6 +75,33 @@ export const notificationService = {
     );
   },
 
+  /**
+   * Tells staff a client asked for a custom quote (saved as an enquiry). Ids only.
+   * TODO: notify officers with quotes permissions once templates exist.
+   */
+  notifyQuoteRequest(input: { enquiryId: string; projectId: string }) {
+    logger.info(
+      { event: 'quote.requested', enquiry_id: input.enquiryId, project_id: input.projectId },
+      'Staff notification queued (stub, not sent)',
+    );
+  },
+
+  /**
+   * Sends the client a receipt for a confirmed payment. Ids only.
+   * TODO: email the receipt (link to GET /payments/{id}/receipt) once templates exist.
+   */
+  notifyPaymentReceipt(input: { paymentId: string; reference: string; userId: string }) {
+    logger.info(
+      {
+        event: 'payment.receipt',
+        payment_id: input.paymentId,
+        reference: input.reference,
+        user_id: input.userId,
+      },
+      'Receipt notification queued (stub, not sent)',
+    );
+  },
+
   /** TODO(phase-2): SMS delivery. Phone-only users cannot receive a reset link yet. */
   sendPasswordResetSms(input: { userId: string }) {
     logger.info(
