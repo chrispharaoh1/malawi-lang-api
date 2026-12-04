@@ -44,6 +44,17 @@ export const signInLimiter = createRateLimiter({ limit: 10, windowMs: MINUTE });
 export const registerLimiter = createRateLimiter({ limit: 5, windowMs: MINUTE });
 export const passwordForgotLimiter = createRateLimiter({ limit: 5, windowMs: MINUTE });
 
+/**
+ * 5 per minute per IP across the public form POSTs (enquiries, quote requests, auditions,
+ * casting). Also on in tests, so the limit itself can be tested; tests send a different
+ * X-Forwarded-For per request.
+ */
+export const publicFormLimiter = createRateLimiter({
+  limit: 5,
+  windowMs: MINUTE,
+  enabledInTests: true,
+});
+
 /** 3 verification emails per 15 minutes per user. */
 export const resendVerificationLimiter = createRateLimiter({
   limit: 3,

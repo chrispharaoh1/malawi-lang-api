@@ -53,6 +53,17 @@ export const notificationService = {
     });
   },
 
+  /**
+   * Tells staff a website form was sent. Logs only the id and type (no personal details).
+   * TODO: email/in-app notification to staff with enquiries permission once templates exist.
+   */
+  notifyNewEnquiry(input: { enquiryId: string; enquiryType: string }) {
+    logger.info(
+      { event: 'enquiry.received', enquiry_id: input.enquiryId, enquiry_type: input.enquiryType },
+      'Staff notification queued (stub, not sent)',
+    );
+  },
+
   /** TODO(phase-2): SMS delivery. Phone-only users cannot receive a reset link yet. */
   sendPasswordResetSms(input: { userId: string }) {
     logger.info(
