@@ -70,6 +70,23 @@ export const quotesRepository = {
     });
   },
 
+  /** "sent" quotes valid until a date before `today`. */
+  findSentBefore(today: Date) {
+    return prisma.quotes.findMany({
+      where: { status: 'sent', valid_until: { lt: today } },
+      select: { id: true, reference: true, project_id: true },
+      take: 500,
+    });
+  },
+
+  async projectStatus(tx: Prisma.TransactionClient, projectId: string): Promise<string | null> {
+    const row = await tx.projects.findUnique({
+      where: { id: projectId },
+      select: { status: true },
+    });
+    return row?.status ?? null;
+  },
+
   /** sent -> expired; returns the number of rows changed. */
   async markExpired(tx: Prisma.TransactionClient, quoteId: string): Promise<number> {
     const result = await tx.quotes.updateMany({

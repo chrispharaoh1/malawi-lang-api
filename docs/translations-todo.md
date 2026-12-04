@@ -108,3 +108,41 @@ the admin pricing screens once they exist).
 | usage: broadcast | Radio or TV broadcast | |
 | usage: other | Online, internal or other | |
 | usage (help) | Broadcast use includes a licence fee. | |
+
+## Notification templates (emails, in-app messages, SMS)
+
+`npm run db:seed:templates` seeds **English** templates only. Every message below needs a
+Chichewa version written by a translator before Chichewa-speaking users get messages in
+their language. Until then they receive the English template (automatic fallback).
+
+How to add one: insert a row in `notification_templates` with the same `code` and
+`channel`, `language_id` = the id of language `ny`, `version` 1, `is_active` true. Keep the
+`{{variables}}` exactly as in the English template (names in English, do not translate
+them). Only the variables listed per event may be used; anything else is rejected when the
+message is sent.
+
+Always available in every template: `{{name}}`, `{{app_url}}`.
+
+| Code | Channels | Extra variables |
+|---|---|---|
+| verify_email | email, in_app, sms | verify_link |
+| password_reset | email, in_app, sms | reset_link |
+| invitation | email, in_app, sms | invitation_link, invited_by |
+| project_submitted | email, in_app, sms | project_reference, project_title, project_link |
+| project_submitted_staff | email, in_app, sms | project_reference, project_title, project_link, client_name |
+| quote_request_received | email, in_app, sms | project_reference, project_title, project_link, client_name |
+| new_enquiry | email, in_app, sms | enquiry_type, enquiry_link |
+| quote_accepted | email, in_app, sms | quote_reference, project_reference, project_link, amount, currency |
+| quote_declined | email, in_app, sms | quote_reference, project_reference, project_link, reason |
+| quote_expired | email, in_app, sms | quote_reference, project_reference, project_link |
+| payment_confirmed | email, in_app, sms | payment_reference, invoice_reference, amount, currency, receipt_link |
+| payment_confirmed_staff | email, in_app, sms | payment_reference, invoice_reference, amount, currency, method, client_name |
+| payment_failed | email, in_app, sms | payment_reference, invoice_reference, amount, currency, reason, invoice_link |
+| payment_proof_submitted | email, in_app, sms | payment_reference, invoice_reference, amount, currency, client_name |
+
+Priority: the client-facing ones first (verify_email, password_reset, invitation,
+project_submitted, payment_confirmed, payment_failed). Staff alerts (`_staff`,
+quote_*, new_enquiry, payment_proof_submitted) can stay English if all staff read English.
+
+Note: `reason` in payment_failed and quote_declined is free text (from the provider or the
+client) and is not translated.

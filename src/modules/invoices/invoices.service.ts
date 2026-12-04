@@ -16,6 +16,8 @@ import {
   type PromoData,
 } from '../../services/pricing.service.js';
 import { settingsService } from '../../services/settings.service.js';
+import { businessToday } from '../../common/dates.js';
+import { recordStatusHistory } from '../../services/status-machine.js';
 import { releaseOrBlockOpenPayments } from '../payments/open-payments.js';
 import { invoiceTaxRate, totalsFor } from './invoice-math.js';
 import {
@@ -274,4 +276,29 @@ function formatTotals(totals: { discountTotal: Decimal; taxTotal: Decimal; total
     tax_total: formatMoney(totals.taxTotal),
     total: formatMoney(totals.total),
   };
+}
+
+/**
+ * Housekeeping: issued or partially paid invoices whose due date (Malawi date) has passed
+ * become "overdue", with a status-history row. Safe to run twice. Returns the count.
+ */
+export async function markOverdueInvoices(now = new Date()): Promise<number> {
+  let count = 0;
+  for (const invoice of await invoicesRepository.findDueBefore(businessToday(now))) {
+    await invoicesRepository.transaction(async (tx) => {
+      if (await invoicesRepository.markOverdue(tx, invoice.id, invoice.status)) {
+        count += 1;
+        await recordStatusHistory(
+          tx,
+          'invoice',
+          invoice.id,
+          invoice.status,
+          'overdue',
+          null,
+          'Due date passed',
+        );
+      }
+    });
+  }
+  return count;
 }

@@ -111,6 +111,9 @@ const envSchema = z
       z.coerce.number().int().min(0).max(3600).default(8),
     ),
 
+    // Background jobs (pg-boss, stored in PostgreSQL). Default: on in development, off elsewhere.
+    RUN_WORKER_IN_API: optionalBoolean,
+
     // Mail
     SMTP_HOST: optionalString,
     SMTP_PORT: optionalPort,
@@ -204,6 +207,9 @@ export const env = loadEnv();
 export const isDevelopment = env.NODE_ENV === 'development';
 export const isTest = env.NODE_ENV === 'test';
 export const isProduction = env.NODE_ENV === 'production';
+
+/** Run the job processors inside the API process (one terminal in development). */
+export const runWorkerInApi = env.RUN_WORKER_IN_API ?? env.NODE_ENV === 'development';
 
 /** CORS_ORIGINS is a comma-separated list. */
 export const corsOrigins = env.CORS_ORIGINS.split(',')

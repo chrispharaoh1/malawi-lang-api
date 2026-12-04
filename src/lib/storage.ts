@@ -7,6 +7,7 @@
  * Large files never pass through the API: browsers upload parts straight to the signed
  * part URLs and download from signed URLs.
  */
+import type { Readable } from 'node:stream';
 import { env } from '../config/env.js';
 import { createLocalDriver } from './storage/local.driver.js';
 import { createS3Driver } from './storage/s3.driver.js';
@@ -52,6 +53,10 @@ export interface StorageDriver {
   /** Size and type of a stored object, or null if it does not exist. */
   headObject(key: string): Promise<{ size: number; contentType: string | null } | null>;
   deleteObject(key: string): Promise<void>;
+  /** Streams a stored object (background jobs: checksum, media analysis); null if missing. */
+  getObjectStream(key: string): Promise<Readable | null>;
+  /** The object's path on this machine (local driver only), else null. */
+  localPath(key: string): Promise<string | null>;
 }
 
 /** Storage error the API turns into a clear response (e.g. the multipart upload is gone). */

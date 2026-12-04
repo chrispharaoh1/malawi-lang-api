@@ -1,0 +1,195 @@
+import type { Prisma } from '@prisma/client';
+import { prisma } from '../lib/prisma.js';
+
+export type Channel = 'email' | 'sms' | 'whatsapp' | 'in_app';
+
+/** Queries for the notification service and the delivery processors. */
+export const notificationRepository = {
+  findUser(userId: string) {
+    return prisma.users.findFirst({
+      where: { id: userId, deleted_at: null },
+      select: {
+        id: true,
+        full_name: true,
+        email: true,
+        phone: true,
+        language: true,
+        status: true,
+        user_type: true,
+      },
+    });
+  },
+
+  /** language code -> id for the given codes. */
+  async languageIds(codes: readonly string[]): Promise<Map<string, string>> {
+    const rows = await prisma.languages.findMany({
+      where: { code: { in: [...codes] } },
+      select: { id: true, code: true },
+    });
+    return new Map(rows.map((r) => [r.code, r.id]));
+  },
+
+  /** Active templates of an event for some languages, highest version first. */
+  findTemplates(code: string, languageIds: readonly string[]) {
+    return prisma.notification_templates.findMany({
+      where: { code, is_active: true, language_id: { in: [...languageIds] } },
+      select: {
+        id: true,
+        channel: true,
+        language_id: true,
+        subject: true,
+        body: true,
+        version: true,
+      },
+      orderBy: { version: 'desc' },
+    });
+  },
+
+  /** Channels the user switched off for this event (no row = enabled). */
+  async disabledChannels(userId: string, eventType: string): Promise<Set<string>> {
+    const rows = await prisma.notification_preferences.findMany({
+      where: { user_id: userId, event_type: eventType, enabled: false },
+      select: { channel: true },
+    });
+    return new Set(rows.map((r) => r.channel));
+  },
+
+  createNotification(data: {
+    userId: string;
+    eventType: string;
+    title: string;
+    body: string | null;
+    entityType: string | null;
+    entityId: string | null;
+    data: Prisma.InputJsonObject;
+  }) {
+    return prisma.notifications.create({
+      data: {
+        user_id: data.userId,
+        event_type: data.eventType,
+        title: data.title,
+        body: data.body,
+        entity_type: data.entityType,
+        entity_id: data.entityId,
+        data: data.data,
+      },
+      select: { id: true },
+    });
+  },
+
+  createDelivery(data: {
+    notificationId: string | null;
+    userId: string | null;
+    templateId: string;
+    channel: Channel;
+    toAddress: string;
+  }) {
+    return prisma.notification_deliveries.create({
+      data: {
+        notification_id: data.notificationId,
+        user_id: data.userId,
+        template_id: data.templateId,
+        channel: data.channel,
+        to_address: data.toAddress,
+        status: 'queued',
+      },
+      select: { id: true },
+    });
+  },
+
+  findDelivery(deliveryId: string) {
+    return prisma.notification_deliveries.findUnique({
+      where: { id: deliveryId },
+      select: {
+        id: true,
+        channel: true,
+        to_address: true,
+        status: true,
+        notification_templates: {
+          select: { code: true, subject: true, body: true, whatsapp_template_id: true },
+        },
+      },
+    });
+  },
+
+  /** queued -> sent (only once). */
+  async markDeliverySent(deliveryId: string, messageId: string | null): Promise<boolean> {
+    const result = await prisma.notification_deliveries.updateMany({
+      where: { id: deliveryId, status: 'queued' },
+      data: {
+        status: 'sent',
+        sent_at: new Date(),
+        provider_message_id: messageId?.slice(0, 120) ?? null,
+        error: null,
+        updated_at: new Date(),
+      },
+    });
+    return result.count === 1;
+  },
+
+  /** Records the error; the status becomes failed only on the final attempt. */
+  async markDeliveryError(deliveryId: string, error: string, final: boolean): Promise<void> {
+    await prisma.notification_deliveries.updateMany({
+      where: { id: deliveryId, status: 'queued' },
+      data: { error, ...(final && { status: 'failed' }), updated_at: new Date() },
+    });
+  },
+
+  /** Active staff users holding a permission (any scope), through v_user_permissions. */
+  async staffWithPermission(permission: string): Promise<string[]> {
+    const rows = await prisma.$queryRaw<{ id: string }[]>`
+      SELECT DISTINCT u.id
+        FROM users u
+        JOIN v_user_permissions p ON p.user_id = u.id
+       WHERE p.permission = ${permission}
+         AND u.user_type = 'staff'
+         AND u.status = 'active'
+         AND u.deleted_at IS NULL`;
+    return rows.map((r) => r.id);
+  },
+
+  /* Details for the messages ------------------------------------------------ */
+
+  findProject(projectId: string) {
+    return prisma.projects.findUnique({
+      where: { id: projectId },
+      select: {
+        id: true,
+        reference: true,
+        title: true,
+        client_user_id: true,
+        users_projects_client_user_idTousers: { select: { full_name: true } },
+      },
+    });
+  },
+
+  findQuote(quoteId: string) {
+    return prisma.quotes.findUnique({
+      where: { id: quoteId },
+      select: {
+        id: true,
+        reference: true,
+        total: true,
+        currency: true,
+        projects: { select: { id: true, reference: true, title: true } },
+      },
+    });
+  },
+
+  findPayment(paymentId: string) {
+    return prisma.payments.findUnique({
+      where: { id: paymentId },
+      select: {
+        id: true,
+        reference: true,
+        amount: true,
+        currency: true,
+        method: true,
+        failure_reason: true,
+        client_user_id: true,
+        users_payments_client_user_idTousers: { select: { full_name: true } },
+        invoices: { select: { id: true, reference: true, project_id: true } },
+      },
+    });
+  },
+};

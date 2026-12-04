@@ -189,6 +189,7 @@ export const quotesService = {
       return created;
     });
 
+    notificationService.notifyQuoteOutcome({ quoteId: quote.id, outcome: 'accepted' });
     return {
       quote: toQuoteResponse(await loadQuote(user, quote.id)),
       invoice: {
@@ -229,6 +230,11 @@ export const quotesService = {
         context,
         tx,
       });
+    });
+    notificationService.notifyQuoteOutcome({
+      quoteId: quote.id,
+      outcome: 'declined',
+      reason: body.reason,
     });
     return toQuoteResponse(await loadQuote(user, quote.id));
   },
@@ -293,3 +299,32 @@ export const quotesService = {
     return { buffer, fileName: `${quote.reference}.pdf` };
   },
 };
+
+/**
+ * Housekeeping: "sent" quotes whose valid_until has passed become "expired" (with history).
+ * When the project is still waiting on that quote (quote_sent), it and its open requests go
+ * back to under_review (system), and staff holding quotes:create are alerted. Safe to run
+ * twice. Returns the number of quotes expired.
+ */
+export async function expireOverdueQuotes(now = new Date()): Promise<number> {
+  let count = 0;
+  for (const quote of await quotesRepository.findSentBefore(businessToday(now))) {
+    const expired = await quotesRepository.transaction(async (tx) => {
+      if ((await quotesRepository.markExpired(tx, quote.id)) === 0) return false;
+      await recordStatusHistory(tx, 'quote', quote.id, 'sent', 'expired', null, 'Validity passed');
+      if ((await quotesRepository.projectStatus(tx, quote.project_id)) === 'quote_sent') {
+        await changeProjectAndRequests(tx, quote.project_id, 'quote_sent', 'under_review', {
+          actorId: null,
+          actor: 'system',
+          reason: `Quote ${quote.reference} expired`,
+        });
+      }
+      return true;
+    });
+    if (expired) {
+      count += 1;
+      notificationService.notifyQuoteOutcome({ quoteId: quote.id, outcome: 'expired' });
+    }
+  }
+  return count;
+}

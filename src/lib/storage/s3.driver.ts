@@ -14,6 +14,7 @@ import {
   type Part,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import { Readable } from 'node:stream';
 import { env } from '../../config/env.js';
 import { StorageError, type StorageDriver, type StoredPart } from '../storage.js';
 
@@ -155,6 +156,20 @@ export function createS3Driver(): StorageDriver {
 
     async deleteObject(key) {
       await client.send(new DeleteObjectCommand({ Bucket, Key: key }));
+    },
+
+    async getObjectStream(key) {
+      try {
+        const result = await client.send(new GetObjectCommand({ Bucket, Key: key }));
+        return result.Body instanceof Readable ? result.Body : null;
+      } catch (err) {
+        if (err instanceof NotFound || (err as { name?: string }).name === 'NoSuchKey') return null;
+        throw err;
+      }
+    },
+
+    localPath() {
+      return Promise.resolve(null);
     },
   };
 }

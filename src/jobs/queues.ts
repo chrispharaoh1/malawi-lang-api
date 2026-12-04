@@ -1,0 +1,169 @@
+import { randomUUID } from 'node:crypto';
+import { PgBoss, type Queue, type SendOptions } from 'pg-boss';
+import { env, isTest } from '../config/env.js';
+import { logger } from '../lib/logger.js';
+
+/*
+ * Background jobs with pg-boss (a job queue stored in PostgreSQL; no Redis needed).
+ * pg-boss creates and owns its own schema "pgboss" in the same database; it never touches
+ * "public". To remove it completely: DROP SCHEMA pgboss CASCADE;
+ *
+ * Job data is NEVER logged: email jobs carry one-time links (verify email, password reset).
+ * Only the queue name, job id and delivery/file id are logged.
+ *
+ * Under NODE_ENV=test no connection is made: enqueue() records jobs in memory, and tests run
+ * the processors directly (see testJobs()).
+ */
+
+export const QUEUES = {
+  sendEmail: 'send-email',
+  sendSms: 'send-sms',
+  sendWhatsapp: 'send-whatsapp',
+  analyseMedia: 'analyse-media',
+  paymentPoll: 'payment-poll',
+  housekeeping: 'housekeeping',
+  // TODO: deadline-reminders (work module), payout-statements (finance), report-exports
+  // (reports): added with the modules that need them.
+} as const;
+export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];
+
+export interface JobDataMap {
+  'send-email': DeliveryJobData;
+  'send-sms': DeliveryJobData;
+  'send-whatsapp': DeliveryJobData;
+  'analyse-media': { fileId: string };
+  'payment-poll': Record<string, never>;
+  housekeeping: Record<string, never>;
+}
+
+/**
+ * A notification delivery to send. `variables` are the template values, including one-time
+ * links; they live only in this transient job (deleted about an hour after completion).
+ */
+export interface DeliveryJobData {
+  deliveryId: string;
+  variables: Record<string, string>;
+}
+
+/** Retries: 5 attempts after the first, exponential backoff from 30 s up to 1 hour. */
+const RETRIES = { retryLimit: 5, retryDelay: 30, retryBackoff: true, retryDelayMax: 3600 } as const;
+/** Message jobs may carry one-time links: delete them soon after they finish. */
+const MESSAGE_JOB = { ...RETRIES, deleteAfterSeconds: 3600, retentionSeconds: 86_400 } as const;
+/** Timed jobs: one at a time, no retries (the next run tries again). */
+const TIMED_JOB = { policy: 'stately', retryLimit: 0, deleteAfterSeconds: 3600 } as const;
+
+export const QUEUE_OPTIONS: Record<QueueName, Omit<Queue, 'name'>> = {
+  'send-email': MESSAGE_JOB,
+  'send-sms': MESSAGE_JOB,
+  'send-whatsapp': MESSAGE_JOB,
+  'analyse-media': { ...RETRIES, expireInSeconds: 3600, deleteAfterSeconds: 86_400 },
+  'payment-poll': { ...TIMED_JOB, expireInSeconds: 60 },
+  housekeeping: { ...TIMED_JOB, expireInSeconds: 1800 },
+};
+
+/** Cron schedules (pg-boss "second" precision for the 30-second poll). */
+export const SCHEDULES: { name: QueueName; cron: string; second?: boolean }[] = [
+  { name: QUEUES.paymentPoll, cron: '*/30 * * * * *', second: true },
+  { name: QUEUES.housekeeping, cron: '7 * * * *' },
+];
+
+/**
+ * pg (node-postgres) does not understand Prisma's extra URL parameters such as ?schema=;
+ * remove them.
+ */
+export function pgConnectionString(databaseUrl: string): string {
+  const url = new URL(databaseUrl);
+  for (const key of [
+    'schema',
+    'connection_limit',
+    'pool_timeout',
+    'socket_timeout',
+    'pgbouncer',
+    'statement_cache_size',
+  ]) {
+    url.searchParams.delete(key);
+  }
+  return url.toString();
+}
+
+let boss: PgBoss | null = null;
+let starting: Promise<PgBoss> | null = null;
+
+/** Starts pg-boss (creates the pgboss schema on first run) and the queues. */
+export function startQueues(): Promise<PgBoss> {
+  if (isTest) return Promise.reject(new Error('The job queue is not started in tests'));
+  starting ??= (async () => {
+    const instance = new PgBoss({
+      connectionString: pgConnectionString(env.DATABASE_URL),
+      schema: 'pgboss',
+      application_name: 'malawi-lang-api-jobs',
+      max: 5,
+    });
+    // Errors from pg-boss itself (connection problems); message only, never job data.
+    instance.on('error', (err: Error) => {
+      logger.error({ event: 'jobs.error', error: err.message }, 'Job queue error');
+    });
+    await instance.start();
+    for (const [name, options] of Object.entries(QUEUE_OPTIONS)) {
+      if (await instance.getQueue(name)) await instance.updateQueue(name, options);
+      else await instance.createQueue(name, options);
+    }
+    boss = instance;
+    logger.info({ event: 'jobs.started' }, 'Job queue started');
+    return instance;
+  })().catch((err: unknown) => {
+    starting = null;
+    throw err;
+  });
+  return starting;
+}
+
+/** Stops pg-boss, letting running jobs finish (up to `timeoutMs`). */
+export async function stopQueues(timeoutMs = 20_000): Promise<void> {
+  const instance = boss;
+  boss = null;
+  starting = null;
+  if (instance) await instance.stop({ graceful: true, timeout: timeoutMs });
+}
+
+/* Test mode ---------------------------------------------------------------- */
+
+export interface RecordedJob {
+  id: string;
+  name: QueueName;
+  data: unknown;
+}
+const recorded: RecordedJob[] = [];
+
+/** Tests: jobs enqueued so far (optionally of one queue). */
+export function testJobs<N extends QueueName>(name?: N): (RecordedJob & { data: JobDataMap[N] })[] {
+  return recorded.filter((job) => !name || job.name === name) as (RecordedJob & {
+    data: JobDataMap[N];
+  })[];
+}
+
+export function clearTestJobs(): void {
+  recorded.length = 0;
+}
+
+/* Enqueue ------------------------------------------------------------------ */
+
+/**
+ * Adds a job. Returns the job id. In tests the job is only recorded. Outside tests the queue
+ * is started on first use (the API always starts it, even without running processors).
+ */
+export async function enqueue<N extends QueueName>(
+  name: N,
+  data: JobDataMap[N],
+  options: SendOptions = {},
+): Promise<string> {
+  if (isTest) {
+    const id = randomUUID();
+    recorded.push({ id, name, data });
+    return id;
+  }
+  const instance = boss ?? (await startQueues());
+  const id = await instance.send(name, data, options);
+  if (!id) throw new Error(`Job not queued (${name})`);
+  return id;
+}

@@ -477,6 +477,27 @@ export const publicRepository = {
     });
   },
 
+  /** Public form attachments (no project) created before `before`, not deleted. */
+  findPublicAttachmentsBefore(before: Date) {
+    return prisma.files.findMany({
+      where: {
+        kind: 'attachment',
+        project_id: null,
+        deleted_at: null,
+        created_at: { lt: before },
+      },
+      select: { id: true, storage_key: true },
+      take: 500,
+    });
+  },
+
+  softDeleteFile(fileId: string) {
+    return prisma.files.updateMany({
+      where: { id: fileId, deleted_at: null },
+      data: { deleted_at: new Date(), updated_at: new Date() },
+    });
+  },
+
   /** Which of the ids an enquiry already lists in its attachments. */
   async findClaimedAttachmentIds(ids: readonly string[]): Promise<Set<string>> {
     const claimed = new Set<string>();

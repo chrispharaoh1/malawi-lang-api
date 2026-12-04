@@ -7,7 +7,7 @@ import { buildPage, pageArgs, type Page } from '../../common/pagination.js';
 import { env } from '../../config/env.js';
 import { supportedFormats } from '../../config/file-types.js';
 import type { Language } from '../../middleware/language.js';
-import { storageKeys } from '../../lib/storage.js';
+import { storage, storageKeys } from '../../lib/storage.js';
 import { storeSmallFile, type ReceivedFile } from '../../services/small-file.service.js';
 import { notificationService } from '../../services/notification.service.js';
 import { pricingRepository } from '../../services/pricing.repository.js';
@@ -727,4 +727,26 @@ async function saveEnquiry(
     status: 'received',
     created_at: row.created_at.toISOString(),
   };
+}
+
+/** Public attachments not used by any enquiry after this long are removed. */
+export const UNUSED_ATTACHMENT_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Housekeeping: public form attachments (kind attachment, no project) older than 24 hours
+ * that no enquiry lists are deleted from storage and soft deleted. Returns the count.
+ */
+export async function cleanupUnusedAttachments(now = Date.now()): Promise<number> {
+  const files = await publicRepository.findPublicAttachmentsBefore(
+    new Date(now - UNUSED_ATTACHMENT_MS),
+  );
+  if (!files.length) return 0;
+  const claimed = await publicRepository.findClaimedAttachmentIds(files.map((f) => f.id));
+  let count = 0;
+  for (const file of files) {
+    if (claimed.has(file.id)) continue;
+    await storage().deleteObject(file.storage_key);
+    count += (await publicRepository.softDeleteFile(file.id)).count;
+  }
+  return count;
 }

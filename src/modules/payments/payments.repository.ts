@@ -164,6 +164,29 @@ export const paymentsRepository = {
     return { from: invoice.status, to: status, paid, amountPaid };
   },
 
+  /** Pending mobile money and card payments with a provider reference, oldest first. */
+  findPollable(limit: number) {
+    return prisma.payments.findMany({
+      where: {
+        status: 'pending',
+        method: { in: ['airtel_money', 'tnm_mpamba', 'card'] },
+        provider_reference: { not: null },
+      },
+      select: { id: true, provider: true, provider_reference: true },
+      orderBy: { initiated_at: 'asc' },
+      take: limit,
+    });
+  },
+
+  /** "initiated" payments with no provider reference started before `before`. */
+  findAbandoned(before: Date) {
+    return prisma.payments.findMany({
+      where: { status: 'initiated', provider_reference: null, initiated_at: { lt: before } },
+      select: { id: true },
+      take: 500,
+    });
+  },
+
   /** A proof file: the client's own upload, kind proof, on the given project. */
   findProofFile(fileId: string, userId: string, projectId: string) {
     return prisma.files.findFirst({

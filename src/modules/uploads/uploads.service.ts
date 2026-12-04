@@ -273,3 +273,24 @@ export const uploadsService = {
     await uploadsRepository.finishUpload(file.id, 'failed', flagsWithoutUpload(file));
   },
 };
+
+/** Uploads left "uploading" for longer than this are abandoned. */
+export const STALE_UPLOAD_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Housekeeping: aborts multipart uploads that stayed "uploading" for over 24 hours (frees the
+ * stored parts) and marks their files "failed". Safe to run twice. Returns the count.
+ */
+export async function cleanupStaleUploads(now = Date.now()): Promise<number> {
+  let count = 0;
+  for (const file of await uploadsRepository.findStaleUploads(new Date(now - STALE_UPLOAD_MS))) {
+    const state = uploadState(file);
+    if (state?.storage_upload_id) {
+      await storage()
+        .abortMultipart(file.storage_key, state.storage_upload_id)
+        .catch(() => undefined); // already gone: nothing to free
+    }
+    if (await uploadsRepository.markUploadFailed(file.id)) count += 1;
+  }
+  return count;
+}

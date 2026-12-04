@@ -413,6 +413,8 @@ export async function applyProviderResult(
       reference: outcome.payment.reference,
       userId: outcome.payment.client_user_id,
     });
+  } else {
+    notificationService.notifyPaymentFailed({ paymentId: outcome.payment.id });
   }
   return { changed: true, status: outcome.status };
 }
@@ -637,7 +639,8 @@ export const paymentsService = {
       });
       return created;
     });
-    // TODO: notify finance staff; review (accept/reject) comes with the admin finance step.
+    // Review (accept/reject) comes with the admin finance step.
+    notificationService.notifyPaymentProofSubmitted({ paymentId: row.id });
     return {
       proof: { id: proof.id, status: proof.status, created_at: proof.created_at },
       payment: await toPaymentResponse(await reload(row.id)),
@@ -690,3 +693,32 @@ export const paymentsService = {
     return { buffer, fileName: `${row.reference}-receipt.pdf` };
   },
 };
+
+/**
+ * The payment-poll job: asks the provider about every pending mobile money and card payment
+ * and applies the answer. Safe to run twice (applyProviderResult changes a payment once).
+ * Errors for one payment are logged and do not stop the others.
+ */
+export async function pollPendingPayments(
+  limit = 200,
+): Promise<{ checked: number; changed: number }> {
+  let checked = 0;
+  let changed = 0;
+  for (const payment of await paymentsRepository.findPollable(limit)) {
+    const provider = providerByName(payment.provider);
+    if (!provider || !payment.provider_reference) continue;
+    checked += 1;
+    try {
+      const result = await provider.getStatus(payment.provider_reference);
+      if (result.status !== 'pending' && (await applyProviderResult(payment.id, result)).changed) {
+        changed += 1;
+      }
+    } catch (err) {
+      logger.warn(
+        { event: 'payment.poll_error', payment_id: payment.id, error: (err as Error).message },
+        'Payment status check failed; will retry on the next run',
+      );
+    }
+  }
+  return { checked, changed };
+}

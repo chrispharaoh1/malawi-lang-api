@@ -1,9 +1,12 @@
 import 'dotenv/config';
-import { env } from './config/env.js';
+import { env, runWorkerInApi } from './config/env.js';
 import { app } from './app.js';
+import { startQueues, stopQueues } from './jobs/queues.js';
+import { registerProcessors } from './jobs/register.js';
 import { logger } from './lib/logger.js';
 import { prisma } from './lib/prisma.js';
 import { closeRedis } from './lib/redis.js';
+import { notificationsSettled } from './services/notification.service.js';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
@@ -14,6 +17,21 @@ const server = app.listen(env.PORT, (error?: Error) => {
   }
   logger.info(`API running on http://localhost:${env.PORT} (${env.NODE_ENV})`);
 });
+
+// The API always starts the job queue so it can add jobs; it runs the processors itself only
+// when RUN_WORKER_IN_API is on (default in development). Otherwise run: npm run worker
+startQueues()
+  .then(async (boss) => {
+    if (runWorkerInApi) await registerProcessors(boss);
+    else logger.info('Job processors not started here (RUN_WORKER_IN_API=false): npm run worker');
+  })
+  .catch((err: unknown) => {
+    // Requests keep working; jobs are added once the queue is reachable.
+    logger.error(
+      { event: 'jobs.start_failed', error: (err as Error).message },
+      'Job queue did not start',
+    );
+  });
 
 let shuttingDown = false;
 
@@ -34,6 +52,11 @@ async function shutdown(signal: NodeJS.Signals): Promise<void> {
       server.close((err) => (err ? reject(err) : resolve()));
       server.closeIdleConnections();
     });
+    // Let running jobs and background notifications finish first.
+    await stopQueues(8_000).catch((err: unknown) =>
+      logger.error({ error: (err as Error).message }, 'Job queue did not stop cleanly'),
+    );
+    await notificationsSettled();
     await Promise.allSettled([prisma.$disconnect(), closeRedis()]);
     logger.info('Shutdown complete');
     logger.flush();

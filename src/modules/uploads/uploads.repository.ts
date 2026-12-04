@@ -25,6 +25,24 @@ export const uploadFileSelect = {
 export type UploadFileRow = Prisma.filesGetPayload<{ select: typeof uploadFileSelect }>;
 
 export const uploadsRepository = {
+  /** Multipart uploads still "uploading" that were started before `before`. */
+  findStaleUploads(before: Date) {
+    return prisma.files.findMany({
+      where: { upload_status: 'uploading', created_at: { lt: before }, deleted_at: null },
+      select: uploadFileSelect,
+      take: 500,
+    });
+  },
+
+  /** uploading -> failed (only if still uploading). */
+  async markUploadFailed(fileId: string): Promise<boolean> {
+    const result = await prisma.files.updateMany({
+      where: { id: fileId, upload_status: 'uploading' },
+      data: { upload_status: 'failed', updated_at: new Date() },
+    });
+    return result.count === 1;
+  },
+
   /** An open project the user may upload to; `scope` is the scopeWhere fragment. */
   findUploadableProject(projectId: string, scope: Prisma.projectsWhereInput) {
     return prisma.projects.findFirst({
