@@ -176,6 +176,49 @@ export const notificationRepository = {
     });
   },
 
+  /** A quote with its project and client, for the quote_sent message. */
+  findSentQuote(quoteId: string) {
+    return prisma.quotes.findUnique({
+      where: { id: quoteId },
+      select: {
+        id: true,
+        reference: true,
+        total: true,
+        currency: true,
+        valid_until: true,
+        projects: { select: { reference: true, title: true, client_user_id: true } },
+      },
+    });
+  },
+
+  /** A request with its service, project and client, for the request_assigned message. */
+  findAssignedRequest(requestId: string) {
+    return prisma.service_requests.findUnique({
+      where: { id: requestId },
+      select: {
+        id: true,
+        reference: true,
+        services: { select: { name: true } },
+        projects: {
+          select: {
+            reference: true,
+            title: true,
+            users_projects_client_user_idTousers: { select: { full_name: true } },
+          },
+        },
+      },
+    });
+  },
+
+  /** A user's display name. */
+  async userName(userId: string): Promise<string | null> {
+    const user = await prisma.users.findUnique({
+      where: { id: userId },
+      select: { full_name: true },
+    });
+    return user?.full_name ?? null;
+  },
+
   /** A deliverable with its request, project and client, for messages. */
   findDeliverable(deliverableId: string) {
     return prisma.deliverables.findUnique({

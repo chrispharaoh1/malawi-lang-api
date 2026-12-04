@@ -1,9 +1,19 @@
+import type { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
 
 /** Deliverable statuses a client may see (never draft or pending_review). */
 export const CLIENT_DELIVERABLE_STATUSES = ['delivered', 'approved', 'superseded'] as const;
 
 export const fileAccessRepository = {
+  /** True if the project (not deleted) matches the staff scope fragment. */
+  async isProjectInScope(projectId: string, scope: Prisma.projectsWhereInput): Promise<boolean> {
+    const project = await prisma.projects.findFirst({
+      where: { AND: [{ id: projectId, deleted_at: null }, scope] },
+      select: { id: true },
+    });
+    return project !== null;
+  },
+
   /** True if a client-visible deliverable uses the file. */
   async isReleasedDeliverableFile(fileId: string): Promise<boolean> {
     const deliverable = await prisma.deliverables.findFirst({

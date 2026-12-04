@@ -149,6 +149,50 @@ async function conversationDetail(user: AuthUser, row: ConversationRow) {
 
 /* Service ------------------------------------------------------------------ */
 
+/**
+ * The project's conversation, created when missing (locking the project row so two callers
+ * never create two) with the client and the organisation's owners, managers and billing
+ * members as participants. Runs inside the caller's transaction. Also used by staff
+ * (POST /admin/requests/{id}/assign).
+ */
+export async function ensureProjectConversation(
+  tx: Prisma.TransactionClient,
+  project: { id: string; client_user_id: string; organisation_id: string | null },
+) {
+  const existing = await messagingRepository.findProjectConversation(project.id, tx);
+  if (existing) return existing;
+  await messagingRepository.lockProject(tx, project.id);
+  // Someone else may have created it while we waited for the lock.
+  return (
+    (await messagingRepository.findProjectConversation(project.id, tx)) ??
+    (await messagingRepository.createConversation(tx, {
+      type: 'project',
+      projectId: project.id,
+      ticketId: null,
+      subject: null,
+      participantIds: [
+        project.client_user_id,
+        ...(project.organisation_id
+          ? await messagingRepository.orgMembersWithRoles(
+              tx,
+              project.organisation_id,
+              CONVERSATION_ORG_ROLES,
+            )
+          : []),
+      ],
+    }))
+  );
+}
+
+/** Adds a participant (no change when already one). Inside the caller's transaction. */
+export function addConversationParticipant(
+  tx: Prisma.TransactionClient,
+  conversationId: string,
+  userId: string,
+) {
+  return messagingRepository.addParticipant(tx, conversationId, userId);
+}
+
 export const messagingService = {
   /**
    * The project's conversation, created on first use with the project's client and the
@@ -164,29 +208,7 @@ export const messagingService = {
             select: { id: true, title: true, client_user_id: true, organisation_id: true },
           });
           if (!visible) return null;
-          const existing = await messagingRepository.findProjectConversation(projectId, tx);
-          if (existing) return existing;
-          await messagingRepository.lockProject(tx, projectId);
-          // Someone else may have created it while we waited for the lock.
-          const created =
-            (await messagingRepository.findProjectConversation(projectId, tx)) ??
-            (await messagingRepository.createConversation(tx, {
-              type: 'project',
-              projectId,
-              ticketId: null,
-              subject: null,
-              participantIds: [
-                visible.client_user_id,
-                ...(visible.organisation_id
-                  ? await messagingRepository.orgMembersWithRoles(
-                      tx,
-                      visible.organisation_id,
-                      CONVERSATION_ORG_ROLES,
-                    )
-                  : []),
-              ],
-            }));
-          return created;
+          return ensureProjectConversation(tx, visible);
         })
       : null;
     if (!project) throw new NotFoundError('Project not found');

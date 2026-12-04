@@ -1,4 +1,5 @@
 import type { AuthUser } from '../common/types.js';
+import { staffProjectWhere } from './admin-scope.js';
 import { fileAccessRepository } from './file-access.repository.js';
 import { canAccess, effectiveScope } from './permission.service.js';
 
@@ -12,6 +13,8 @@ export interface FileForAccess {
   kind?: string;
   uploaded_by: string | null;
   deleted_at: Date | null;
+  /** files.project_id; needed for staff whose files:download scope is not "all". */
+  project_id?: string | null;
   project: { client_user_id: string; organisation_id: string | null } | null;
 }
 
@@ -27,7 +30,9 @@ function isFileStaff(user: AuthUser): boolean {
  *      the client who owns the project, or (scope org) a member of the project's
  *        organisation; org without an organisation counts as own;
  *      a linguist assigned to a task on a service request that uses the file;
- *      staff with files:download scope all.
+ *      staff with files:download scope all;
+ *      staff with files:download scope own (or team): files of projects in their scope
+ *        (assigned to them, see services/admin-scope.ts);
  *  - deliverable files (kind "deliverable") reach a client only through a deliverable the
  *    client may see (status delivered, approved or superseded): drafts and files waiting for
  *    review stay hidden;
@@ -64,6 +69,12 @@ export async function canAccessFile(
 
   if (user.userType === 'linguist') {
     return fileAccessRepository.isAssignedLinguist(user.id, file.id);
+  }
+  if (user.userType === 'staff' && file.project_id) {
+    const scope = effectiveScope(user, 'files:download');
+    if (scope) {
+      return fileAccessRepository.isProjectInScope(file.project_id, staffProjectWhere(user, scope));
+    }
   }
   return false;
 }

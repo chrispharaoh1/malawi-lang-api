@@ -29,6 +29,7 @@ async function loadFile(user: AuthUser, fileId: string, action: FileAction): Pro
         kind: file.kind,
         uploaded_by: file.uploaded_by,
         deleted_at: file.deleted_at,
+        project_id: file.project_id,
         project: file.projects,
       },
       action,

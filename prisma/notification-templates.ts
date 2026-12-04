@@ -128,6 +128,32 @@ const CONTENT: Record<EventKey, { subject: string; email: string; inApp: string;
     inApp: 'Quote {{quote_reference}} ({{project_reference}}) was declined: {{reason}}',
     sms: 'Quote {{quote_reference}} for {{project_reference}} declined.',
   },
+  quote_sent: {
+    subject: 'Your quote {{quote_reference}} is ready',
+    email:
+      p('Hi {{name}},') +
+      p(
+        'Your quote for <strong>{{project_title}}</strong> ({{project_reference}}) is ready: {{amount}} {{currency}}.',
+      ) +
+      p(
+        'It is valid until {{valid_until}}. You can accept it or ask us questions from the portal.',
+      ) +
+      button('quote_link', 'View your quote') +
+      signOff,
+    inApp:
+      'Quote {{quote_reference}} for {{project_reference}} is ready: {{amount}} {{currency}}, valid until {{valid_until}}.',
+    sms: 'Your quote {{quote_reference}} ({{amount}} {{currency}}) is ready: {{quote_link}}',
+  },
+  request_assigned: {
+    subject: '{{request_reference}} assigned to you',
+    email:
+      p('Hi {{name}},') +
+      p(
+        '{{assigned_by}} assigned {{request_reference}} ({{service_name}}) to you. Project {{project_reference}}: {{project_title}}, for {{client_name}}.',
+      ) +
+      button('request_link', 'Open the request'),
+    inApp: '{{request_reference}} ({{service_name}}, {{project_reference}}) was assigned to you.',
+  },
   quote_expired: {
     subject: 'Quote {{quote_reference}} expired',
     email:

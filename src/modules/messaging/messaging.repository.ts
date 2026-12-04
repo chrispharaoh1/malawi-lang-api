@@ -129,6 +129,16 @@ export const messagingRepository = {
   },
 
   /** Locks the project row so two requests cannot both create its conversation. */
+  /** Adds a participant if not one yet (read position left alone when already there). */
+  addParticipant(tx: Tx, conversationId: string, userId: string) {
+    return tx.conversation_participants.upsert({
+      where: { conversation_id_user_id: { conversation_id: conversationId, user_id: userId } },
+      create: { conversation_id: conversationId, user_id: userId },
+      update: {},
+      select: { user_id: true },
+    });
+  },
+
   async lockProject(tx: Tx, projectId: string): Promise<void> {
     await tx.$queryRaw`SELECT id FROM projects WHERE id = ${projectId}::uuid FOR UPDATE`;
   },
