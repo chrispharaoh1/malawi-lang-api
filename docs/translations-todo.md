@@ -164,3 +164,16 @@ English SMS template exists.
 Priority: deliverable_ready and new_message (client-facing). Note: in deliverable_approved,
 `approved_by` is filled in English by the API ("by the client" / "automatically (no answer
 in time)"); a Chichewa template should not rely on its wording.
+
+### Added with the admin orders step (requests, projects, quotes)
+
+Same rules as above (keep the `{{variables}}` in English).
+
+| Code | Channels | Extra variables |
+|---|---|---|
+| quote_sent | email, in_app, sms | quote_reference, project_reference, project_title, amount, currency, valid_until, quote_link |
+| request_assigned (staff) | email, in_app | request_reference, project_reference, project_title, service_name, client_name, assigned_by, request_link |
+
+Priority: quote_sent (client-facing, also by SMS). request_assigned goes to staff and can stay
+English for now. Note: in request_assigned, `assigned_by` is a staff name, or "You" when
+officers assign themselves (filled in English by the API).

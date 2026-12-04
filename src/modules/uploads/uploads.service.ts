@@ -8,6 +8,7 @@ import { normaliseMime } from '../../config/file-types.js';
 import { StorageError, displayFileName, storage, storageKeys } from '../../lib/storage.js';
 import { assertAllowedFileType, assertFileSize } from '../../services/file-rules.service.js';
 import { queueFileProcessing } from '../../services/file-processing.service.js';
+import { staffProjectWhere as staffScope } from '../../services/admin-scope.js';
 import { scopeWhere } from '../../services/permission.service.js';
 import { toFileResponse } from '../files/files.mapper.js';
 import { uploadsRepository, type UploadFileRow } from './uploads.repository.js';
@@ -80,13 +81,26 @@ async function loadOpenUpload(user: AuthUser, uploadId: string) {
 
 export const uploadsService = {
   /** Validates, creates the files row and starts the multipart upload. */
-  async start(user: AuthUser, scope: Scope, body: StartUploadBody) {
+  /**
+   * Starts an upload. Clients reach projects through ownership (scope own/org); staff reach
+   * the projects in their staff scope (assigned to them, or all). POST /admin/projects/{id}/files
+   * passes `staffProjectWhere` for the project it already checked.
+   */
+  async start(
+    user: AuthUser,
+    scope: Scope,
+    body: StartUploadBody,
+    staffProjectWhere?: Prisma.projectsWhereInput,
+  ) {
     const type = assertAllowedFileType(body.file_name, body.mime_type);
     await assertFileSize(body.size_bytes);
 
     const project = await uploadsRepository.findUploadableProject(
       body.project_id,
-      scopeWhere(user, scope, { ownerField: 'client_user_id', orgField: 'organisation_id' }),
+      staffProjectWhere ??
+        (user.userType === 'staff'
+          ? staffScope(user, scope)
+          : scopeWhere(user, scope, { ownerField: 'client_user_id', orgField: 'organisation_id' })),
     );
     if (!project) throw new NotFoundError('Project not found or not open for uploads');
 

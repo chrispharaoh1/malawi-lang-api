@@ -61,6 +61,23 @@ export const settingsService = {
     return Number.isFinite(value) && value > 0 && value <= 24 * 30 ? value : 24;
   },
 
+  /** Days a new quote is valid, from settings "quotes.valid_days" (default 14). */
+  async quoteValidDays(): Promise<number> {
+    const value = Number(await cachedValue('quotes.valid_days'));
+    return Number.isInteger(value) && value >= 1 && value <= 365 ? value : 14;
+  },
+
+  /**
+   * Quotes with a total at or above this amount (in the quote currency) need quotes:approve
+   * to be sent; settings "quotes.approval_threshold". null when not set (no approval step).
+   */
+  async quoteApprovalThreshold(): Promise<string | null> {
+    const value = await cachedValue('quotes.approval_threshold');
+    if (typeof value !== 'number' && typeof value !== 'string') return null;
+    const text = String(value).trim();
+    return /^\d+(\.\d+)?$/.test(text) ? text : null;
+  },
+
   /** Forget cached settings (tests, or after an admin edits settings). */
   clearCache(): void {
     cache.clear();

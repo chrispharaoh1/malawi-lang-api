@@ -159,6 +159,32 @@ export const NOTIFICATION_EVENTS = {
     title: 'Reply on a support ticket',
     variables: ['ticket_reference', 'subject', 'client_name', 'ticket_link'],
   },
+  quote_sent: {
+    audience: 'client',
+    title: 'Your quote is ready',
+    variables: [
+      'quote_reference',
+      'project_reference',
+      'project_title',
+      'amount',
+      'currency',
+      'valid_until',
+      'quote_link',
+    ],
+  },
+  request_assigned: {
+    audience: 'staff',
+    title: 'Request assigned to you',
+    variables: [
+      'request_reference',
+      'project_reference',
+      'project_title',
+      'service_name',
+      'client_name',
+      'assigned_by',
+      'request_link',
+    ],
+  },
 } as const satisfies Record<string, EventDefinition>;
 
 export type EventKey = keyof typeof NOTIFICATION_EVENTS;

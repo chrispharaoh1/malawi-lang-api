@@ -582,6 +582,54 @@ export const notificationService = {
     });
   },
 
+  /** Tells the client a quote was sent to them (email, in-app and SMS). */
+  notifyQuoteSent(input: { quoteId: string }) {
+    inBackground('quote_sent', async () => {
+      const quote = await notificationRepository.findSentQuote(input.quoteId);
+      if (!quote) return;
+      await notify({
+        userId: quote.projects.client_user_id,
+        eventKey: 'quote_sent',
+        data: {
+          quote_reference: quote.reference,
+          project_reference: quote.projects.reference,
+          project_title: quote.projects.title,
+          amount: formatMoney(quote.total),
+          currency: quote.currency,
+          valid_until: quote.valid_until ? quote.valid_until.toISOString().slice(0, 10) : '',
+          quote_link: appLink(`/quotes/${quote.id}`),
+        },
+        entity: { type: 'quote', id: quote.id },
+      });
+    });
+  },
+
+  /** Tells an officer a request was assigned to them. */
+  notifyRequestAssigned(input: { requestId: string; officerId: string; assignedById: string }) {
+    inBackground('request_assigned', async () => {
+      const request = await notificationRepository.findAssignedRequest(input.requestId);
+      if (!request) return;
+      const assignedBy =
+        input.assignedById === input.officerId
+          ? 'You'
+          : ((await notificationRepository.userName(input.assignedById)) ?? 'A colleague');
+      await notify({
+        userId: input.officerId,
+        eventKey: 'request_assigned',
+        data: {
+          request_reference: request.reference,
+          project_reference: request.projects.reference,
+          project_title: request.projects.title,
+          service_name: request.services.name,
+          client_name: request.projects.users_projects_client_user_idTousers.full_name,
+          assigned_by: assignedBy,
+          request_link: appLink(`/admin/requests/${request.id}`),
+        },
+        entity: { type: 'service_request', id: request.id },
+      });
+    });
+  },
+
   /** Tells support staff a ticket was opened (event ticket_created) or the client replied. */
   notifyTicket(input: { ticketId: string; event: 'ticket_created' | 'ticket_reply' }) {
     inBackground(input.event, async () => {

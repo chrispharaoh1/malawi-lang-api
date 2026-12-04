@@ -138,8 +138,8 @@ interface PreparedRequest {
   turnaroundId: string | null;
 }
 
-/** Validates a request against its service, file and options, and prices it. */
-async function prepareRequest(input: {
+/** Validates a request against its service, file and options, and prices it (also used by the admin "add a service request"). */
+export async function prepareRequest(input: {
   projectId: string;
   currency: Currency;
   serviceCode: string;
