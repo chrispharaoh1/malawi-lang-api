@@ -1,3 +1,5 @@
+import { pipelineSchema, type PipelineStep, toPipeline } from '../config/pipelines.js';
+import { logger } from '../lib/logger.js';
 import { settingsRepository } from './settings.repository.js';
 
 /** Settings change rarely; cache each value in memory for a short time. */
@@ -76,6 +78,36 @@ export const settingsService = {
     if (typeof value !== 'number' && typeof value !== 'string') return null;
     const text = String(value).trim();
     return /^\d+(\.\d+)?$/.test(text) ? text : null;
+  },
+
+  /**
+   * A service's task pipeline from settings "tasks.pipeline.<service_code>", or null when the
+   * setting is missing or invalid (the caller then uses the default in config/pipelines.ts).
+   */
+  async taskPipeline(serviceCode: string): Promise<PipelineStep[] | null> {
+    const key = `tasks.pipeline.${serviceCode}`;
+    const value = await cachedValue(key);
+    if (value === null || value === undefined) return null;
+    const parsed = pipelineSchema.safeParse(value);
+    if (!parsed.success) {
+      logger.warn(
+        { event: 'settings.invalid', setting: key },
+        'Invalid pipeline setting; using the default',
+      );
+      return null;
+    }
+    return toPipeline(parsed.data);
+  },
+
+  /**
+   * Default linguist pay rate per unit for a service, from settings
+   * "pay.default_rate.<service_code>" (a number, at most 4 decimals); null when not set.
+   */
+  async defaultPayRate(serviceCode: string): Promise<string | null> {
+    const value = await cachedValue(`pay.default_rate.${serviceCode}`);
+    if (typeof value !== 'number' && typeof value !== 'string') return null;
+    const text = String(value).trim();
+    return /^\d{1,10}(\.\d{1,4})?$/.test(text) ? text : null;
   },
 
   /** Forget cached settings (tests, or after an admin edits settings). */

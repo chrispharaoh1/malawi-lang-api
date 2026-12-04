@@ -286,6 +286,22 @@ describe('adding requests', () => {
       'PROJECT_NOT_OPEN',
     );
   });
+
+  it('needs requests:create (requests:edit is not enough)', async () => {
+    const { projectId, fileIds } = await submittedProject(client, serviceCode);
+    const editor = await staffWith(['requests:view', 'requests:edit']);
+    const denied = expectError(
+      await adminPost(editor, `/projects/${projectId}/service-requests`, {
+        file_id: fileIds[0],
+        service: serviceCode,
+        source_language: 'ny',
+        quantity: 5,
+      }),
+      403,
+      'PERMISSION_DENIED',
+    );
+    expect(denied.details).toEqual({ permission: 'requests:create' });
+  });
 });
 
 describe('staff uploads', () => {
