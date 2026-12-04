@@ -1,19 +1,22 @@
 import { Router } from 'express';
 import { authenticate } from '../../middleware/authenticate.js';
 import { requireStaff } from '../../middleware/require-staff.js';
+import { adminClientsRouter } from './clients/clients.routes.js';
 import { adminDashboardRouter } from './dashboard/dashboard.routes.js';
+import { adminLinguistsRouter } from './linguists/linguists.routes.js';
 import { adminProjectsRouter } from './projects/projects.routes.js';
 import { adminQuotesRouter } from './quotes/quotes.routes.js';
 import { adminRequestsRouter } from './requests/requests.routes.js';
 import { rolesRouter } from './roles/roles.routes.js';
 import { tagsNotesRouter } from './tags-notes/tags-notes.routes.js';
+import { adminTasksRouter } from './tasks/tasks.routes.js';
 import { usersRouter } from './users/users.routes.js';
 
 /**
  * /api/v1/admin: staff portal. Every route needs a signed-in staff account and a permission
  * (requireStaff: clients and linguists hold no permissions here).
- * TODO: tasks and assignment, clients and organisations, staff users, linguists and voice
- * artists, and POST /admin/requests/{id}/generate-tasks come in the next step.
+ * TODO: voice artists, quality review, finance, pricing, CMS, support inbox and the other
+ * admin groups come in later steps.
  */
 export const adminRouter = Router();
 
@@ -23,7 +26,10 @@ adminRouter.use(adminDashboardRouter);
 adminRouter.use(adminRequestsRouter);
 adminRouter.use(adminProjectsRouter);
 adminRouter.use(adminQuotesRouter);
+adminRouter.use(adminTasksRouter);
+adminRouter.use(adminClientsRouter);
 adminRouter.use(rolesRouter);
 adminRouter.use(usersRouter);
+adminRouter.use(adminLinguistsRouter);
 // Last: /:entityType/:entityId/tags and /notes would otherwise match other paths.
 adminRouter.use(tagsNotesRouter);

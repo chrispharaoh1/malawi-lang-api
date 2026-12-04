@@ -211,6 +211,29 @@ export const notificationRepository = {
   },
 
   /** A user's display name. */
+  /** A task with its request and service, for task messages. */
+  findTaskForMessage(taskId: string) {
+    return prisma.tasks.findUnique({
+      where: { id: taskId },
+      select: {
+        id: true,
+        reference: true,
+        task_type: true,
+        due_at: true,
+        service_requests: { select: { reference: true, services: { select: { name: true } } } },
+      },
+    });
+  },
+
+  /** users.user_type, to choose between the staff and linguist links. */
+  async userType(userId: string): Promise<string | null> {
+    const user = await prisma.users.findUnique({
+      where: { id: userId },
+      select: { user_type: true },
+    });
+    return user?.user_type ?? null;
+  },
+
   async userName(userId: string): Promise<string | null> {
     const user = await prisma.users.findUnique({
       where: { id: userId },

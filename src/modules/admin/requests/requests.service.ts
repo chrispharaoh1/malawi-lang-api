@@ -37,8 +37,7 @@ import type {
  * Admin > Requests (API_Endpoints.md, Phase 1). Staff only (requireStaff on /admin); the
  * permission scope is applied inside every query (services/admin-scope.ts).
  * TODO(phase-2): GET /admin/requests/export (CSV of the filtered list).
- * TODO: POST /admin/requests/{id}/generate-tasks and the task endpoints come with the tasks
- * step (tasks:create).
+ * POST /admin/requests/{id}/generate-tasks and the task endpoints: modules/admin/tasks.
  */
 
 /** The price can be overridden only before the client has accepted a quote. */

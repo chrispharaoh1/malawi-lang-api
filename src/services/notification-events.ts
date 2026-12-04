@@ -12,6 +12,8 @@ export interface EventDefinition {
    * an in-app row, and never stored with their links.
    */
   account?: boolean;
+  /** Account messages only: sent by SMS when the recipient has no email address. */
+  smsWithoutEmail?: boolean;
   /** Who receives it, for documentation and the seed. */
   audience: 'client' | 'staff' | 'any';
   /** Fallback in-app title (English) when no in_app template exists. */
@@ -35,6 +37,7 @@ export const NOTIFICATION_EVENTS = {
   },
   invitation: {
     account: true,
+    smsWithoutEmail: true,
     audience: 'any',
     title: 'You have been invited',
     variables: ['invitation_link', 'invited_by'],
@@ -171,6 +174,24 @@ export const NOTIFICATION_EVENTS = {
       'valid_until',
       'quote_link',
     ],
+  },
+  task_assigned: {
+    audience: 'any',
+    title: 'New task assigned to you',
+    variables: [
+      'task_reference',
+      'task_type',
+      'request_reference',
+      'service_name',
+      'due_at',
+      'assigned_by',
+      'task_link',
+    ],
+  },
+  task_unassigned: {
+    audience: 'any',
+    title: 'A task was reassigned',
+    variables: ['task_reference', 'task_type', 'request_reference', 'service_name'],
   },
   request_assigned: {
     audience: 'staff',

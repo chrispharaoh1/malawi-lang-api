@@ -144,6 +144,31 @@ const CONTENT: Record<EventKey, { subject: string; email: string; inApp: string;
       'Quote {{quote_reference}} for {{project_reference}} is ready: {{amount}} {{currency}}, valid until {{valid_until}}.',
     sms: 'Your quote {{quote_reference}} ({{amount}} {{currency}}) is ready: {{quote_link}}',
   },
+  task_assigned: {
+    subject: 'New task {{task_reference}}: {{task_type}}',
+    email:
+      p('Hi {{name}},') +
+      p(
+        '{{assigned_by}} assigned you task {{task_reference}} ({{task_type}}) for {{request_reference}}, {{service_name}}.',
+      ) +
+      p('Due: {{due_at}}') +
+      button('task_link', 'Open the task') +
+      signOff,
+    inApp:
+      'Task {{task_reference}} ({{task_type}}, {{request_reference}}) is yours. Due: {{due_at}}.',
+    sms: 'New task {{task_reference}} ({{task_type}}), due {{due_at}}: {{task_link}}',
+  },
+  task_unassigned: {
+    subject: 'Task {{task_reference}} was reassigned',
+    email:
+      p('Hi {{name}},') +
+      p(
+        'Task {{task_reference}} ({{task_type}}) for {{request_reference}}, {{service_name}}, has been given to someone else. You do not need to work on it any more.',
+      ) +
+      signOff,
+    inApp:
+      'Task {{task_reference}} ({{task_type}}) was reassigned. You no longer need to work on it.',
+  },
   request_assigned: {
     subject: '{{request_reference}} assigned to you',
     email:

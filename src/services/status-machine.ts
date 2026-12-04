@@ -48,7 +48,7 @@ export type ServiceRequestStatus = (typeof SERVICE_REQUEST_STATUSES)[number];
 export type StatusEntity = 'project' | 'service_request';
 export type StatusActor = 'client' | 'staff' | 'system';
 /** Entities with rows in status_history (CHECK ck_status_history_entity_type). */
-export type HistoryEntity = StatusEntity | 'quote' | 'invoice' | 'payment';
+export type HistoryEntity = StatusEntity | 'quote' | 'invoice' | 'payment' | 'task';
 
 export interface Transition {
   from: string;
@@ -127,6 +127,62 @@ export const TRANSITIONS: Record<StatusEntity, readonly Transition[]> = {
     { from: 'revision_requested', to: 'cancelled', actors: STAFF },
   ],
 };
+
+/* ------------------------------------------------------------------------- */
+/* Tasks                                                                      */
+/* ------------------------------------------------------------------------- */
+
+/** CHECK ck_tasks_status (docs/schema.sql). */
+export const TASK_STATUSES = [
+  'queued',
+  'in_progress',
+  'submitted',
+  'returned',
+  'approved',
+  'cancelled',
+] as const;
+export type TaskStatus = (typeof TASK_STATUSES)[number];
+/**
+ * Who changes a task's status: staff (admin endpoints), the assigned linguist (linguist
+ * workspace, a later step) or the system (e.g. reassignment puts work back in the queue).
+ */
+export type TaskActor = 'staff' | 'linguist' | 'system';
+
+export const TASK_TRANSITIONS: readonly {
+  from: TaskStatus;
+  to: TaskStatus;
+  actors: readonly TaskActor[];
+}[] = [
+  // Staff (POST /admin/tasks/{id}/status and DELETE /admin/tasks/{id}).
+  { from: 'queued', to: 'cancelled', actors: ['staff'] },
+  { from: 'submitted', to: 'approved', actors: ['staff'] },
+  { from: 'submitted', to: 'returned', actors: ['staff'] },
+  // The linguist (linguist workspace step).
+  { from: 'queued', to: 'in_progress', actors: ['linguist'] },
+  { from: 'in_progress', to: 'submitted', actors: ['linguist'] },
+  { from: 'returned', to: 'in_progress', actors: ['linguist'] },
+  // Reassigning work that had started puts it back in the queue for the new assignee.
+  { from: 'in_progress', to: 'queued', actors: ['system'] },
+  { from: 'submitted', to: 'queued', actors: ['system'] },
+];
+
+export function canTransitionTask(from: string, to: string, actor: TaskActor): boolean {
+  return TASK_TRANSITIONS.some((t) => t.from === from && t.to === to && t.actors.includes(actor));
+}
+
+/**
+ * True when a task can be worked: every earlier task of its request (lower sequence, not
+ * cancelled) is approved. Enforced by the linguist workspace step (starting a task); the
+ * admin endpoints only show it.
+ */
+export function isTaskReady(
+  task: { id: string; sequence: number },
+  siblings: readonly { id: string; sequence: number; status: string }[],
+): boolean {
+  return siblings
+    .filter((t) => t.id !== task.id && t.sequence < task.sequence && t.status !== 'cancelled')
+    .every((t) => t.status === 'approved');
+}
 
 export function canTransition(
   entity: StatusEntity,
@@ -224,12 +280,12 @@ export async function changeStatus(
 }
 
 /**
- * Writes a status_history row for a quote, invoice or payment. Their statuses are changed by
+ * Writes a status_history row for a quote, invoice, payment or task. Their statuses are changed by
  * their own modules (with conditional updates); this only records the change.
  */
 export async function recordStatusHistory(
   tx: Prisma.TransactionClient,
-  entity: 'quote' | 'invoice' | 'payment',
+  entity: 'quote' | 'invoice' | 'payment' | 'task',
   id: string,
   from: string | null,
   to: string,

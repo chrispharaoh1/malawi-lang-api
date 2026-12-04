@@ -43,3 +43,12 @@ export function staffClientWhere(user: AuthUser, scope: Scope): Prisma.usersWher
   if (!scopedOfficerId(user, scope)) return {};
   return { projects_projects_client_user_idTousers: { some: staffProjectWhere(user, scope) } };
 }
+
+/** A task is in scope when it is assigned to the staff member, or its request is in scope. */
+export function staffTaskWhere(user: AuthUser, scope: Scope): Prisma.tasksWhereInput {
+  const officerId = scopedOfficerId(user, scope);
+  if (!officerId) return {};
+  return {
+    OR: [{ assignee_id: officerId }, { service_requests: staffRequestWhere(user, scope) }],
+  };
+}

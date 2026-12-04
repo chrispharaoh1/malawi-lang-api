@@ -48,6 +48,21 @@ describe('the admin area is for staff only', () => {
     expectError(await adminGet(linguist, '/dashboard/workload'), 403, 'PERMISSION_DENIED');
   });
 
+  it('refuses clients and linguists on tasks, clients, users and linguists', async () => {
+    // Linguists hold tasks:view and tasks:work (own) for their workspace: still no admin access.
+    for (const user of [client, linguist]) {
+      for (const path of ['/tasks', '/clients', '/users', '/linguists', `/tasks/${someId}`]) {
+        expectError(await adminGet(user, path), 403, 'PERMISSION_DENIED');
+      }
+      expectError(
+        await adminPost(user, `/requests/${someId}/generate-tasks`),
+        403,
+        'PERMISSION_DENIED',
+      );
+      expectError(await adminPost(user, '/users/invite', {}), 403, 'PERMISSION_DENIED');
+    }
+  });
+
   it('needs a token', async () => {
     expectError(await api.get('/api/v1/admin/requests'), 401, 'UNAUTHORIZED');
   });

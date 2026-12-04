@@ -177,3 +177,18 @@ Same rules as above (keep the `{{variables}}` in English).
 Priority: quote_sent (client-facing, also by SMS). request_assigned goes to staff and can stay
 English for now. Note: in request_assigned, `assigned_by` is a staff name, or "You" when
 officers assign themselves (filled in English by the API).
+
+### Added with the admin tasks, clients, users and linguists step
+
+Same rules as above (keep the `{{variables}}` in English).
+
+| Code | Channels | Extra variables |
+|---|---|---|
+| task_assigned (linguists and staff) | email, in_app, sms | task_reference, task_type, request_reference, service_name, due_at, assigned_by, task_link |
+| task_unassigned (linguists and staff) | email, in_app | task_reference, task_type, request_reference, service_name |
+
+The invitation texts (code `invitation`, email and SMS) already exist and are now used by
+POST /admin/clients and POST /admin/users/invite; they are already listed above if not yet
+translated. Clients created by staff with language "ny" get the invitation in Chichewa once
+it exists. Note: `task_type` is filled in English by the API (e.g. "transcribe", "qa review"),
+and `due_at` as "2026-12-31 17:00" or "no deadline".

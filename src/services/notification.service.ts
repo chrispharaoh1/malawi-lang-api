@@ -168,7 +168,10 @@ export async function notify(input: NotifyInput): Promise<NotifyResult> {
     result.notificationId = row.id;
   }
 
-  const channels = (account ? (['email'] as const) : EXTERNAL_CHANNELS).filter(
+  // Account messages go by email; an invitation to someone with only a phone goes by SMS.
+  const accountChannels =
+    definition.smsWithoutEmail && !recipient.email ? (['sms'] as const) : (['email'] as const);
+  const channels = (account ? accountChannels : EXTERNAL_CHANNELS).filter(
     (channel) => !input.externalChannels || input.externalChannels.includes(channel),
   );
   for (const channel of channels) {
@@ -261,6 +264,20 @@ export async function notificationsSettled(): Promise<void> {
 const staffAlert = (eventKey: keyof typeof STAFF_ALERT_PERMISSIONS) =>
   STAFF_ALERT_PERMISSIONS[eventKey];
 
+type TaskForMessage = NonNullable<
+  Awaited<ReturnType<typeof notificationRepository.findTaskForMessage>>
+>;
+const taskMessageData = (task: TaskForMessage) => ({
+  task_reference: task.reference,
+  task_type: task.task_type.replace(/_/g, ' '),
+  request_reference: task.service_requests.reference,
+  service_name: task.service_requests.services.name,
+});
+
+/** "2026-12-31 17:00" in Malawi time (UTC+2). */
+const formatDateTime = (date: Date) =>
+  new Date(date.getTime() + 2 * 3_600_000).toISOString().slice(0, 16).replace('T', ' ');
+
 /* ------------------------------------------------------------------------- */
 /* The functions the modules call (names and signatures kept)                */
 /* ------------------------------------------------------------------------- */
@@ -292,11 +309,13 @@ export const notificationService = {
   },
 
   /**
-   * Invitation to join (staff, linguist or organisation member). No caller yet: the admin
-   * "invite user" endpoint comes in a later step.
+   * Invitation to join (staff, linguist, or a client created by staff): by email, or by SMS
+   * when the person has only a phone number. Callers: POST /admin/users/invite and
+   * POST /admin/clients (and resending from reset-password).
    */
   sendInvitation(input: {
-    email: string;
+    email: string | null;
+    phone?: string | null;
     name: string;
     token: string;
     invitedBy?: string;
@@ -304,7 +323,12 @@ export const notificationService = {
   }) {
     inBackground('invitation', () =>
       notify({
-        recipient: { email: input.email, name: input.name, language: input.language },
+        recipient: {
+          email: input.email,
+          phone: input.phone ?? null,
+          name: input.name,
+          language: input.language,
+        },
         eventKey: 'invitation',
         data: {
           invitation_link: tokenLink('/accept-invitation', input.token),
@@ -600,6 +624,47 @@ export const notificationService = {
           quote_link: appLink(`/quotes/${quote.id}`),
         },
         entity: { type: 'quote', id: quote.id },
+      });
+    });
+  },
+
+  /** Tells a linguist (or staff member) a task was assigned to them. */
+  notifyTaskAssigned(input: { taskId: string; assigneeId: string; assignedById: string }) {
+    inBackground('task_assigned', async () => {
+      const task = await notificationRepository.findTaskForMessage(input.taskId);
+      if (!task) return;
+      const [assigneeType, assignedBy] = await Promise.all([
+        notificationRepository.userType(input.assigneeId),
+        input.assignedById === input.assigneeId
+          ? 'You'
+          : notificationRepository.userName(input.assignedById),
+      ]);
+      await notify({
+        userId: input.assigneeId,
+        eventKey: 'task_assigned',
+        data: {
+          ...taskMessageData(task),
+          due_at: task.due_at ? formatDateTime(task.due_at) : 'no deadline',
+          assigned_by: assignedBy ?? 'A colleague',
+          task_link: appLink(
+            assigneeType === 'linguist' ? `/workspace/tasks/${task.id}` : `/admin/tasks/${task.id}`,
+          ),
+        },
+        entity: { type: 'task', id: task.id },
+      });
+    });
+  },
+
+  /** Tells the previous assignee a task was given to someone else. */
+  notifyTaskUnassigned(input: { taskId: string; previousAssigneeId: string }) {
+    inBackground('task_unassigned', async () => {
+      const task = await notificationRepository.findTaskForMessage(input.taskId);
+      if (!task) return;
+      await notify({
+        userId: input.previousAssigneeId,
+        eventKey: 'task_unassigned',
+        data: taskMessageData(task),
+        entity: { type: 'task', id: task.id },
       });
     });
   },

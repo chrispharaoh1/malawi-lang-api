@@ -16,8 +16,7 @@ import {
  * API_Endpoints.md "Admin > Requests" (Phase 1). Mounted under /admin, after authenticate
  * and requireStaff.
  * TODO(phase-2): GET /requests/export.
- * TODO: POST /requests/{requestId}/generate-tasks and POST /requests/{requestId}/tasks
- * (tasks:create) come with the tasks step.
+ * POST /requests/{requestId}/generate-tasks and /tasks are in modules/admin/tasks.
  */
 export const adminRequestsRouter = Router();
 
