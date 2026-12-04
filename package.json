@@ -17,6 +17,7 @@
     "db:pull": "prisma db pull",
     "db:generate": "prisma generate",
     "db:seed": "tsx prisma/seed.ts",
+    "db:seed:demo": "tsx prisma/seed-demo.ts",
     "db:matrix": "tsx prisma/permission-matrix.ts",
     "db:test:setup": "tsx prisma/test-db.ts"
   },

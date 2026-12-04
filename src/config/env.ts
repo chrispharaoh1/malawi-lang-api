@@ -57,6 +57,15 @@ const envSchema = z.object({
   // Google sign-in (optional: /auth/google returns 501 when not set)
   GOOGLE_CLIENT_ID: optionalString,
 
+  // CAPTCHA on public forms (optional: skipped when CAPTCHA_SECRET is not set).
+  // Any provider with the standard siteverify call: Cloudflare Turnstile (default), hCaptcha
+  // (https://api.hcaptcha.com/siteverify) or reCAPTCHA (https://www.google.com/recaptcha/api/siteverify).
+  CAPTCHA_SECRET: optionalString,
+  CAPTCHA_VERIFY_URL: z.preprocess(
+    emptyToUndefined,
+    z.url().default('https://challenges.cloudflare.com/turnstile/v0/siteverify'),
+  ),
+
   // Tests only: database used by Vitest (defaults to DATABASE_URL with the name transcript_test)
   DATABASE_URL_TEST: optionalString,
 

@@ -1,0 +1,684 @@
+import { z } from 'zod';
+import { businessToday, formatDate } from '../../common/dates.js';
+import { NotFoundError, ValidationError } from '../../common/errors.js';
+import { localizeDeep, pickText } from '../../common/localize.js';
+import { formatMoney, type Currency } from '../../common/money.js';
+import { buildPage, pageArgs, type Page } from '../../common/pagination.js';
+import type { Language } from '../../middleware/language.js';
+import { notificationService } from '../../services/notification.service.js';
+import { pricingRepository } from '../../services/pricing.repository.js';
+import {
+  pricingService,
+  type PriceBreakdown,
+  type PriceRuleData,
+} from '../../services/pricing.service.js';
+import { publicRepository } from './public.repository.js';
+import type {
+  CastingRequestBody,
+  ContactBody,
+  EstimateBody,
+  FaqsQuery,
+  FormReceipt,
+  ListQuery,
+  PortfolioQuery,
+  QuoteRequestBody,
+  TurnaroundQuery,
+  VoiceAuditionBody,
+  VoicesQuery,
+} from './public.schema.js';
+
+/* ------------------------------------------------------------------------- */
+/* Settings and defaults                                                     */
+/* ------------------------------------------------------------------------- */
+
+const DEFAULT_PAYMENT_METHODS = [
+  { code: 'airtel_money', name: 'Airtel Money', enabled: true },
+  { code: 'tnm_mpamba', name: 'TNM Mpamba', enabled: true },
+  { code: 'card', name: 'Card', enabled: true },
+  { code: 'bank_transfer', name: 'Bank transfer', enabled: true },
+];
+
+const DEFAULT_SUPPORTED_FORMATS = {
+  audio: ['mp3', 'wav', 'm4a', 'aac', 'ogg', 'flac'],
+  video: ['mp4', 'mov', 'mkv', 'webm', 'avi'],
+  documents: ['docx', 'doc', 'pdf', 'txt', 'rtf'],
+  subtitles: ['srt', 'vtt'],
+};
+
+/** settings."payments.methods": [{ code, name?, enabled? }] or ["airtel_money", ...]. */
+const paymentMethodsSetting = z.array(
+  z.union([
+    z.string().min(1),
+    z.object({
+      code: z.string().min(1),
+      name: z.unknown().optional(),
+      enabled: z.boolean().optional(),
+    }),
+  ]),
+);
+const formatsSetting = z.record(z.string(), z.array(z.string()));
+const stringSetting = z.string();
+const numberSetting = z.coerce.number().positive();
+
+/** A setting value parsed with `schema`, or null when missing or of the wrong shape. */
+function setting<T>(settings: Map<string, unknown>, key: string, schema: z.ZodType<T>): T | null {
+  if (!settings.has(key)) return null;
+  const parsed = schema.safeParse(settings.get(key));
+  return parsed.success ? parsed.data : null;
+}
+
+const CONFIG_KEYS = [
+  'currency.default',
+  'files.max_size_gb',
+  'files.supported_formats',
+  'contact.email',
+  'contact.phone',
+  'contact.whatsapp',
+  'contact.address',
+  'business.name',
+] as const;
+
+/* ------------------------------------------------------------------------- */
+/* Mapping                                                                   */
+/* ------------------------------------------------------------------------- */
+
+const codesFromJson = (value: unknown): string[] =>
+  Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
+
+/** Image/audio links need signed URLs from the storage module. TODO(storage): fill these in. */
+const NO_URL = null;
+
+function toPortfolioSummary(
+  item: Awaited<ReturnType<typeof publicRepository.listPortfolio>>['rows'][number],
+  language: Language,
+) {
+  return {
+    slug: item.slug,
+    title: pickText(item.title, language),
+    summary: pickText(item.summary, language),
+    service: item.services ? { code: item.services.code, name: item.services.name } : null,
+    sector: item.sector,
+    languages: codesFromJson(item.languages),
+    // Anonymised case studies never show who the client was.
+    client_name: item.consent_status === 'anonymised' ? null : item.client_name,
+    year: item.year,
+    is_featured: item.is_featured,
+    cover_url: NO_URL,
+  };
+}
+
+function toVoiceSummary(
+  voice: Awaited<ReturnType<typeof publicRepository.listVoices>>['rows'][number],
+) {
+  return {
+    id: voice.id,
+    display_name: voice.display_name,
+    gender: voice.gender,
+    age_range: voice.age_range,
+    accent: voice.accent,
+    languages: codesFromJson(voice.languages),
+    tone_tags: voice.tone_tags,
+    sample_count: voice._count.voice_samples,
+    photo_url: NO_URL,
+  };
+}
+
+/** Engine output -> API JSON: snake_case, money as strings with 2 decimals. */
+export function toEstimateResponse(p: PriceBreakdown) {
+  return {
+    service: p.service,
+    source_language: p.sourceLanguage,
+    target_language: p.targetLanguage,
+    quantity: p.quantity.toString(),
+    unit: p.service.unit,
+    currency: p.currency,
+    turnaround: {
+      code: p.turnaround.code,
+      name: p.turnaround.name,
+      hours: p.turnaround.hours,
+      price_multiplier: p.turnaround.priceMultiplier.toString(),
+    },
+    unit_price: p.priceRule.unitPrice.toDecimalPlaces(4).toString(),
+    min_charge: formatMoney(p.priceRule.minCharge),
+    price_currency: p.priceRule.currency,
+    exchange_rate: p.priceRule.exchangeRate?.toSignificantDigits(10).toString() ?? null,
+    base_amount: formatMoney(p.baseAmount),
+    modifiers: p.modifiers.map((m) => ({
+      code: m.code,
+      name: m.name,
+      modifier_type: m.modifierType,
+      value: m.value.toString(),
+      amount: formatMoney(m.amount),
+    })),
+    turnaround_surcharge: formatMoney(p.turnaroundSurcharge),
+    minimum_charge_adjustment: formatMoney(p.minimumChargeAdjustment),
+    subtotal: formatMoney(p.subtotal),
+    discount: p.discount
+      ? {
+          code: p.discount.code,
+          description: p.discount.description,
+          amount: formatMoney(p.discount.amount),
+        }
+      : null,
+    tax: {
+      name: p.tax.name,
+      rate_percent: p.tax.ratePercent.toFixed(2),
+      amount: formatMoney(p.tax.amount),
+    },
+    total: formatMoney(p.total),
+    warnings: p.warnings,
+  };
+}
+
+/** Labelled lines for form details that have no column of their own in enquiries. */
+function detailLines(details: Record<string, string | number | undefined>): string {
+  return Object.entries(details)
+    .filter(([, value]) => value !== undefined && value !== '')
+    .map(([label, value]) => `${label}: ${value}`)
+    .join('\n');
+}
+
+function joinMessage(details: string, message: string | undefined): string | null {
+  return [details, message?.trim()].filter(Boolean).join('\n\n') || null;
+}
+
+/* ------------------------------------------------------------------------- */
+/* Service                                                                   */
+/* ------------------------------------------------------------------------- */
+
+export const publicService = {
+  /* ---- Catalogue and pricing ---- */
+
+  async listServices(query: ListQuery, url: string) {
+    const { rows, count } = await publicRepository.listServices({ q: query.q, ...pageArgs(query) });
+    return buildPage(rows, count, query, url);
+  },
+
+  async getService(code: string, language: Language) {
+    const service = await publicRepository.findService(code);
+    if (!service) throw new NotFoundError('Service not found');
+    const [turnarounds, settings] = await Promise.all([
+      publicRepository.listTurnarounds(service.id),
+      publicRepository.settings(['files.supported_formats']),
+    ]);
+    return {
+      code: service.code,
+      name: service.name,
+      description: service.description,
+      unit: service.unit,
+      options: localizeDeep(service.options_schema, language),
+      language_pairs: service.service_languages.map((pair) => ({
+        source_language: pair.languages_service_languages_source_language_idTolanguages.code,
+        target_language:
+          pair.languages_service_languages_target_language_idTolanguages?.code ?? null,
+      })),
+      turnaround_options: mergeTurnarounds(turnarounds).map(toTurnaround),
+      supported_formats:
+        setting(settings, 'files.supported_formats', formatsSetting) ?? DEFAULT_SUPPORTED_FORMATS,
+      // TODO: sample output (no column yet; would come from the CMS).
+      sample_output: null,
+    };
+  },
+
+  async listLanguages(query: ListQuery, url: string) {
+    const { rows, count } = await publicRepository.listLanguages({
+      q: query.q,
+      ...pageArgs(query),
+    });
+    return buildPage(rows, count, query, url);
+  },
+
+  async listTurnarounds(query: TurnaroundQuery, url: string) {
+    let serviceId: string | null = null;
+    if (query.service) {
+      const service = await publicRepository.findActiveServiceId(query.service);
+      if (!service) throw new NotFoundError('Service not found');
+      serviceId = service.id;
+    }
+    const all = mergeTurnarounds(await publicRepository.listTurnarounds(serviceId)).map(
+      toTurnaround,
+    );
+    const { skip, take } = pageArgs(query);
+    return buildPage(all.slice(skip, skip + take), all.length, query, url);
+  },
+
+  /** Rate cards: for each active service and language pair, the current price in `currency`. */
+  async pricing(currency: Currency) {
+    const now = new Date();
+    const today = businessToday(now);
+    const [[services, languages], rules, rates] = await Promise.all([
+      publicRepository.activeServicesWithLanguages(),
+      pricingRepository.findLivePriceRules(today),
+      pricingRepository.latestExchangeRates(now),
+    ]);
+    const languageById = new Map(languages.map((l) => [l.id, l]));
+    let converted = false;
+
+    const results = services.map((service) => {
+      const serviceRules = rules.filter((r) => r.serviceId === service.id);
+      // One card line per language pair (null = default for all languages).
+      const pairs = new Map<string, { source: string | null; target: string | null }>();
+      for (const r of serviceRules) {
+        pairs.set(`${r.sourceLanguageId}|${r.targetLanguageId}`, {
+          source: r.sourceLanguageId,
+          target: r.targetLanguageId,
+        });
+      }
+      const rates_ = [...pairs.values()].flatMap(({ source, target }) => {
+        const sourceLanguage = source ? languageById.get(source) : null;
+        const targetLanguage = target ? languageById.get(target) : null;
+        // Hide pairs for inactive languages.
+        if (sourceLanguage?.is_active === false || targetLanguage?.is_active === false) return [];
+        const pairRules = serviceRules.filter(
+          (r) => r.sourceLanguageId === source && r.targetLanguageId === target,
+        );
+        const rule = pickRateRule(pairRules, currency);
+        if (!rule) return [];
+        const rate = pricingService.conversionRate(rates, rule.currency, currency, now);
+        if (!rate) return [];
+        if (rule.currency !== currency) converted = true;
+        return [
+          {
+            source_language: sourceLanguage?.code ?? null,
+            target_language: targetLanguage?.code ?? null,
+            unit_price: rule.unitPrice.times(rate).toDecimalPlaces(4).toString(),
+            min_charge: formatMoney(rule.minCharge.times(rate)),
+            converted_from: rule.currency === currency ? null : rule.currency,
+          },
+        ];
+      });
+      return {
+        service: { code: service.code, name: service.name, unit: service.unit },
+        rates: rates_,
+      };
+    });
+
+    return {
+      currency,
+      results,
+      warnings: converted
+        ? [
+            {
+              code: 'CURRENCY_CONVERTED',
+              message: `Some ${currency} prices are converted from another currency at the latest exchange rate.`,
+            },
+          ]
+        : [],
+    };
+  },
+
+  async estimate(body: EstimateBody) {
+    const breakdown = await pricingService.estimate({
+      service: body.service,
+      sourceLanguage: body.source_language,
+      targetLanguage: body.target_language ?? null,
+      quantity: body.quantity,
+      turnaround: body.turnaround,
+      options: body.options,
+      promoCode: body.promo_code,
+      currency: body.currency,
+    });
+    return toEstimateResponse(breakdown);
+  },
+
+  async paymentMethods(language: Language) {
+    const settings = await publicRepository.settings(['payments.methods']);
+    const configured = setting(settings, 'payments.methods', paymentMethodsSetting);
+    const methods = configured
+      ? configured.map((m) =>
+          typeof m === 'string'
+            ? { code: m, name: defaultMethodName(m), enabled: true }
+            : {
+                code: m.code,
+                name: pickText(m.name, language) ?? defaultMethodName(m.code),
+                enabled: m.enabled ?? true,
+              },
+        )
+      : DEFAULT_PAYMENT_METHODS;
+    return {
+      results: methods.filter((m) => m.enabled).map(({ code, name }) => ({ code, name })),
+    };
+  },
+
+  async config() {
+    const settings = await publicRepository.settings(CONFIG_KEYS);
+    const maxSizeGb = setting(settings, 'files.max_size_gb', numberSetting) ?? 5;
+    const text = (key: string) => setting(settings, key, stringSetting);
+    return {
+      business_name: text('business.name'),
+      currencies: ['MWK', 'USD'],
+      default_currency: text('currency.default') ?? 'MWK',
+      languages: ['en', 'ny'],
+      files: {
+        max_size_gb: maxSizeGb,
+        max_size_bytes: Math.round(maxSizeGb * 1024 ** 3),
+        supported_formats:
+          setting(settings, 'files.supported_formats', formatsSetting) ?? DEFAULT_SUPPORTED_FORMATS,
+      },
+      contact: {
+        email: text('contact.email'),
+        phone: text('contact.phone'),
+        whatsapp: text('contact.whatsapp'),
+        address: text('contact.address'),
+      },
+    };
+  },
+
+  /* ---- Content ---- */
+
+  async getPage(slug: string, language: Language) {
+    const page = await publicRepository.findPublishedPage(slug);
+    if (!page) throw new NotFoundError('Page not found');
+    return {
+      slug: page.slug,
+      page_type: page.page_type,
+      title: pickText(page.title, language),
+      seo: localizeDeep(page.seo, language),
+      published_at: page.published_at?.toISOString() ?? null,
+      updated_at: page.updated_at.toISOString(),
+      sections: page.page_sections.map((s) => ({
+        id: s.id,
+        section_type: s.section_type,
+        sort_order: s.sort_order,
+        content: localizeDeep(s.content, language),
+      })),
+    };
+  },
+
+  async listPortfolio(query: PortfolioQuery, url: string, language: Language) {
+    const { rows, count } = await publicRepository.listPortfolio({
+      service: query.service,
+      sector: query.sector,
+      language: query.language,
+      q: query.q,
+      ...pageArgs(query),
+    });
+    return buildPage(
+      rows.map((r) => toPortfolioSummary(r, language)),
+      count,
+      query,
+      url,
+    );
+  },
+
+  async getPortfolioItem(slug: string, language: Language) {
+    const item = await publicRepository.findPortfolioItem(slug);
+    if (!item) throw new NotFoundError('Case study not found');
+    const related = await publicRepository.relatedPortfolio(item);
+    return {
+      ...toPortfolioSummary(item, language),
+      body: localizeDeep(item.body, language),
+      media: item.portfolio_item_media.map((m) => ({
+        id: m.id,
+        caption: pickText(m.caption, language),
+        mime_type: m.files.mime_type,
+        sort_order: m.sort_order,
+        url: NO_URL,
+      })),
+      related: related.map((r) => toPortfolioSummary(r, language)),
+    };
+  },
+
+  async listVoices(query: VoicesQuery, url: string) {
+    const { rows, count } = await publicRepository.listVoices({
+      language: query.language,
+      gender: query.gender,
+      age: query.age,
+      tone: query.tone,
+      use: query.use,
+      q: query.q,
+      ...pageArgs(query),
+    });
+    return buildPage(rows.map(toVoiceSummary), count, query, url);
+  },
+
+  async getVoice(id: string) {
+    const voice = await publicRepository.findVoice(id);
+    if (!voice) throw new NotFoundError('Voice artist not found');
+    return {
+      ...toVoiceSummary(voice),
+      bio: voice.bio,
+      samples: voice.voice_samples.map((s) => ({
+        id: s.id,
+        title: s.title,
+        language: s.languages?.code ?? null,
+        tone: s.tone,
+        use_case: s.use_case,
+        duration_seconds: s.duration_seconds?.toNumber() ?? null,
+        url: NO_URL,
+      })),
+    };
+  },
+
+  async listPartners(query: ListQuery, url: string) {
+    const { rows, count } = await publicRepository.listPartners(pageArgs(query));
+    return buildPage(
+      rows.map((p) => ({ ...p, logo_url: NO_URL })),
+      count,
+      query,
+      url,
+    );
+  },
+
+  async listTestimonials(query: ListQuery, url: string, language: Language) {
+    const { rows, count } = await publicRepository.listTestimonials(pageArgs(query));
+    const results = rows.map((t) => ({
+      id: t.id,
+      author_name: t.author_name,
+      author_role: t.author_role,
+      organisation_name: t.organisation_name,
+      quote: pickText(t.quote, language),
+      rating: t.rating,
+      avatar_url: NO_URL,
+    }));
+    return buildPage(results, count, query, url);
+  },
+
+  async listTeam(query: ListQuery, url: string, language: Language) {
+    const { rows, count } = await publicRepository.listTeam(pageArgs(query));
+    const results = rows.map((m) => ({
+      id: m.id,
+      name: m.name,
+      role_title: pickText(m.role_title, language),
+      bio: pickText(m.bio, language),
+      photo_url: NO_URL,
+    }));
+    return buildPage(results, count, query, url);
+  },
+
+  async listStats(language: Language) {
+    // TODO: is_automatic stats should be computed from live data (projects, minutes, clients).
+    const rows = await publicRepository.listStats();
+    return {
+      results: rows.map((s) => ({
+        key: s.stat_key,
+        label: pickText(s.label, language),
+        value: s.value_number.toNumber(),
+        updated_at: s.updated_at.toISOString(),
+      })),
+    };
+  },
+
+  async listFaqs(query: FaqsQuery, url: string, language: Language): Promise<Page<unknown>> {
+    const { rows, count } = await publicRepository.listFaqs({
+      category: query.category,
+      ...pageArgs(query),
+    });
+    const results = rows.map((f) => ({
+      id: f.id,
+      category: f.category,
+      question: pickText(f.question, language),
+      answer: pickText(f.answer, language),
+    }));
+    return buildPage(results, count, query, url);
+  },
+
+  async getLegal(type: string) {
+    const doc = await publicRepository.findCurrentLegal(type, businessToday());
+    if (!doc) throw new NotFoundError('This document is not published yet');
+    return {
+      type: doc.doc_type,
+      version: doc.version,
+      effective_from: formatDate(doc.effective_from),
+      body: doc.body,
+      // TODO(storage): signed link when the document is a file (content_file_id).
+      document_url: NO_URL,
+    };
+  },
+
+  /* ---- Forms: each saves one enquiries row and notifies staff ---- */
+
+  async submitContact(body: ContactBody): Promise<FormReceipt> {
+    if (body.service_interest) await assertServiceExists(body.service_interest);
+    return saveEnquiry('contact', body, {
+      subject: body.subject ?? null,
+      message: body.message,
+      serviceInterest: body.service_interest ?? null,
+    });
+  },
+
+  async submitQuoteRequest(body: QuoteRequestBody): Promise<FormReceipt> {
+    await assertServiceExists(body.service_interest);
+    const details = detailLines({
+      'Source language': body.source_language,
+      'Target language': body.target_language,
+      Quantity: body.quantity,
+      Turnaround: body.turnaround,
+      Deadline: body.deadline,
+    });
+    return saveEnquiry('quote', body, {
+      subject: `Quote request: ${body.service_interest}`,
+      message: joinMessage(details, body.message),
+      serviceInterest: body.service_interest,
+    });
+  },
+
+  async submitVoiceAudition(body: VoiceAuditionBody): Promise<FormReceipt> {
+    const voice = await publicRepository.findPublicVoiceName(body.voice_artist_id);
+    if (!voice) {
+      throw new ValidationError('The request is not valid', {
+        issues: [
+          {
+            path: 'voice_artist_id',
+            code: 'invalid_value',
+            message: 'This voice artist is not available',
+          },
+        ],
+      });
+    }
+    const details = detailLines({
+      'Voice artist': `${voice.display_name} (${body.voice_artist_id})`,
+      Language: body.language,
+      Use: body.use,
+      Deadline: body.deadline,
+    });
+    return saveEnquiry('voice_audition', body, {
+      subject: `Voice audition: ${voice.display_name}`.slice(0, 200),
+      message: joinMessage(details, body.message),
+      serviceInterest: 'voice_over',
+    });
+  },
+
+  async submitCastingRequest(body: CastingRequestBody): Promise<FormReceipt> {
+    const details = detailLines({
+      Language: body.language,
+      Gender: body.gender,
+      Age: body.age,
+      Tone: body.tone,
+      Use: body.use,
+      'Voices needed': body.voices_needed,
+      Deadline: body.deadline,
+    });
+    return saveEnquiry('casting', body, {
+      subject: 'Voice casting request',
+      message: joinMessage(details, body.message),
+      serviceInterest: 'voice_over',
+    });
+  },
+};
+
+/* ------------------------------------------------------------------------- */
+/* Internals                                                                 */
+/* ------------------------------------------------------------------------- */
+
+type TurnaroundRow = Awaited<ReturnType<typeof publicRepository.listTurnarounds>>[number];
+
+/** A service's own option replaces the general option with the same code. */
+function mergeTurnarounds(rows: TurnaroundRow[]): TurnaroundRow[] {
+  const byCode = new Map<string, TurnaroundRow>();
+  for (const row of rows) {
+    const existing = byCode.get(row.code);
+    if (!existing || (existing.service_id === null && row.service_id !== null))
+      byCode.set(row.code, row);
+  }
+  return [...byCode.values()];
+}
+
+function toTurnaround(t: TurnaroundRow) {
+  return {
+    code: t.code,
+    name: t.name,
+    hours: t.hours,
+    price_multiplier: t.price_multiplier.toString(),
+    is_default: t.is_default,
+    service: t.services?.code ?? null,
+  };
+}
+
+/** Requested currency first, then MWK, then any; newest first (rows come sorted). */
+function pickRateRule(rules: PriceRuleData[], currency: string): PriceRuleData | null {
+  return (
+    rules.find((r) => r.currency === currency) ??
+    rules.find((r) => r.currency === 'MWK') ??
+    rules[0] ??
+    null
+  );
+}
+
+function defaultMethodName(code: string): string {
+  return DEFAULT_PAYMENT_METHODS.find((m) => m.code === code)?.name ?? code;
+}
+
+async function assertServiceExists(code: string): Promise<void> {
+  if (!(await publicRepository.findActiveServiceId(code))) {
+    throw new ValidationError('The request is not valid', {
+      issues: [{ path: 'service_interest', code: 'invalid_value', message: 'Unknown service' }],
+    });
+  }
+}
+
+async function saveEnquiry(
+  enquiryType: string,
+  body: {
+    name: string;
+    email?: string;
+    phone?: string;
+    source?: string;
+    utm?: Record<string, string | undefined>;
+  },
+  fields: { subject: string | null; message: string | null; serviceInterest: string | null },
+): Promise<FormReceipt> {
+  const utm = Object.fromEntries(
+    Object.entries(body.utm ?? {}).filter(
+      (entry): entry is [string, string] => entry[1] !== undefined,
+    ),
+  );
+  const row = await publicRepository.createEnquiry({
+    enquiryType,
+    name: body.name,
+    email: body.email ?? null,
+    phone: body.phone ?? null,
+    subject: fields.subject,
+    message: fields.message,
+    serviceInterest: fields.serviceInterest,
+    source: body.source ?? null,
+    utm,
+  });
+  notificationService.notifyNewEnquiry({ enquiryId: row.id, enquiryType });
+  return {
+    id: row.id,
+    enquiry_type: row.enquiry_type,
+    status: 'received',
+    created_at: row.created_at.toISOString(),
+  };
+}
