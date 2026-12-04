@@ -105,3 +105,15 @@ export const payApi = (client: Client, invoiceId: string, body: object, key?: st
 };
 
 export const newKey = () => randomUUID();
+
+type BinaryParser = Extract<
+  Parameters<request.Test['parse']>[0],
+  (res: never, callback: never) => void
+>;
+
+/** Supertest parser that collects a binary body (PDFs) into a Buffer. */
+export const binaryParser: BinaryParser = (res, callback) => {
+  const chunks: Buffer[] = [];
+  res.on('data', (chunk: Buffer) => chunks.push(chunk));
+  res.on('end', () => callback(null, Buffer.concat(chunks)));
+};

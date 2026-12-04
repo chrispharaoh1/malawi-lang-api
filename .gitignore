@@ -5,3 +5,6 @@ dist
 
 # Local file storage (STORAGE_DRIVER=local)
 uploads-tmp
+
+# Development emails (.eml files written when SMTP_HOST is not set)
+outbox-dev/

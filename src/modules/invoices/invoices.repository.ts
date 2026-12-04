@@ -166,6 +166,24 @@ export const invoicesRepository = {
     });
   },
 
+  /** Unpaid invoices whose due date is before `today`. */
+  findDueBefore(today: Date) {
+    return prisma.invoices.findMany({
+      where: { status: { in: ['issued', 'partially_paid'] }, due_at: { lt: today } },
+      select: { id: true, status: true },
+      take: 500,
+    });
+  },
+
+  /** from -> overdue, only if the invoice still has status `from`. */
+  async markOverdue(tx: Tx, invoiceId: string, from: string): Promise<boolean> {
+    const result = await tx.invoices.updateMany({
+      where: { id: invoiceId, status: from },
+      data: { status: 'overdue', updated_at: new Date() },
+    });
+    return result.count === 1;
+  },
+
   /** Tax rates (any period), used to recognise the rate behind a quote's tax_total. */
   taxRates(tx: Tx) {
     return tx.tax_rates.findMany({

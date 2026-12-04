@@ -71,3 +71,36 @@ export async function releaseOrBlockOpenPayments(
     }
   }
 }
+
+/**
+ * Marks every "initiated" payment older than 10 minutes with no provider reference as failed
+ * ("abandoned"), wherever it is (payment-poll job). Safe to run twice. Returns the count.
+ */
+export async function failAbandonedPayments(now = Date.now()): Promise<number> {
+  let count = 0;
+  for (const payment of await paymentsRepository.findAbandoned(
+    new Date(now - ABANDONED_AFTER_MS),
+  )) {
+    await paymentsRepository.transaction(async (tx) => {
+      const changed = await paymentsRepository.updateIfOpen(
+        tx,
+        payment.id,
+        { status: 'failed', failure_reason: 'abandoned' },
+        ['initiated'],
+      );
+      if (changed) {
+        count += 1;
+        await recordStatusHistory(
+          tx,
+          'payment',
+          payment.id,
+          'initiated',
+          'failed',
+          null,
+          'abandoned',
+        );
+      }
+    });
+  }
+  return count;
+}

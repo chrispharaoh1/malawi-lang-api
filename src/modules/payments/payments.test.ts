@@ -1,7 +1,13 @@
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { expectError } from '../../../tests/helpers/auth.js';
-import { invoicedProject, newKey, payApi, setOrgRole } from '../../../tests/helpers/billing.js';
+import {
+  invoicedProject,
+  newKey,
+  payApi,
+  setOrgRole,
+  binaryParser,
+} from '../../../tests/helpers/billing.js';
 import { createOrganisation } from '../../../tests/helpers/files.js';
 import {
   newClient,
@@ -47,11 +53,6 @@ afterAll(async () => {
 const airtel = (phone = '0991234567') => ({ method: 'airtel_money', payer_phone: phone });
 const getPayment = (client: Client, id: string) =>
   api.get(`/api/v1/payments/${id}`).set(client.auth);
-const pdfParser = (r: NodeJS.ReadableStream, cb: (err: Error | null, body: Buffer) => void) => {
-  const chunks: Buffer[] = [];
-  r.on('data', (c: Buffer) => chunks.push(c));
-  r.on('end', () => cb(null, Buffer.concat(chunks)));
-};
 
 /** The simulator, counting initiate calls. */
 function countingProvider() {
@@ -224,7 +225,7 @@ describe('simulator results through GET /payments/{id}', () => {
       .get(`/api/v1/payments/${paymentId}/receipt`)
       .set(owner.auth)
       .buffer(true)
-      .parse(pdfParser);
+      .parse(binaryParser);
     expect(receipt.status).toBe(200);
     expect(receipt.headers['content-type']).toContain('application/pdf');
     expect((receipt.body as Buffer).subarray(0, 5).toString()).toBe('%PDF-');

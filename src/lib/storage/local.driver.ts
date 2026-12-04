@@ -257,5 +257,15 @@ export function createLocalDriver(): StorageDriver {
       await rm(objectPath(key), { force: true });
       await rm(metaPath(key), { force: true });
     },
+
+    async getObjectStream(key) {
+      const object = await readObject(key);
+      return object ? openObjectStream(object.path) : null;
+    },
+
+    async localPath(key) {
+      const object = await readObject(key);
+      return object?.path ?? null;
+    },
   };
 }

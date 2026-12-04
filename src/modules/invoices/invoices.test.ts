@@ -7,6 +7,7 @@ import {
   newKey,
   payApi,
   setOrgRole,
+  binaryParser,
 } from '../../../tests/helpers/billing.js';
 import { createOrganisation } from '../../../tests/helpers/files.js';
 import {
@@ -45,11 +46,6 @@ const applyPromo = (client: Client, invoiceId: string, code: string) =>
   api.post(`/api/v1/invoices/${invoiceId}/promo`).set(client.auth).send({ code });
 const removePromo = (client: Client, invoiceId: string) =>
   api.delete(`/api/v1/invoices/${invoiceId}/promo`).set(client.auth);
-const pdfParser = (r: NodeJS.ReadableStream, cb: (err: Error | null, body: Buffer) => void) => {
-  const chunks: Buffer[] = [];
-  r.on('data', (c: Buffer) => chunks.push(c));
-  r.on('end', () => cb(null, Buffer.concat(chunks)));
-};
 
 describe('GET /invoices', () => {
   it('lists and shows invoices with items, payments and balance; filters by status', async () => {
@@ -113,7 +109,7 @@ describe('GET /invoices', () => {
       .get(`/api/v1/invoices/${invoiceId}/pdf`)
       .set(owner.auth)
       .buffer(true)
-      .parse(pdfParser);
+      .parse(binaryParser);
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toContain('application/pdf');
     expect((res.body as Buffer).subarray(0, 5).toString()).toBe('%PDF-');

@@ -1,0 +1,132 @@
+/*
+ * Notification events: the template code (notification_templates.code and
+ * notifications.event_type), whether it is an account/security message, and the English
+ * in-app title used when no in_app template exists. Staff alerts have their own code
+ * (suffix "_staff" where the client gets a message for the same event).
+ * prisma/seed-templates.ts seeds English templates for every code here.
+ */
+
+export interface EventDefinition {
+  /**
+   * Account and security messages: always sent by email (preferences do not apply), never
+   * an in-app row, and never stored with their links.
+   */
+  account?: boolean;
+  /** Who receives it, for documentation and the seed. */
+  audience: 'client' | 'staff' | 'any';
+  /** Fallback in-app title (English) when no in_app template exists. */
+  title: string;
+  /** Variables the templates may use (besides the common ones: name, app_url). */
+  variables: readonly string[];
+}
+
+export const NOTIFICATION_EVENTS = {
+  verify_email: {
+    account: true,
+    audience: 'any',
+    title: 'Verify your email address',
+    variables: ['verify_link'],
+  },
+  password_reset: {
+    account: true,
+    audience: 'any',
+    title: 'Reset your password',
+    variables: ['reset_link'],
+  },
+  invitation: {
+    account: true,
+    audience: 'any',
+    title: 'You have been invited',
+    variables: ['invitation_link', 'invited_by'],
+  },
+  project_submitted: {
+    audience: 'client',
+    title: 'We received your project',
+    variables: ['project_reference', 'project_title', 'project_link'],
+  },
+  project_submitted_staff: {
+    audience: 'staff',
+    title: 'New project submitted',
+    variables: ['project_reference', 'project_title', 'project_link', 'client_name'],
+  },
+  quote_request_received: {
+    audience: 'staff',
+    title: 'Custom quote requested',
+    variables: ['project_reference', 'project_title', 'project_link', 'client_name'],
+  },
+  new_enquiry: {
+    audience: 'staff',
+    title: 'New enquiry from the website',
+    variables: ['enquiry_type', 'enquiry_link'],
+  },
+  quote_accepted: {
+    audience: 'staff',
+    title: 'Quote accepted',
+    variables: ['quote_reference', 'project_reference', 'project_link', 'amount', 'currency'],
+  },
+  quote_declined: {
+    audience: 'staff',
+    title: 'Quote declined',
+    variables: ['quote_reference', 'project_reference', 'project_link', 'reason'],
+  },
+  quote_expired: {
+    audience: 'staff',
+    title: 'Quote expired',
+    variables: ['quote_reference', 'project_reference', 'project_link'],
+  },
+  payment_confirmed: {
+    audience: 'client',
+    title: 'Payment received',
+    variables: ['payment_reference', 'invoice_reference', 'amount', 'currency', 'receipt_link'],
+  },
+  payment_confirmed_staff: {
+    audience: 'staff',
+    title: 'Payment received',
+    variables: [
+      'payment_reference',
+      'invoice_reference',
+      'amount',
+      'currency',
+      'method',
+      'client_name',
+    ],
+  },
+  payment_failed: {
+    audience: 'client',
+    title: 'Payment not completed',
+    variables: [
+      'payment_reference',
+      'invoice_reference',
+      'amount',
+      'currency',
+      'reason',
+      'invoice_link',
+    ],
+  },
+  payment_proof_submitted: {
+    audience: 'staff',
+    title: 'Bank transfer proof to review',
+    variables: ['payment_reference', 'invoice_reference', 'amount', 'currency', 'client_name'],
+  },
+} as const satisfies Record<string, EventDefinition>;
+
+export type EventKey = keyof typeof NOTIFICATION_EVENTS;
+
+/** Variables every template may use. */
+export const COMMON_VARIABLES = ['name', 'app_url'] as const;
+
+export function isEventKey(value: string): value is EventKey {
+  return Object.hasOwn(NOTIFICATION_EVENTS, value);
+}
+
+/** Staff permission for each staff alert (any scope; staff users only). */
+export const STAFF_ALERT_PERMISSIONS = {
+  project_submitted_staff: 'requests:assign',
+  quote_request_received: 'quotes:create',
+  new_enquiry: 'support:view',
+  quote_accepted: 'quotes:view',
+  quote_declined: 'quotes:view',
+  quote_expired: 'quotes:create',
+  payment_confirmed_staff: 'finance:view',
+  payment_proof_submitted: 'finance:confirm_payment',
+} as const satisfies Partial<Record<EventKey, string>>;
