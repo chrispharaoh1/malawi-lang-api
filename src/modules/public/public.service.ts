@@ -618,7 +618,7 @@ export const publicService = {
 type TurnaroundRow = Awaited<ReturnType<typeof publicRepository.listTurnarounds>>[number];
 
 /** A service's own option replaces the general option with the same code. */
-function mergeTurnarounds(rows: TurnaroundRow[]): TurnaroundRow[] {
+export function mergeTurnarounds(rows: TurnaroundRow[]): TurnaroundRow[] {
   const byCode = new Map<string, TurnaroundRow>();
   for (const row of rows) {
     const existing = byCode.get(row.code);
@@ -628,7 +628,7 @@ function mergeTurnarounds(rows: TurnaroundRow[]): TurnaroundRow[] {
   return [...byCode.values()];
 }
 
-function toTurnaround(t: TurnaroundRow) {
+export function toTurnaround(t: TurnaroundRow) {
   return {
     code: t.code,
     name: t.name,

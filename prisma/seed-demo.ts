@@ -16,9 +16,15 @@
  *   site_pages         a published "home" landing page with sections
  *   partners           two sample partners
  *   testimonials       two sample testimonials
+ *   services           options_schema (wizard fields) for the four starter services, only
+ *                      where it is still empty ({}); Chichewa labels are left null
  */
 import 'dotenv/config';
 import { PrismaClient } from '@prisma/client';
+import {
+  optionsSchemaFormat,
+  type OptionsSchema,
+} from '../src/modules/service-requests/options-schema.js';
 
 const LABEL = 'PLACEHOLDER';
 
@@ -257,6 +263,194 @@ async function seedTestimonials(): Promise<Result> {
   return { table: 'testimonials', inserted: 2 };
 }
 
+/* ---- Options schemas (wizard fields) ---- */
+
+/** English label; Chichewa is null until translated (see docs/translations-todo.md). */
+const en = (text: string) => ({ en: text, ny: null });
+const choice = (value: string, label: string) => ({ value, label: en(label) });
+
+const difficultyField = {
+  key: 'difficulty',
+  type: 'select' as const,
+  label: en('Audio quality'),
+  required: false,
+  default: 'normal',
+  choices: [
+    choice('normal', 'Clear audio'),
+    choice('difficult', 'Difficult (noise, accents, overlap)'),
+  ],
+  help: en('Difficult audio takes longer and costs more.'),
+};
+
+const speakersField = {
+  key: 'speakers',
+  type: 'number' as const,
+  label: en('Number of speakers'),
+  required: false,
+  default: 1,
+  integer: true,
+  min: 1,
+  max: 50,
+  help: en('Three or more speakers may cost extra.'),
+};
+
+/** Keys match price_modifiers conditions: difficulty, speakers, timestamps, usage. */
+const SERVICE_OPTIONS_SCHEMAS: Record<string, OptionsSchema> = {
+  transcription: {
+    fields: [
+      difficultyField,
+      speakersField,
+      {
+        key: 'timestamps',
+        type: 'select',
+        label: en('Timestamps'),
+        required: false,
+        default: 'none',
+        choices: [choice('none', 'No timestamps'), choice('30s', 'Every 30 seconds')],
+      },
+      {
+        key: 'verbatim',
+        type: 'boolean',
+        label: en('Verbatim (keep every um, ah and repetition)'),
+        required: false,
+        default: false,
+      },
+      {
+        key: 'output_format',
+        type: 'select',
+        label: en('Output format'),
+        required: false,
+        default: 'docx',
+        choices: [
+          choice('docx', 'Word (.docx)'),
+          choice('txt', 'Plain text (.txt)'),
+          choice('pdf', 'PDF'),
+        ],
+      },
+    ],
+  },
+  translation: {
+    fields: [
+      {
+        key: 'document_type',
+        type: 'select',
+        label: en('Document type'),
+        required: false,
+        default: 'general',
+        choices: [
+          choice('general', 'General'),
+          choice('legal', 'Legal'),
+          choice('medical', 'Medical or health'),
+          choice('technical', 'Technical'),
+          choice('marketing', 'Marketing'),
+          choice('academic', 'Academic'),
+        ],
+      },
+      {
+        key: 'keep_formatting',
+        type: 'boolean',
+        label: en('Keep the original layout and formatting'),
+        required: false,
+        default: true,
+      },
+      {
+        ...difficultyField,
+        label: en('Text difficulty'),
+        help: en('Specialist or hard-to-read text costs more.'),
+        choices: [
+          choice('normal', 'Standard text'),
+          choice('difficult', 'Specialist or hard to read'),
+        ],
+      },
+    ],
+  },
+  subtitling: {
+    fields: [
+      difficultyField,
+      speakersField,
+      {
+        key: 'subtitle_format',
+        type: 'select',
+        label: en('Subtitle format'),
+        required: false,
+        default: 'srt',
+        choices: [
+          choice('srt', 'SubRip (.srt)'),
+          choice('vtt', 'WebVTT (.vtt)'),
+          choice('burned_in', 'Burned into the video'),
+        ],
+      },
+      {
+        key: 'caption_type',
+        type: 'select',
+        label: en('Captions'),
+        required: false,
+        default: 'subtitles',
+        choices: [
+          choice('subtitles', 'Subtitles (speech only)'),
+          choice('closed_captions', 'Closed captions (speech and sounds)'),
+        ],
+        help: en('The caption language is the target language you choose.'),
+      },
+    ],
+  },
+  voice_over: {
+    fields: [
+      {
+        key: 'voice_gender',
+        type: 'select',
+        label: en('Voice'),
+        required: false,
+        default: 'any',
+        choices: [
+          choice('female', 'Female'),
+          choice('male', 'Male'),
+          choice('any', 'No preference'),
+        ],
+      },
+      {
+        key: 'tone',
+        type: 'select',
+        label: en('Tone'),
+        required: false,
+        default: 'conversational',
+        choices: [
+          choice('conversational', 'Conversational'),
+          choice('warm', 'Warm'),
+          choice('energetic', 'Energetic'),
+          choice('formal', 'Formal'),
+        ],
+      },
+      {
+        key: 'usage',
+        type: 'select',
+        label: en('Where it will be used'),
+        required: false,
+        default: 'other',
+        choices: [
+          choice('broadcast', 'Radio or TV broadcast'),
+          choice('other', 'Online, internal or other'),
+        ],
+        help: en('Broadcast use includes a licence fee.'),
+      },
+    ],
+  },
+};
+
+async function seedOptionsSchemas(): Promise<Result> {
+  let updated = 0;
+  for (const [code, schema] of Object.entries(SERVICE_OPTIONS_SCHEMAS)) {
+    const parsed = optionsSchemaFormat.parse(schema);
+    // Only fill a schema that is still empty, so edits made by staff are kept.
+    const result = await prisma.services.updateMany({
+      where: { code, options_schema: { equals: {} } },
+      data: { options_schema: parsed },
+    });
+    updated += result.count;
+  }
+  return { table: 'services.options_schema', inserted: updated };
+}
+
 async function main() {
   console.warn('');
   console.warn('==================================================================');
@@ -276,6 +470,7 @@ async function main() {
     seedLandingPage,
     seedPartners,
     seedTestimonials,
+    seedOptionsSchemas,
   ]) {
     results.push(await step());
   }

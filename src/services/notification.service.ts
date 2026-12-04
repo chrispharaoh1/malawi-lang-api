@@ -64,6 +64,17 @@ export const notificationService = {
     );
   },
 
+  /**
+   * Tells staff a client submitted a project for review. Logs only ids and the reference.
+   * TODO: notify officers with requests:view (email/in-app) once templates exist.
+   */
+  notifyProjectSubmitted(input: { projectId: string; reference: string }) {
+    logger.info(
+      { event: 'project.submitted', project_id: input.projectId, reference: input.reference },
+      'Staff notification queued (stub, not sent)',
+    );
+  },
+
   /** TODO(phase-2): SMS delivery. Phone-only users cannot receive a reset link yet. */
   sendPasswordResetSms(input: { userId: string }) {
     logger.info(
