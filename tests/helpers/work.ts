@@ -95,3 +95,76 @@ export const seg = (start: number, end: number, text: string, extra: object = {}
   text,
   ...extra,
 });
+
+/**
+ * A paid subtitling order (ny -> en, 600 s media) with the whole pipeline written directly:
+ * intake_check (approved), transcribe and subtitle_timing assigned to `linguistId`, proofread
+ * (to `proofreaderId` if given), qa_review and deliver (queued).
+ */
+export async function subtitleOrder(
+  clientId: string,
+  linguistId: string,
+  options: { proofreaderId?: string; intake?: 'approved' | 'queued' } = {},
+) {
+  const order = await queuedRequest(clientId, 'subtitling');
+  const steps = [
+    ['intake_check', null],
+    ['transcribe', linguistId],
+    ['subtitle_timing', linguistId],
+    ['proofread', options.proofreaderId ?? null],
+    ['qa_review', null],
+    ['deliver', null],
+  ] as const;
+  const ids: Record<string, string> = {};
+  for (const [i, [type, assignee]] of steps.entries()) {
+    const approved = type === 'intake_check' && (options.intake ?? 'approved') === 'approved';
+    const row = await prisma.tasks.create({
+      data: {
+        service_request_id: order.requestId,
+        task_type: type,
+        sequence: i + 1,
+        status: approved ? 'approved' : 'queued',
+        ...(approved && { approved_at: new Date() }),
+        ...(assignee && { assignee_id: assignee, assigned_at: new Date() }),
+      },
+      select: { id: true },
+    });
+    ids[type] = row.id;
+  }
+  return {
+    ...order,
+    intakeId: ids.intake_check,
+    transcribeId: ids.transcribe,
+    timingId: ids.subtitle_timing,
+    proofreadId: ids.proofread,
+    qaId: ids.qa_review,
+    deliverId: ids.deliver,
+  };
+}
+
+/** Opens the subtitles of a task and returns them (with base_version). */
+export async function openSubtitles(user: Caller, taskId: string) {
+  const res = await workGet(user, `/tasks/${taskId}/subtitles`);
+  if (res.status !== 200) throw new Error(`subtitles: ${res.status} ${JSON.stringify(res.body)}`);
+  return res.body as {
+    track: { id: string; base_version: string; version: number; status: string };
+    editable: boolean;
+    cues: {
+      id: string;
+      seq: number;
+      start_ms: number;
+      end_ms: number;
+      text: string;
+      char_count: number;
+      reading_speed_cps: string;
+      warnings: string[];
+    }[];
+  };
+}
+
+export const cue = (start: number, end: number, text: string, extra: object = {}) => ({
+  start_ms: start,
+  end_ms: end,
+  text,
+  ...extra,
+});

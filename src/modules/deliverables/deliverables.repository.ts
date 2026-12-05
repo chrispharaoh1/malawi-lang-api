@@ -267,6 +267,28 @@ export const deliverablesRepository = {
     });
   },
 
+  /**
+   * After a revision request the review and delivery steps must be done again: approved
+   * qa_review and deliver tasks go back to queued. Returns the tasks reopened.
+   */
+  async reopenStaffSteps(tx: Tx, requestId: string) {
+    const tasks = await tx.tasks.findMany({
+      where: {
+        service_request_id: requestId,
+        task_type: { in: ['qa_review', 'deliver'] },
+        status: 'approved',
+      },
+      select: { id: true, task_type: true },
+    });
+    if (tasks.length) {
+      await tx.tasks.updateMany({
+        where: { id: { in: tasks.map((t) => t.id) }, status: 'approved' },
+        data: { status: 'queued', approved_at: null, updated_at: new Date() },
+      });
+    }
+    return tasks;
+  },
+
   /** approved/submitted -> returned (the assignee stays). */
   async returnTask(tx: Tx, taskId: string, from: string, instructions: string): Promise<boolean> {
     const result = await tx.tasks.updateMany({

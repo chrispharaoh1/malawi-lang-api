@@ -1,9 +1,20 @@
+import { randomUUID } from 'node:crypto';
 import type { Prisma } from '@prisma/client';
-import { TRANSCRIPT_TASK_TYPES } from '../../config/transcripts.js';
+import { TRANSCRIPT_TASKS } from '../../config/transcripts.js';
 import { prisma } from '../../lib/prisma.js';
 
 type Tx = Prisma.TransactionClient;
 type Db = Tx | typeof prisma;
+
+/** The linguist's tasks that use the transcript editor (see config/transcripts.ts). */
+const ownTranscriptTasks = (userId: string): Prisma.tasksWhereInput => ({
+  assignee_id: userId,
+  status: { not: 'cancelled' },
+  OR: Object.entries(TRANSCRIPT_TASKS).map(([taskType, services]) => ({
+    task_type: taskType,
+    service_requests: { services: { code: { in: [...services] } } },
+  })),
+});
 
 export const transcriptSelect = {
   id: true,
@@ -111,6 +122,82 @@ export const transcriptsRepository = {
   },
 
   /**
+   * A final transcript is never edited: version + 1 is created as a draft with the same
+   * speakers and segments (one transaction; nothing happens if it already exists).
+   */
+  async copyToNextVersion(final: { id: string; version: number }, createdBy: string) {
+    await prisma.$transaction(async (tx) => {
+      const source = await tx.transcripts.findUniqueOrThrow({ where: { id: final.id } });
+      const exists = await tx.transcripts.findFirst({
+        where: {
+          service_request_id: source.service_request_id,
+          file_id: source.file_id,
+          version: final.version + 1,
+        },
+        select: { id: true },
+      });
+      if (exists) return;
+      const now = new Date();
+      const next = await tx.transcripts.create({
+        data: {
+          service_request_id: source.service_request_id,
+          file_id: source.file_id,
+          language_id: source.language_id,
+          style: source.style,
+          version: final.version + 1,
+          status: 'draft',
+          origin: source.origin,
+          word_count: source.word_count,
+          average_confidence: source.average_confidence,
+          created_by: createdBy,
+          created_at: now,
+          updated_at: now,
+        },
+        select: { id: true },
+      });
+      const speakers = await tx.transcript_speakers.findMany({
+        where: { transcript_id: final.id },
+      });
+      const speakerMap = new Map(speakers.map((s) => [s.id, randomUUID()]));
+      if (speakers.length) {
+        await tx.transcript_speakers.createMany({
+          data: speakers.map((s) => ({
+            id: speakerMap.get(s.id),
+            transcript_id: next.id,
+            label: s.label,
+            name: s.name,
+            gender: s.gender,
+            age_range: s.age_range,
+            created_at: s.created_at,
+            updated_at: now,
+          })),
+        });
+      }
+      const segments = await tx.transcript_segments.findMany({
+        where: { transcript_id: final.id },
+      });
+      if (segments.length) {
+        await tx.transcript_segments.createMany({
+          data: segments.map((s) => ({
+            transcript_id: next.id,
+            speaker_id: s.speaker_id ? (speakerMap.get(s.speaker_id) ?? null) : null,
+            seq: s.seq,
+            start_ms: s.start_ms,
+            end_ms: s.end_ms,
+            text: s.text,
+            ai_text: s.ai_text,
+            confidence: s.confidence,
+            is_unclear: s.is_unclear,
+            edited_by: s.edited_by,
+            created_at: now,
+            updated_at: now,
+          })),
+        });
+      }
+    });
+  },
+
+  /**
    * A transcript the linguist may see: its request has a transcript task (transcribe or
    * proofread) assigned to them that is not cancelled. Returns those tasks' statuses too.
    */
@@ -120,13 +207,7 @@ export const transcriptsRepository = {
         id: transcriptId,
         service_requests: {
           projects: { deleted_at: null },
-          tasks: {
-            some: {
-              assignee_id: userId,
-              task_type: { in: [...TRANSCRIPT_TASK_TYPES] },
-              status: { not: 'cancelled' },
-            },
-          },
+          tasks: { some: ownTranscriptTasks(userId) },
         },
       },
       select: {
@@ -134,14 +215,7 @@ export const transcriptsRepository = {
         service_requests: {
           select: {
             ...transcriptSelect.service_requests.select,
-            tasks: {
-              where: {
-                assignee_id: userId,
-                task_type: { in: [...TRANSCRIPT_TASK_TYPES] },
-                status: { not: 'cancelled' },
-              },
-              select: { id: true, status: true },
-            },
+            tasks: { where: ownTranscriptTasks(userId), select: { id: true, status: true } },
           },
         },
       },

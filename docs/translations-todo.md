@@ -211,3 +211,34 @@ list is in `src/config/transcripts.ts` (`CLEAN_FILLERS`); today it has the Engli
 which Chichewa fillers should also be removed (for example "eee", "aaa", "mmm", "ehee", "kodi"
 when used as a filler?) and whether any of these are real words that must be kept.
 The unclear marker stays `[unclear]` in both languages.
+
+## Prompt 12b: subtitle editor and deliverable publishing
+
+No new notification templates: publishing reuses `deliverable_ready` (already listed).
+
+**Subtitle check messages** (shown in the subtitle editor, English for now). Each starts with
+"Cue {seq}: ". The numbers come from `src/config/subtitle-rules.ts`.
+
+| Code | English text |
+|---|---|
+| EMPTY_TEXT | The cue has no text |
+| TOO_MANY_LINES | More than {max} lines |
+| LINE_TOO_LONG | A line has more than {max} characters |
+| READING_SPEED_TOO_HIGH | Reading speed {cps} characters per second (maximum {max}) |
+| READING_SPEED_HIGH | Reading speed {cps} characters per second (aim for {max} or less) |
+| TOO_SHORT | On screen for {ms} ms (minimum {min}) |
+| TOO_LONG | On screen for {ms} ms (maximum {max}) |
+| OVERLAP | Starts {ms} ms before cue {seq} ends |
+| GAP_TOO_SMALL | Only {ms} ms after cue {seq} (minimum {min}, or 0) |
+| NO_SUBTITLES (submit) | Open the subtitles and add cues first |
+
+**New API messages** (English for now, like other error messages):
+- "This task does not use subtitles"
+- "This version was delivered and cannot change; open the task again to work on a new version"
+- "The subtitles were saved from somewhere else; reload them and apply your changes again"
+- "The intake check and quality review must be approved before delivery"
+- "Only a super admin can publish without the review steps"
+
+**To confirm with a Chichewa subtitler:** the limits (42 characters per line, 2 lines, 20/25
+characters per second) are common for English. Chichewa words are often longer, so please
+check whether the reading speed limits suit Chichewa subtitles.

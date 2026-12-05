@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { AppError, NotFoundError, ValidationError } from '../../common/errors.js';
 import type { AuthUser } from '../../common/types.js';
-import { TRANSCRIPT_SERVICES, TRANSCRIPT_TASK_TYPES } from '../../config/transcripts.js';
+import { usesTranscriptEditor } from '../../config/transcripts.js';
 import { logger } from '../../lib/logger.js';
 import { storage } from '../../lib/storage.js';
 import { auditService, type AuditContext } from '../../services/audit.service.js';
@@ -115,6 +115,14 @@ async function loadEditable(user: AuthUser, transcriptId: string): Promise<Visib
       { task_statuses: row.service_requests.tasks.map((t) => t.status) },
     );
   }
+  if (row.status === 'final' || row.status === 'superseded') {
+    throw new AppError(
+      409,
+      'TRANSCRIPT_NOT_EDITABLE',
+      'This version was delivered and cannot change; open the task again to work on a new version',
+      { status: row.status, version: row.version },
+    );
+  }
   return row;
 }
 
@@ -165,10 +173,7 @@ export const transcriptsService = {
     const task = await workRepository.findOwn(user.id, taskId);
     if (!task) throw new NotFoundError('Task not found');
     const request = task.service_requests;
-    if (
-      !TRANSCRIPT_TASK_TYPES.includes(task.task_type) ||
-      !TRANSCRIPT_SERVICES.includes(request.services.code)
-    ) {
+    if (!usesTranscriptEditor(task.task_type, request.services.code)) {
       throw new AppError(409, 'TRANSCRIPT_NOT_AVAILABLE', 'This task does not use a transcript', {
         task_type: task.task_type,
         service: request.services.code,
@@ -190,6 +195,10 @@ export const transcriptsService = {
         style: options.verbatim === true ? 'verbatim' : 'clean',
         createdBy: user.id,
       });
+      transcript = await repo.findCurrent(request.id, request.file_id);
+    } else if (transcript.status === 'final' && EDITABLE_TASK_STATUSES.includes(task.status)) {
+      // Delivered versions never change: rework (after a revision) goes into a new version.
+      await repo.copyToNextVersion(transcript, user.id);
       transcript = await repo.findCurrent(request.id, request.file_id);
     }
     return state(transcript!.id, EDITABLE_TASK_STATUSES.includes(task.status));

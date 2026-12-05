@@ -274,6 +274,16 @@ Used by Super Admin, Admin, Moderator, Officer and custom roles. Every endpoint 
 | GET | `/admin/requests/{requestId}/history` | Status history | requests:view | 1 |
 | GET | `/admin/requests/export` | Export the filtered list as CSV | requests:view | 2 |
 
+### Deliverables
+
+Finished work sent to the client. A draft is made from the request's transcript, subtitle track or a file staff uploaded with kind `deliverable`; the client sees nothing until it is published. There is no unpublish: a newer version supersedes a delivered one.
+
+| Method | Path | Description | Access | Phase |
+|---|---|---|---|---|
+| POST | `/admin/requests/{requestId}/deliverables` | Create a draft deliverable (Body: source transcript, subtitles or upload; transcript_id + format txt/srt/csv/docx, track_id + format srt/vtt, or file_id; notes) | requests:edit | 1 |
+| GET | `/admin/requests/{requestId}/deliverables` | All versions with status and signed download links | requests:view | 1 |
+| POST | `/admin/deliverables/{deliverableId}/publish` | Deliver to the client: needs intake check and QA approved (409 NOT_READY_TO_DELIVER); a super admin may override with a reason (Body: override, reason) | requests:change_status | 1 |
+
 ### Projects
 
 | Method | Path | Description | Access | Phase |

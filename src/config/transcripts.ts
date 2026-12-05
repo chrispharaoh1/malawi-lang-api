@@ -38,9 +38,18 @@ export const CLEAN_FILLERS: readonly string[] = [
 /** Markers removed from a "clean" export (with the fillers). */
 export const CLEAN_MARKERS: readonly string[] = [UNCLEAR_MARKER];
 
-/** Task types that work on a transcript, and the services that have one. */
-export const TRANSCRIPT_TASK_TYPES: readonly string[] = ['transcribe', 'proofread'];
-export const TRANSCRIPT_SERVICES: readonly string[] = ['transcription', 'subtitling'];
+/**
+ * Which tasks use the transcript editor, per task type: the services whose orders have one.
+ * Transcribe works on the transcript of transcription and subtitling orders; proofread only
+ * on transcription orders (on subtitling orders it proofreads the subtitles instead).
+ */
+export const TRANSCRIPT_TASKS: Readonly<Record<string, readonly string[]>> = {
+  transcribe: ['transcription', 'subtitling'],
+  proofread: ['transcription'],
+};
+
+export const usesTranscriptEditor = (taskType: string, serviceCode: string): boolean =>
+  TRANSCRIPT_TASKS[taskType]?.includes(serviceCode) ?? false;
 
 /** Waveform peaks: values per second of audio, and the sample rate ffmpeg decodes to. */
 export const WAVEFORM_PEAKS_PER_SECOND = 25;

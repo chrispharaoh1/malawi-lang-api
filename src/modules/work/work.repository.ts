@@ -52,6 +52,7 @@ export const workTaskSelect = {
       file_id: true,
       service_id: true,
       source_language_id: true,
+      target_language_id: true,
       services: { select: { code: true, name: true } },
       languages_service_requests_source_language_idTolanguages: language,
       languages_service_requests_target_language_idTolanguages: language,

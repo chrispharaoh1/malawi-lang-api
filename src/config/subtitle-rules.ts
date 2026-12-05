@@ -1,0 +1,26 @@
+/*
+ * Subtitle quality rules (subtitle editor checks, per-cue warnings and submit). Tune here.
+ */
+
+/** Characters per line (line breaks do not count). */
+export const MAX_CHARS_PER_LINE = 42;
+export const MAX_LINES_PER_CUE = 2;
+
+/** Reading speed in characters per second: over WARN is a warning, over MAX blocks. */
+export const READING_SPEED_WARN_CPS = 20;
+export const READING_SPEED_MAX_CPS = 25;
+
+/** Time on screen of one cue (ms). */
+export const MIN_CUE_DURATION_MS = 1000;
+export const MAX_CUE_DURATION_MS = 7000;
+
+/** Smallest gap between two cues (ms). Touching cues (gap 0) are allowed. */
+export const MIN_GAP_MS = 80;
+
+/** Editor limits. */
+export const MAX_CUE_TEXT = 500;
+export const MAX_CUES_PER_SAVE = 3000;
+
+/** Task types that work on subtitles (subtitling orders only). */
+export const SUBTITLE_TASK_TYPES: readonly string[] = ['subtitle_timing', 'proofread'];
+export const SUBTITLE_SERVICES: readonly string[] = ['subtitling'];

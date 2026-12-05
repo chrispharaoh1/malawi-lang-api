@@ -13,6 +13,7 @@ import { scopeWhere } from '../../services/permission.service.js';
 import { toFileResponse } from '../files/files.mapper.js';
 import { uploadsRepository, type UploadFileRow } from './uploads.repository.js';
 import {
+  CLIENT_UPLOAD_KINDS,
   MAX_PARTS,
   type CompleteUploadBody,
   type PartUrlsBody,
@@ -92,6 +93,16 @@ export const uploadsService = {
     body: StartUploadBody,
     staffProjectWhere?: Prisma.projectsWhereInput,
   ) {
+    if (body.kind === 'deliverable' && user.userType !== 'staff') {
+      throw new ValidationError('The request is not valid', {
+        issues: [
+          {
+            path: 'kind',
+            message: `Use one of: ${CLIENT_UPLOAD_KINDS.join(', ')}`,
+          },
+        ],
+      });
+    }
     const type = assertAllowedFileType(body.file_name, body.mime_type);
     await assertFileSize(body.size_bytes);
 

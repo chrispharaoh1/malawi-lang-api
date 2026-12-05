@@ -3706,6 +3706,199 @@ paths:
       parameters:
       - $ref: '#/components/parameters/Page'
       - $ref: '#/components/parameters/PageSize'
+  /admin/requests/{requestId}/deliverables:
+    post:
+      summary: "Create a draft deliverable"
+      tags:
+        - "Admin and Staff Portal"
+      x-access: "requests:edit"
+      x-phase: 1
+      description: "Makes a draft deliverable for the request from one source. transcript: the request's transcript exported (txt, srt, csv or docx; style defaults to the transcript's). subtitles: the request's subtitle track exported (srt or vtt). upload: a file staff uploaded to the request's project with kind deliverable (POST /uploads), finished, virus-check clean and not used by another deliverable; the format is its extension. Generated files are stored as kind deliverable, scan_status clean, with a SHA-256 checksum. Version: the open version (none of its rows delivered, approved or superseded), else the next number; other formats join the open version; the same format again replaces that draft's file. Clients see nothing until it is published. Audited (deliverable.create or deliverable.replace_draft). Deliverable: { id, service_request { id, reference, status }, project, version, format, status (draft, approved, delivered, superseded, ...), source { type, id, version }, notes, file { id, name, size_bytes, mime_type }, created_by, delivered_at, client_approved_at, auto_complete_at, created_at, updated_at }."
+      parameters:
+        - name: "requestId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              oneOf:
+                - type: "object"
+                  required:
+                    - "source"
+                    - "transcript_id"
+                    - "format"
+                  properties:
+                    source:
+                      type: "string"
+                      enum:
+                        - "transcript"
+                    transcript_id:
+                      type: "string"
+                      format: "uuid"
+                    format:
+                      type: "string"
+                      enum:
+                        - "txt"
+                        - "srt"
+                        - "csv"
+                        - "docx"
+                    style:
+                      type: "string"
+                      enum:
+                        - "clean"
+                        - "verbatim"
+                    notes:
+                      type: "string"
+                      maxLength: 2000
+                - type: "object"
+                  required:
+                    - "source"
+                    - "track_id"
+                    - "format"
+                  properties:
+                    source:
+                      type: "string"
+                      enum:
+                        - "subtitles"
+                    track_id:
+                      type: "string"
+                      format: "uuid"
+                    format:
+                      type: "string"
+                      enum:
+                        - "srt"
+                        - "vtt"
+                    notes:
+                      type: "string"
+                      maxLength: 2000
+                - type: "object"
+                  required:
+                    - "source"
+                    - "file_id"
+                  properties:
+                    source:
+                      type: "string"
+                      enum:
+                        - "upload"
+                    file_id:
+                      type: "string"
+                      format: "uuid"
+                    notes:
+                      type: "string"
+                      maxLength: 2000
+      responses:
+        "201":
+          description: "Deliverable: { id, service_request { id, reference, status }, project, version, format, status (draft, approved, delivered, superseded, ...), source { type, id, version }, notes, file { id, name, size_bytes, mime_type }, created_by, delivered_at, client_approved_at, auto_complete_at, created_at, updated_at }."
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403)"
+        - "VALIDATION_ERROR (400)"
+        - "NOT_FOUND (404: request, transcript, track or file)"
+        - "REQUEST_NOT_ACTIVE (409)"
+        - "SOURCE_SUPERSEDED (409)"
+        - "VERSION_NOT_OPEN (409)"
+        - "SOURCE_NOT_IN_REQUEST (422)"
+        - "FILE_NOT_USABLE (422)"
+    get:
+      summary: "All versions with status and signed download links"
+      tags:
+        - "Admin and Staff Portal"
+      x-access: "requests:view"
+      x-phase: 1
+      description: "Every deliverable of the request, newest version first, each with download { url, expires_in, expires_at } when you may download files (staff rules), else null. Every link is written to the audit log (file.download). Deliverable: { id, service_request { id, reference, status }, project, version, format, status (draft, approved, delivered, superseded, ...), source { type, id, version }, notes, file { id, name, size_bytes, mime_type }, created_by, delivered_at, client_approved_at, auto_complete_at, created_at, updated_at }."
+      parameters:
+        - name: "requestId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "200":
+          description: "{ count, results: [deliverable] }"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403)"
+        - "VALIDATION_ERROR (400)"
+        - "NOT_FOUND (404)"
+  /admin/deliverables/{deliverableId}/publish:
+    post:
+      summary: "Deliver to the client"
+      tags:
+        - "Admin and Staff Portal"
+      x-access: "requests:change_status"
+      x-phase: 1
+      description: "Publishes a draft or approved deliverable: status delivered, delivered_at now, auto_complete_at after the deliverables.auto_complete_days setting (14). Needs the request's intake_check and qa_review approved, else 409 NOT_READY_TO_DELIVER with details.missing [{ task_type, status, reference }]; a super admin may publish anyway with { override: true, reason } (audited as deliverable.publish_override). Earlier versions of the same format become superseded; the transcript or subtitle track used becomes final and its older versions superseded; open deliver steps are approved. The request moves to delivered through the status machine as staff (in_progress -> quality_review -> delivered, each in status history) and the project the same way once all its requests are delivered or completed (cancelled ignored). The client is notified (deliverable_ready). Audited as deliverable.publish. There is no unpublish; a client revision reopens the work and the qa_review and deliver steps."
+      parameters:
+        - name: "deliverableId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                override:
+                  type: "boolean"
+                  enum:
+                    - true
+                reason:
+                  type: "string"
+                  maxLength: 1000
+      responses:
+        "200":
+          description: "The deliverable, now delivered"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403)"
+        - "VALIDATION_ERROR (400)"
+        - "FORBIDDEN (403: override by someone who is not a super admin)"
+        - "NOT_FOUND (404)"
+        - "INVALID_STATUS_TRANSITION (409)"
+        - "FILE_NOT_READY (409)"
+        - "REQUEST_NOT_ACTIVE (409)"
+        - "NOT_READY_TO_DELIVER (409, details.missing)"
+        - "CONFLICT (409)"
   /admin/projects:
     get:
       summary: List projects
@@ -10651,137 +10844,272 @@ paths:
               type: object
   /work/tasks/{taskId}/subtitles:
     get:
-      summary: Subtitle track with cues
+      summary: "Subtitle track with cues"
       tags:
-      - Linguist Workspace
-      x-access: Linguist
+        - "Linguist Workspace"
+      x-access: "Linguist"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "For subtitle_timing tasks, and proofread tasks of subtitling orders. Creates the draft track the first time (version 1, format srt, subtitles, language: the order's target language, else its source); no cues are created automatically (auto-segment is Phase 2). When the current version is final (delivered) and your task is in_progress or returned, version + 1 is created as a draft with the same cues. Track state: { track (with base_version, version, status, language, media_duration_ms), editable, cues ordered by seq: { id, seq, start_ms, end_ms, text, char_count, reading_speed_cps, warnings } }. editable is true while the task is in_progress or returned and the track is a draft."
       parameters:
-      - name: taskId
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "taskId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "200":
+          description: "Track state: { track (with base_version, version, status, language, media_duration_ms), editable, cues ordered by seq: { id, seq, start_ms, end_ms, text, char_count, reading_speed_cps, warnings } }."
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "LINGUIST_ONLY (403: not a linguist, and not staff with a linguist profile)"
+        - "UNAUTHORIZED (401)"
+        - "NOT_FOUND (404: not your task)"
+        - "SUBTITLES_NOT_AVAILABLE (409: this task type does not use subtitles)"
+        - "NO_LANGUAGE (409)"
   /work/subtitle-tracks/{trackId}/cues:
     put:
-      summary: Save many cues at once
+      summary: "Save many cues at once"
       tags:
-      - Linguist Workspace
-      x-access: Linguist
+        - "Linguist Workspace"
+      x-access: "Linguist"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Auto-save: the whole cue list in one transaction. Cues with an id are updated, without one are added, cues left out are deleted. seq is optional; given on every cue it sets the order and must be exactly 1..n. base_version is the track's updated_at from the last GET or save: the row is locked (SELECT ... FOR UPDATE) and compared to the millisecond; a different value gives 409 VERSION_CONFLICT with details.current. Checks: start_ms < end_ms, text up to 500 characters, at most 3000 cues. char_count, reading_speed_cps and warnings (rule codes of that cue) are recomputed for every cue. Overlaps are allowed while editing (they block the check and submit). Rules (src/config/subtitle-rules.ts): at most 42 characters per line and 2 lines; reading speed over 20 characters per second is a warning (READING_SPEED_HIGH), over 25 blocks (READING_SPEED_TOO_HIGH); on screen 1000 to 7000 ms (TOO_SHORT, TOO_LONG); gap to the previous cue 0 or at least 80 ms (GAP_TOO_SMALL); no OVERLAP; no EMPTY_TEXT. Line breaks do not count as characters. Response: Track state: { track (with base_version, version, status, language, media_duration_ms), editable, cues ordered by seq: { id, seq, start_ms, end_ms, text, char_count, reading_speed_cps, warnings } }. plus saved { kept, inserted, deleted }."
       parameters:
-      - name: trackId
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "trackId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              type: object
+              type: "object"
+              required:
+                - "base_version"
+                - "cues"
+              properties:
+                base_version:
+                  type: "string"
+                  format: "date-time"
+                cues:
+                  type: "array"
+                  maxItems: 3000
+                  items:
+                    type: "object"
+                    required:
+                      - "start_ms"
+                      - "end_ms"
+                      - "text"
+                    properties:
+                      id:
+                        type: "string"
+                        format: "uuid"
+                      seq:
+                        type: "integer"
+                        minimum: 1
+                      start_ms:
+                        type: "integer"
+                        minimum: 0
+                        maximum: 86400000
+                      end_ms:
+                        type: "integer"
+                        minimum: 0
+                        maximum: 86400000
+                      text:
+                        type: "string"
+                        maxLength: 500
+      responses:
+        "200":
+          description: "Saved state"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "LINGUIST_ONLY (403: not a linguist, and not staff with a linguist profile)"
+        - "UNAUTHORIZED (401)"
+        - "VALIDATION_ERROR (400)"
+        - "NOT_FOUND (404: not a subtitle track of a task assigned to you)"
+        - "TASK_NOT_EDITABLE (409: your task on it is not in_progress or returned)"
+        - "TRACK_NOT_EDITABLE (409: this version is final or superseded)"
+        - "VERSION_CONFLICT (409, details.current)"
+        - "INVALID_CUES (422: a cue id from another track)"
     post:
-      summary: Add a cue
+      summary: "Add a cue"
       tags:
-      - Linguist Workspace
-      x-access: Linguist
+        - "Linguist Workspace"
+      x-access: "Linguist"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Inserts a cue at position seq (default and maximum: last); later cues move down one so seq stays 1..n. Derived fields of every cue are recomputed. Returns { cue, track } (track.base_version is the new value)."
       parameters:
-      - name: trackId
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "trackId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              type: object
+              type: "object"
+              required:
+                - "start_ms"
+                - "end_ms"
+                - "text"
+              properties:
+                seq:
+                  type: "integer"
+                  minimum: 1
+                start_ms:
+                  type: "integer"
+                  minimum: 0
+                  maximum: 86400000
+                end_ms:
+                  type: "integer"
+                  minimum: 0
+                  maximum: 86400000
+                text:
+                  type: "string"
+                  maxLength: 500
+      responses:
+        "201":
+          description: "Created"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "LINGUIST_ONLY (403: not a linguist, and not staff with a linguist profile)"
+        - "UNAUTHORIZED (401)"
+        - "VALIDATION_ERROR (400)"
+        - "NOT_FOUND (404: not a subtitle track of a task assigned to you)"
+        - "TASK_NOT_EDITABLE (409: your task on it is not in_progress or returned)"
+        - "TRACK_NOT_EDITABLE (409: this version is final or superseded)"
   /work/subtitle-tracks/{trackId}/cues/{cueId}:
     patch:
-      summary: Edit text or timing
+      summary: "Edit text or timing"
       tags:
-      - Linguist Workspace
-      x-access: Linguist
+        - "Linguist Workspace"
+      x-access: "Linguist"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Edits the text or times of a cue (at least one field; start_ms must stay before end_ms). Derived fields are recomputed. Returns { cue, track }."
       parameters:
-      - name: trackId
-        in: path
-        required: true
-        schema:
-          type: string
-      - name: cueId
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "trackId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "cueId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              type: object
-    delete:
-      summary: Delete a cue
-      tags:
-      - Linguist Workspace
-      x-access: Linguist
-      x-phase: 1
+              type: "object"
+              properties:
+                start_ms:
+                  type: "integer"
+                  minimum: 0
+                  maximum: 86400000
+                end_ms:
+                  type: "integer"
+                  minimum: 0
+                  maximum: 86400000
+                text:
+                  type: "string"
+                  maxLength: 500
       responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+        "200":
+          description: "Updated"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "LINGUIST_ONLY (403: not a linguist, and not staff with a linguist profile)"
+        - "UNAUTHORIZED (401)"
+        - "VALIDATION_ERROR (400)"
+        - "NOT_FOUND (404: not a subtitle track of a task assigned to you)"
+        - "NOT_FOUND (404: cue)"
+        - "TASK_NOT_EDITABLE (409: your task on it is not in_progress or returned)"
+        - "TRACK_NOT_EDITABLE (409: this version is final or superseded)"
+    delete:
+      summary: "Delete a cue"
+      tags:
+        - "Linguist Workspace"
+      x-access: "Linguist"
+      x-phase: 1
+      description: "Deletes a cue; later cues move up one so seq stays 1..n. Returns { deleted, track }."
       parameters:
-      - name: trackId
-        in: path
-        required: true
-        schema:
-          type: string
-      - name: cueId
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "trackId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "cueId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "200":
+          description: "Deleted"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "LINGUIST_ONLY (403: not a linguist, and not staff with a linguist profile)"
+        - "UNAUTHORIZED (401)"
+        - "NOT_FOUND (404: not a subtitle track of a task assigned to you)"
+        - "NOT_FOUND (404: cue)"
+        - "TASK_NOT_EDITABLE (409: your task on it is not in_progress or returned)"
+        - "TRACK_NOT_EDITABLE (409: this version is final or superseded)"
   /work/subtitle-tracks/{trackId}/auto-segment:
     post:
       summary: Create cues from a transcript
@@ -10811,31 +11139,42 @@ paths:
               type: object
   /work/subtitle-tracks/{trackId}/check:
     post:
-      summary: 'Run quality checks: length, speed, overlaps, spelling'
+      summary: "Run quality checks: length, speed, overlaps, spelling"
       tags:
-      - Linguist Workspace
-      x-access: Linguist
+        - "Linguist Workspace"
+      x-access: "Linguist"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Read-only quality check of the track (nothing is changed). Rules (src/config/subtitle-rules.ts): at most 42 characters per line and 2 lines; reading speed over 20 characters per second is a warning (READING_SPEED_HIGH), over 25 blocks (READING_SPEED_TOO_HIGH); on screen 1000 to 7000 ms (TOO_SHORT, TOO_LONG); gap to the previous cue 0 or at least 80 ms (GAP_TOO_SMALL); no OVERLAP; no EMPTY_TEXT. Line breaks do not count as characters. Returns { cue_count, passed, errors, warnings }; each item is { code, message, seq, cue_id }. Errors block submitting a subtitle_timing task; warnings do not. Spelling is not checked in Phase 1."
       parameters:
-      - name: trackId
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "trackId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              type: object
+              type: "object"
+              properties: {}
+      responses:
+        "200":
+          description: "Check result"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "LINGUIST_ONLY (403: not a linguist, and not staff with a linguist profile)"
+        - "UNAUTHORIZED (401)"
+        - "VALIDATION_ERROR (400)"
+        - "NOT_FOUND (404: not a subtitle track of a task assigned to you)"
   /work/subtitle-tracks/{trackId}/import:
     post:
       summary: Import an SRT or VTT file
@@ -10865,26 +11204,46 @@ paths:
               type: object
   /work/subtitle-tracks/{trackId}/export:
     get:
-      summary: Export as SRT or VTT
+      summary: "Export as SRT or VTT"
       tags:
-      - Linguist Workspace
-      x-access: Linguist
+        - "Linguist Workspace"
+      x-access: "Linguist"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Downloads the cues as SRT (HH:MM:SS,mmm) or WebVTT (WEBVTT header, HH:MM:SS.mmm). Line endings are normalised, blank lines inside a cue removed, empty cues left out and numbering restarts at 1; in WebVTT \"-->\" inside text becomes \"->\". Audited as subtitles.export."
       parameters:
-      - name: trackId
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "trackId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "format"
+          in: "query"
+          required: true
+          schema:
+            type: "string"
+            enum:
+              - "srt"
+              - "vtt"
+      responses:
+        "200":
+          description: "The file (Content-Disposition: attachment)"
+          content:
+            "application/x-subrip": {}
+            "text/vtt": {}
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "LINGUIST_ONLY (403: not a linguist, and not staff with a linguist profile)"
+        - "UNAUTHORIZED (401)"
+        - "VALIDATION_ERROR (400)"
+        - "NOT_FOUND (404: not a subtitle track of a task assigned to you)"
   /work/tasks/{taskId}/translation:
     get:
       summary: Segments with source and target text
