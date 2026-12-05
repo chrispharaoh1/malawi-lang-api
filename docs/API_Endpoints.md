@@ -353,6 +353,8 @@ Finished work sent to the client. A draft is made from the request's transcript,
 
 ### Users, linguists and voice artists
 
+**Voice artists** (`content:*`): an artist is listed in `GET /public/voices` only when all of these hold: consent to show the voice publicly is recorded (`public_consent_at`), the artist is active, published (`is_public`), and has at least one public sample whose file is website media that has not failed the virus check. Only `display_name` is ever shown publicly; the linked account is staff-only. Samples are measured with ffprobe (FFMPEG_PATH, or ffprobe on PATH); a sample whose length cannot be measured can be stored but not made public. Every write is audited.
+
 | Method | Path | Description | Access | Phase |
 |---|---|---|---|---|
 | GET | `/admin/users` | List staff and linguist users | users:view | 1 |
@@ -372,12 +374,12 @@ Finished work sent to the client. A draft is made from the request's transcript,
 | PATCH | `/admin/linguists/{userId}` | Edit tier, availability and notes | users:edit | 1 |
 | PUT | `/admin/linguists/{userId}/skills` | Replace skills | users:edit | 1 |
 | GET | `/admin/linguists/{userId}/performance` | Quality and punctuality history | users:view | 2 |
-| GET | `/admin/voice-artists` | List voice artists | content:view | 1 |
-| POST | `/admin/voice-artists` | Add a voice artist | content:edit | 1 |
-| PATCH | `/admin/voice-artists/{id}` | Edit a voice artist | content:edit | 1 |
-| POST | `/admin/voice-artists/{id}/samples` | Add a sample | content:edit | 1 |
-| DELETE | `/admin/voice-artists/{id}/samples/{sampleId}` | Remove a sample | content:edit | 1 |
-| POST | `/admin/voice-artists/{id}/publish` | Publish to the public library (Requires consent date) | content:publish | 1 |
+| GET | `/admin/voice-artists` | List voice artists (Filters: published, status active (default), inactive or all; q on display name and accent; sort sort_order, display_name, created_at, updated_at). Each artist carries samples with links, listed_publicly, voice_line_count and (staff only) the linked user | content:view | 1 |
+| POST | `/admin/voice-artists` | Add a voice artist, not public (Body: display_name, gender, age_range, accent, languages, tone_tags, bio, photo_file_id, user_id of a linguist, sort_order). display_name is the only name ever shown publicly; 422 UNKNOWN_LANGUAGE, INVALID_USER, MEDIA_NOT_USABLE; 409 USER_ALREADY_LINKED | content:edit | 1 |
+| PATCH | `/admin/voice-artists/{id}` | Edit a voice artist (same fields, plus public_consent { granted, note } and active). Consent sets or clears public_consent_at (who and when audited); for an artist linked to an account a voice_licence consent record is appended. Withdrawing consent unpublishes. active false deactivates and unpublishes; artists are never deleted, since voice work may reference them | content:edit | 1 |
+| POST | `/admin/voice-artists/{id}/samples` | Add a sample, multipart (file: mp3, wav or m4a, at most 20 MB and 3 minutes, checked by content and measured with ffprobe; title, language, tone, use_case, is_public "true"/"false"). Public samples need consent and a measured length. 409 ARTIST_INACTIVE, DURATION_UNKNOWN; 415 UNSUPPORTED_FILE_TYPE, FILE_CONTENT_MISMATCH; 413 FILE_TOO_LARGE; 422 CONSENT_REQUIRED, SAMPLE_TOO_LONG, UNKNOWN_LANGUAGE | content:edit | 1 |
+| DELETE | `/admin/voice-artists/{id}/samples/{sampleId}` | Remove a sample: a public one is unpublished first (audited), then removed; its file is no longer served. An artist left with no public sample leaves the public library | content:edit | 1 |
+| POST | `/admin/voice-artists/{id}/publish` | Publish to (published true, default) or remove from (false) the public library. Needs recorded consent, an active artist and a public sample: 422 CONSENT_REQUIRED, NO_PUBLIC_SAMPLE; 409 ARTIST_INACTIVE | content:publish | 1 |
 
 ### Roles and permissions
 
@@ -395,29 +397,31 @@ Finished work sent to the client. A draft is made from the request's transcript,
 
 ### Pricing, services and languages
 
+Every change is written to the audit log with before and after values. There is no server-side price cache: the next public estimate uses an edit at once. Public catalogue GET responses carry `Cache-Control` (services 300 s, estimates and pricing 60 s), so a browser or CDN may show the old list for up to that long. Quotes and invoices store their own amounts, so no edit here changes an existing quote or invoice. Currencies are MWK and USD. Service `code` and `unit` cannot be edited.
+
 | Method | Path | Description | Access | Phase |
 |---|---|---|---|---|
 | GET | `/admin/services` | List services | pricing:view | 1 |
 | POST | `/admin/services` | Add a service | pricing:edit | 2 |
-| PATCH | `/admin/services/{serviceId}` | Edit a service | pricing:edit | 1 |
+| PATCH | `/admin/services/{serviceId}` | Edit a service (Body: name, description, is_active, sort_order; code and unit are fixed) | pricing:edit | 1 |
 | PUT | `/admin/services/{serviceId}/options-schema` | Define wizard options | pricing:edit | 2 |
-| PUT | `/admin/services/{serviceId}/languages` | Set supported language pairs | pricing:edit | 1 |
-| GET | `/admin/languages` | List languages | pricing:view | 1 |
+| PUT | `/admin/services/{serviceId}/languages` | Set supported language pairs (Body: pairs [{source, target or null}]); pairs not listed are deactivated, never deleted; 422 UNKNOWN_LANGUAGE | pricing:edit | 1 |
+| GET | `/admin/languages` | List languages (Filter: active) | pricing:view | 1 |
 | POST | `/admin/languages` | Add a language | pricing:edit | 2 |
-| PATCH | `/admin/languages/{languageId}` | Activate, rename or order | pricing:edit | 1 |
-| GET | `/admin/turnaround-options` | List options | pricing:view | 1 |
-| POST | `/admin/turnaround-options` | Add an option | pricing:edit | 1 |
+| PATCH | `/admin/languages/{languageId}` | Activate, rename or order (Body: name, native_name, is_active, sort_order, text_direction) | pricing:edit | 1 |
+| GET | `/admin/turnaround-options` | List options (Filters: service, active) | pricing:view | 1 |
+| POST | `/admin/turnaround-options` | Add an option (Body: service, code, name, hours, price_multiplier 0–10, is_default, is_active); one default per service; 409 TURNAROUND_CODE_EXISTS | pricing:edit | 1 |
 | PATCH | `/admin/turnaround-options/{id}` | Edit an option | pricing:edit | 1 |
 | GET | `/admin/price-rules` | List price rules (Filters: service, currency, active) | pricing:view | 1 |
-| POST | `/admin/price-rules` | Create a price rule | pricing:edit | 1 |
-| PATCH | `/admin/price-rules/{ruleId}` | Edit a price rule | pricing:edit | 1 |
-| DELETE | `/admin/price-rules/{ruleId}` | Deactivate a rule | pricing:edit | 1 |
+| POST | `/admin/price-rules` | Create a price rule (Body: service, source_language, target_language, currency MWK/USD, unit_price, min_charge, effective_from, effective_to, is_active); 409 PRICE_RULE_OVERLAP when an active rule for the same service, languages and currency covers the dates | pricing:edit | 1 |
+| PATCH | `/admin/price-rules/{ruleId}` | Edit a price rule (Body: unit_price, min_charge, effective_from, effective_to, is_active); same overlap check | pricing:edit | 1 |
+| DELETE | `/admin/price-rules/{ruleId}` | Deactivate a rule: never deletes; sets is_active false and ends a running rule today; returns deleted false, deactivated true | pricing:edit | 1 |
 | GET | `/admin/price-modifiers` | List modifiers | pricing:view | 1 |
-| POST | `/admin/price-modifiers` | Create a modifier | pricing:edit | 1 |
-| PATCH | `/admin/price-modifiers/{id}` | Edit a modifier | pricing:edit | 1 |
-| POST | `/admin/pricing/test` | Calculate a price for sample inputs | pricing:view | 1 |
-| GET | `/admin/exchange-rates` | Rate history | pricing:view | 1 |
-| POST | `/admin/exchange-rates` | Set a new rate | pricing:edit | 1 |
+| POST | `/admin/price-modifiers` | Create a modifier (Body: code, name, service, modifier_type percent/fixed/fixed_per_unit, value, condition, is_active); percent −100 to 100, fixed amounts in MWK and not negative; 409 MODIFIER_CODE_EXISTS | pricing:edit | 1 |
+| PATCH | `/admin/price-modifiers/{id}` | Edit a modifier (Body: name, value, condition, is_active) | pricing:edit | 1 |
+| POST | `/admin/pricing/test` | Calculate a price for sample inputs: same body and same calculation as POST /public/estimates; writes nothing | pricing:view | 1 |
+| GET | `/admin/exchange-rates` | Rate history (Filter: currency), newest first | pricing:view | 1 |
+| POST | `/admin/exchange-rates` | Set a new rate (Body: base_currency, quote_currency, rate, effective_from): appends a row, never edits one; 422 RATE_IN_PAST | pricing:edit | 1 |
 | GET | `/admin/tax-rates` | List tax rates | pricing:view | 2 |
 | POST | `/admin/tax-rates` | Add a tax rate | pricing:edit | 2 |
 | PATCH | `/admin/tax-rates/{id}` | Edit a tax rate | pricing:edit | 2 |
@@ -430,23 +434,27 @@ Finished work sent to the client. A draft is made from the request's transcript,
 
 ### Finance
 
+Staff can read with finance:view. Creating, sending and recording money, and confirming or rejecting payments and proofs, need finance:confirm_payment; voiding needs finance:refund. Every write is audited with before and after values. Amounts are decimal strings, never floating point. A staff confirmation goes through the same code as an online payment: when the invoice is paid, the project and its requests move from awaiting_payment to queued.
+
+**Large amounts.** When the setting `finance.approval_threshold_minor` (minor units per currency, for example `{"MWK": 500000000, "USD": 300000}`) is set and the amount is above it, record-payment, payment confirm and proof accept need `current_password` in the body (403 REAUTH_REQUIRED). This re-confirms the acting staff member's own password; it is not a second approver. Without the setting there is no check.
+
 | Method | Path | Description | Access | Phase |
 |---|---|---|---|---|
-| GET | `/admin/finance/summary` | Revenue, outstanding, proofs and payouts due | finance:view | 1 |
-| GET | `/admin/invoices` | List invoices | finance:view | 1 |
-| POST | `/admin/invoices` | Create an invoice manually | finance:view | 1 |
+| GET | `/admin/finance/summary` | Revenue, outstanding, proofs and payouts due, per currency (Query: from, to; default this month in Malawi time); payouts_due is null until Phase 2 | finance:view | 1 |
+| GET | `/admin/invoices` | List invoices (Filters: status, currency, project, client) | finance:view | 1 |
+| POST | `/admin/invoices` | Create an invoice manually, as a draft the client does not see (Body: project_id and either quote_id or currency + items); tax is computed by the server; 409 PROJECT_NOT_INVOICEABLE, QUOTE_NOT_ACCEPTED, QUOTE_ALREADY_INVOICED | finance:confirm_payment | 1 |
 | GET | `/admin/invoices/{invoiceId}` | Invoice detail | finance:view | 1 |
-| POST | `/admin/invoices/{invoiceId}/send` | Email or message the invoice | finance:view | 1 |
+| POST | `/admin/invoices/{invoiceId}/send` | Email or message the invoice: issues a draft (due date from invoices.due_days), checks the PDF builds, notifies the client with a link; sending again only notifies again; 409 INVOICE_NOT_SENDABLE | finance:confirm_payment | 1 |
 | POST | `/admin/invoices/{invoiceId}/remind` | Send a payment reminder | finance:view | 2 |
-| POST | `/admin/invoices/{invoiceId}/void` | Void an invoice | finance:refund | 1 |
-| POST | `/admin/invoices/{invoiceId}/record-payment` | Record a cash or offline payment | finance:confirm_payment | 1 |
-| GET | `/admin/payments` | List payments | finance:view | 1 |
+| POST | `/admin/invoices/{invoiceId}/void` | Void an invoice (Body: reason): only with nothing paid; open payments are closed; the project stays awaiting_payment and needs a replacement invoice; 409 INVOICE_NOT_VOIDABLE, PROOF_PENDING | finance:refund | 1 |
+| POST | `/admin/invoices/{invoiceId}/record-payment` | Record a cash or offline payment (Idempotency-Key header; Body: amount, method cash/bank_transfer, reference, received_at, current_password above the threshold); reference is trimmed and upper-cased; 409 DUPLICATE_PAYMENT_REFERENCE, 422 AMOUNT_EXCEEDS_BALANCE | finance:confirm_payment | 1 |
+| GET | `/admin/payments` | List payments (Filters: status, method, currency, invoice) | finance:view | 1 |
 | GET | `/admin/payments/{paymentId}` | Payment detail with gateway response | finance:view | 1 |
-| POST | `/admin/payments/{paymentId}/confirm` | Confirm a manual payment | finance:confirm_payment | 1 |
-| POST | `/admin/payments/{paymentId}/reject` | Reject a payment with a reason | finance:confirm_payment | 1 |
-| GET | `/admin/payment-proofs` | Proofs waiting for review | finance:view | 1 |
-| POST | `/admin/payment-proofs/{proofId}/accept` | Accept a proof and confirm the payment | finance:confirm_payment | 1 |
-| POST | `/admin/payment-proofs/{proofId}/reject` | Reject a proof | finance:confirm_payment | 1 |
+| POST | `/admin/payments/{paymentId}/confirm` | Confirm a manual payment: pending bank transfers only (409 PAYMENT_NOT_MANUAL for mobile money and card); confirming twice changes nothing (Body: note, current_password) | finance:confirm_payment | 1 |
+| POST | `/admin/payments/{paymentId}/reject` | Reject a payment with a reason (Body: reason); the client is told | finance:confirm_payment | 1 |
+| GET | `/admin/payment-proofs` | Proofs waiting for review (Filter: status, default pending) | finance:view | 1 |
+| POST | `/admin/payment-proofs/{proofId}/accept` | Accept a proof and confirm the payment; accepting twice changes nothing (Body: current_password above the threshold) | finance:confirm_payment | 1 |
+| POST | `/admin/payment-proofs/{proofId}/reject` | Reject a proof (Body: reason); the payment stays pending so the client can send a new proof | finance:confirm_payment | 1 |
 | GET | `/admin/refunds` | List refunds | finance:view | 2 |
 | POST | `/admin/payments/{paymentId}/refunds` | Request a refund | finance:refund | 2 |
 | POST | `/admin/refunds/{refundId}/approve` | Approve a refund | finance:refund | 2 |
@@ -465,66 +473,93 @@ Finished work sent to the client. A draft is made from the request's transcript,
 
 ### Website content (CMS)
 
+All routes need a staff account with the permission shown; responses are `Cache-Control: no-store`. Writes are limited to 120 a minute per user. Every write is audited with before and after values.
+
+**Draft and published.** Pages and case studies are edited as drafts. Publish stores a snapshot (`content_versions`) and the public API serves the newest snapshot, so draft edits never show until the next publish. Pages published before snapshots existed are served from their rows. Partners, testimonials, team members and FAQs have no draft: their visible, public or published flag is live. Public content responses are cached for up to 5 minutes (`Cache-Control: public, max-age=300`; prices 60 s), so a publish or unpublish can take up to 5 minutes to show everywhere.
+
+**Content blocks.** Section `content` is `{ heading?, subheading?, blocks[] }`, and every visible text is `{ "en": "...", "ny": "..." }` (Chichewa optional; the public API falls back to English; publish lists the gaps in `missing_translations`). Text is plain: anything that looks like an HTML tag is refused, and nothing is ever rendered as HTML. Unknown block types and unknown keys are refused. Allowed blocks (at most 100 a section):
+
+| type | fields |
+|---|---|
+| heading | level (2, 3 or 4), text |
+| paragraph | text |
+| list | style (bullet or number), items[] (at most 50) |
+| link | text, href |
+| image | file_id, alt (required), caption? |
+| button | text, href, style (primary or secondary) |
+
+`href` may be `https://` with a host, `mailto:`, `tel:`, a site path `/...` (not `//`) or `#anchor`. `javascript:`, `data:`, `http:` and anything else are refused. Section types: hero, content, cta, contact, services, stats, faq, portfolio, testimonials, partners, team, voices. Slugs are lowercase letters, digits and hyphens; reserved words (admin, api, auth, login, dashboard, me, work, public, portal, partner, portfolio, voices, blog, legal, support and others) are refused.
+
+**Media.** Images and documents are uploaded with `POST /admin/cms/media` and stored under the `site/` storage prefix, which is the only prefix ever linked publicly. Uploads from anonymous public forms use a different prefix and can never be placed on the website. Links use `PUBLIC_MEDIA_BASE_URL` (a CDN or public bucket for `site/`) when it is set; otherwise they are 7-day signed links. Content may only reference website media that has not failed the virus check (422 MEDIA_NOT_USABLE), and images need alt text where used.
+
+> **Before launch: add a virus scanner.** No scanner is connected yet. Uploaded files stay `scan_status: pending` and are allowed on the website; only files marked infected or failed are refused. A scanner (for example ClamAV run as a background job) must be added before launch (`TODO(launch)` in `cms.service.ts`).
+
+**Consent.** A case study is published only with the client's consent (`consent_status` approved, or anonymised, which hides the client name; `consent_note` records how). A testimonial or partner is visible only with consent, and the public API also shows only consented testimonials. Consent records are append-only; recording or withdrawing consent is audited with who and when.
+
+**Delete.** Nothing that was ever public is hard-deleted. Case studies are archived. Partners, testimonials, team members and FAQs are hidden if they were ever visible (checked in the audit log), otherwise deleted. Pages are taken offline with unpublish.
+
 | Method | Path | Description | Access | Phase |
 |---|---|---|---|---|
-| GET | `/admin/cms/pages` | List pages | content:view | 1 |
-| POST | `/admin/cms/pages` | Create a page | content:edit | 1 |
-| GET | `/admin/cms/pages/{pageId}` | Page with sections | content:view | 1 |
-| PATCH | `/admin/cms/pages/{pageId}` | Edit title and SEO | content:edit | 1 |
-| PUT | `/admin/cms/pages/{pageId}/sections` | Reorder and show or hide sections | content:edit | 1 |
-| PATCH | `/admin/cms/sections/{sectionId}` | Edit a section's content | content:edit | 1 |
-| POST | `/admin/cms/pages/{pageId}/publish` | Publish and snapshot | content:publish | 1 |
-| POST | `/admin/cms/pages/{pageId}/unpublish` | Take a page offline | content:publish | 1 |
+| GET | `/admin/cms/pages` | List pages (Filters: status, page_type, q on slug and English title; sort updated_at (default newest), created_at, slug) | content:view | 1 |
+| POST | `/admin/cms/pages` | Create a draft page (Body: slug, page_type, title, seo, sections; at most 50 sections, 256 KB). 409 SLUG_TAKEN; 422 MEDIA_NOT_USABLE; 413 PAYLOAD_TOO_LARGE | content:edit | 1 |
+| GET | `/admin/cms/pages/{pageId}` | The draft with sections, the published version, has_unpublished_changes and missing_translations | content:view | 1 |
+| PATCH | `/admin/cms/pages/{pageId}` | Edit title, SEO, page type or slug (draft only until publish; the slug is live). Changing a published slug needs a reason; the old slug is audited (page.slug_change). 409 SLUG_TAKEN | content:edit | 1 |
+| PUT | `/admin/cms/pages/{pageId}/sections` | Replace the draft section list in one go (Body: sections [{ id?, section_type, content, is_visible }]): order is list order, sections without id are added, unlisted ones removed. 422 UNKNOWN_SECTION, MEDIA_NOT_USABLE; 413 PAYLOAD_TOO_LARGE | content:edit | 1 |
+| PATCH | `/admin/cms/sections/{sectionId}` | Edit one section's type, content or visibility (draft only). Returns { section, page } | content:edit | 1 |
+| POST | `/admin/cms/pages/{pageId}/publish` | Snapshot the draft and serve it publicly (Body: optional note). Missing Chichewa is allowed and listed in missing_translations. Returns { page, version_no, missing_translations } | content:publish | 1 |
+| POST | `/admin/cms/pages/{pageId}/unpublish` | Take a page offline (status archived; public 404). Snapshots kept. Body: optional reason | content:publish | 1 |
 | GET | `/admin/cms/pages/{pageId}/versions` | Version history | content:view | 2 |
 | POST | `/admin/cms/versions/{versionId}/restore` | Restore a version as a draft | content:edit | 2 |
-| GET | `/admin/cms/pages/{pageId}/preview` | Preview URL for desktop or mobile | content:view | 1 |
-| POST | `/admin/cms/media` | Upload an image or media file | content:edit | 1 |
-| GET | `/admin/cms/portfolio` | List portfolio items | content:view | 1 |
-| POST | `/admin/cms/portfolio` | Create an item | content:edit | 1 |
-| PATCH | `/admin/cms/portfolio/{itemId}` | Edit an item | content:edit | 1 |
-| POST | `/admin/cms/portfolio/{itemId}/publish` | Publish (needs consent) | content:publish | 1 |
-| DELETE | `/admin/cms/portfolio/{itemId}` | Archive an item | content:edit | 1 |
-| GET | `/admin/cms/partners` | List partners | content:view | 1 |
-| POST | `/admin/cms/partners` | Add a partner | content:edit | 1 |
-| PATCH | `/admin/cms/partners/{id}` | Edit a partner | content:edit | 1 |
-| DELETE | `/admin/cms/partners/{id}` | Remove a partner | content:edit | 1 |
-| GET | `/admin/cms/testimonials` | List testimonials | content:view | 1 |
-| POST | `/admin/cms/testimonials` | Add a testimonial | content:edit | 1 |
-| PATCH | `/admin/cms/testimonials/{id}` | Edit a testimonial | content:edit | 1 |
-| DELETE | `/admin/cms/testimonials/{id}` | Remove a testimonial | content:edit | 1 |
-| GET | `/admin/cms/faqs` | List FAQs | content:view | 1 |
-| POST | `/admin/cms/faqs` | Add a FAQ | content:edit | 1 |
+| GET | `/admin/cms/pages/{pageId}/preview` | The draft rendered as the public page would show it (Query: device desktop or mobile; Accept-Language applies). Staff only, no-store, X-Robots-Tag noindex | content:view | 1 |
+| POST | `/admin/cms/media` | Upload website media, multipart field "file": png, jpg, webp up to 5 MB, pdf up to 10 MB; no SVG; content must match the extension. Stored under site/. 415 UNSUPPORTED_FILE_TYPE, FILE_CONTENT_MISMATCH; 413 FILE_TOO_LARGE | content:edit | 1 |
+| GET | `/admin/cms/portfolio` | List case studies (Filters: status, consent_status, service, featured, q on slug, title and client name; sort sort_order (default), updated_at, created_at, slug) | content:view | 1 |
+| POST | `/admin/cms/portfolio` | Create a draft case study (Body: slug, title, summary, body { blocks, cover_alt }, service, sector, languages, client_name, year, cover_file_id, project_id, is_featured, sort_order, consent_status, consent_note). A cover needs body.cover_alt; approved or anonymised needs consent_note. 409 SLUG_TAKEN; 422 UNKNOWN_SERVICE, UNKNOWN_LANGUAGE, UNKNOWN_PROJECT, MEDIA_NOT_USABLE | content:edit | 1 |
+| PATCH | `/admin/cms/portfolio/{itemId}` | Edit a case study. Text, client name, year and cover go public only on publish; consent, filters, featured and order are live. A published slug change needs a reason (audited) | content:edit | 1 |
+| POST | `/admin/cms/portfolio/{itemId}/publish` | Publish (snapshot). Needs consent_status approved or anonymised (client name then hidden): 422 CONSENT_REQUIRED | content:publish | 1 |
+| DELETE | `/admin/cms/portfolio/{itemId}` | Archive an item that was ever published (row and snapshots kept); delete a never-published draft. Returns { deleted, archived } | content:edit | 1 |
+| GET | `/admin/cms/partners` | List partners (Filters: visible; sort sort_order, created_at, updated_at) | content:view | 1 |
+| POST | `/admin/cms/partners` | Add a partner, hidden by default (Body: name, logo_file_id, website_url (https), partner_type, is_visible, sort_order, consent_recorded, consent_note). Visible needs recorded consent: 422 CONSENT_REQUIRED | content:edit | 1 |
+| PATCH | `/admin/cms/partners/{id}` | Edit a partner (same fields; consent_recorded false withdraws consent and hides) | content:edit | 1 |
+| DELETE | `/admin/cms/partners/{id}` | Remove: hidden if ever visible, otherwise deleted. Returns { deleted, hidden } | content:edit | 1 |
+| GET | `/admin/cms/testimonials` | List testimonials (Filters: visible; sort sort_order, created_at, updated_at); has_consent shown | content:view | 1 |
+| POST | `/admin/cms/testimonials` | Add a testimonial, hidden by default (Body: author_name, author_role, organisation_name, quote, rating 1-5, avatar_file_id, portfolio_item_id, consent_record_id or consent { user_id of a client, note }, is_visible, sort_order). Visible needs consent: 422 CONSENT_REQUIRED, INVALID_CONSENT_RECORD, INVALID_CONSENT_USER, UNKNOWN_PORTFOLIO_ITEM | content:edit | 1 |
+| PATCH | `/admin/cms/testimonials/{id}` | Edit a testimonial (same fields and consent rules) | content:edit | 1 |
+| DELETE | `/admin/cms/testimonials/{id}` | Remove: hidden if ever visible, otherwise deleted | content:edit | 1 |
+| GET | `/admin/cms/faqs` | List FAQs (Filters: category, published, q on the English question; sort sort_order, created_at, updated_at) | content:view | 1 |
+| POST | `/admin/cms/faqs` | Add a FAQ (Body: category, question, answer, is_published (default false), sort_order); public as soon as published | content:edit | 1 |
 | PATCH | `/admin/cms/faqs/{id}` | Edit a FAQ | content:edit | 1 |
-| PUT | `/admin/cms/faqs/order` | Reorder FAQs | content:edit | 1 |
-| DELETE | `/admin/cms/faqs/{id}` | Remove a FAQ | content:edit | 1 |
+| PUT | `/admin/cms/faqs/order` | Reorder in one transaction (Body: category, ids): ids must be exactly the FAQs of the category, each once. 422 FAQ_SET_MISMATCH { missing, unknown } | content:edit | 1 |
+| DELETE | `/admin/cms/faqs/{id}` | Remove: hidden if ever published, otherwise deleted | content:edit | 1 |
 | GET | `/admin/cms/blog` | List posts | content:view | 2 |
 | POST | `/admin/cms/blog` | Create a post | content:edit | 2 |
 | PATCH | `/admin/cms/blog/{postId}` | Edit a post | content:edit | 2 |
 | POST | `/admin/cms/blog/{postId}/publish` | Publish a post | content:publish | 2 |
 | DELETE | `/admin/cms/blog/{postId}` | Archive a post | content:edit | 2 |
-| GET | `/admin/cms/team` | List team members | content:view | 1 |
-| POST | `/admin/cms/team` | Add a team member | content:edit | 1 |
+| GET | `/admin/cms/team` | List team members (Filters: public; sort sort_order, created_at, updated_at) | content:view | 1 |
+| POST | `/admin/cms/team` | Add a team member, not public by default (Body: user_id, name, role_title, bio, photo_file_id, is_public, sort_order). 422 UNKNOWN_USER, MEDIA_NOT_USABLE | content:edit | 1 |
 | PATCH | `/admin/cms/team/{id}` | Edit a team member | content:edit | 1 |
-| DELETE | `/admin/cms/team/{id}` | Remove a team member | content:edit | 1 |
-| PUT | `/admin/cms/stats` | Update headline statistics | content:edit | 1 |
+| DELETE | `/admin/cms/team/{id}` | Remove: hidden if ever public, otherwise deleted | content:edit | 1 |
+| PUT | `/admin/cms/stats` | Set manual headline statistics in one transaction (Body: stats [{ key, label, value }]; value 0 or more, 2 decimals; a new key needs a label). 409 STAT_IS_AUTOMATIC | content:edit | 1 |
 
 ### Support inbox, enquiries and conversations
 
+Scope "own" (and "team", which is own for now) means tickets and enquiries assigned to you, and conversations of your projects or of tickets assigned to you. A ticket's thread is its support conversation. Staff messages go through the same messaging code as client messages: participants, unread counts, the `new_message` notification (email at most once per conversation every 15 minutes) and the closed-ticket rule (409 TICKET_CLOSED) behave the same. **Internal notes** (`message_type` internal) are staff only: never in client endpoints, previews, unread counts or notifications, and they send no notification. The first public staff reply sets `first_responded_at` and moves an open ticket to in_progress; `resolved_at` is set by resolve and cleared when a client reply reopens the ticket. Support conversations take no attachments yet; on project conversations staff may attach only their own finished uploads of that project. Enquiry text is untrusted public input: returned as plain text (`message_format: "text"`), never interpreted as HTML. Every write is audited.
+
 | Method | Path | Description | Access | Phase |
 |---|---|---|---|---|
-| GET | `/admin/support/tickets` | List tickets (Filters: status, assignee, priority) | support:view | 1 |
-| GET | `/admin/support/tickets/{ticketId}` | Ticket with thread and linked project | support:view | 1 |
-| POST | `/admin/support/tickets/{ticketId}/reply` | Reply to the client | support:reply | 1 |
-| POST | `/admin/support/tickets/{ticketId}/note` | Add an internal note | support:reply | 1 |
-| PATCH | `/admin/support/tickets/{ticketId}` | Change status or priority | support:reply | 1 |
-| POST | `/admin/support/tickets/{ticketId}/assign` | Assign a ticket | support:assign | 1 |
-| POST | `/admin/support/tickets/{ticketId}/resolve` | Mark resolved | support:reply | 1 |
-| GET | `/admin/enquiries` | Website enquiries and leads | support:view | 1 |
-| PATCH | `/admin/enquiries/{enquiryId}` | Update status or assignee | support:reply | 1 |
-| POST | `/admin/enquiries/{enquiryId}/convert` | Convert to a client and project | requests:create | 1 |
+| GET | `/admin/support/tickets` | List tickets (Filters: status, priority, category, assignee = id, me or none, from, to, q on reference, subject, client name or email; sort created_at, updated_at, priority, status) | support:view | 1 |
+| GET | `/admin/support/tickets/{ticketId}` | Ticket with client, assignee, linked project and the whole thread, internal notes included and flagged `internal` | support:view | 1 |
+| POST | `/admin/support/tickets/{ticketId}/reply` | Reply to the client (Body: body); notifies the client (new_message, throttled); first reply sets first_responded_at; 409 TICKET_CLOSED | support:reply | 1 |
+| POST | `/admin/support/tickets/{ticketId}/note` | Add an internal note (Body: body); staff only, no notification | support:reply | 1 |
+| PATCH | `/admin/support/tickets/{ticketId}` | Change status (open, in_progress, waiting, closed), priority or category (Body: status, priority, category, reason); status history kept; 409 TICKET_CLOSED | support:reply | 1 |
+| POST | `/admin/support/tickets/{ticketId}/assign` | Assign a ticket (Body: assignee_id or null) to active staff with support:view (422 INVALID_ASSIGNEE); the assignee joins the conversation | support:assign | 1 |
+| POST | `/admin/support/tickets/{ticketId}/resolve` | Mark resolved (Body: optional closing message, posted as a reply); a client reply reopens it | support:reply | 1 |
+| GET | `/admin/enquiries` | Website enquiries and leads (Filters: status, enquiry_type, assignee, from, to, q on name, email, phone, subject); text returned as plain text | support:view | 1 |
+| PATCH | `/admin/enquiries/{enquiryId}` | Update status or assignee, or add an internal note (Body: status new/contacted/closed/spam, assigned_to, note); 409 ENQUIRY_CONVERTED | support:reply | 1 |
+| POST | `/admin/enquiries/{enquiryId}/convert` | Convert to a client and project (Body: title, currency, language): links the existing client with the same email (any case) or phone, else creates an invited client and sends the invitation; creates a draft project; 409 ENQUIRY_ALREADY_CONVERTED, ENQUIRY_NOT_CONVERTIBLE, NOT_A_CLIENT, CONTACT_MATCHES_TWO_USERS | requests:create | 1 |
 | GET | `/admin/newsletter/subscribers` | Subscribers | support:view | 2 |
-| GET | `/admin/conversations` | All project conversations | support:view | 1 |
-| POST | `/admin/conversations/{conversationId}/messages` | Message the client or add an internal note (internal flag) | support:reply | 1 |
+| GET | `/admin/conversations` | All project and support conversations in scope (Filters: type, project, assignee, needs_reply, unread, q); each with last message, needs_reply and your unread count | support:view | 1 |
+| POST | `/admin/conversations/{conversationId}/messages` | Message the client or add an internal note (Body: body, file_ids, reply_to_id, internal); on a support conversation it counts as a ticket reply | support:reply | 1 |
 
 ### Notifications and templates
 
@@ -570,16 +605,30 @@ Finished work sent to the client. A draft is made from the request's transcript,
 
 ### Audit, settings, compliance and utilities
 
+**Audit log** is read only forever: no route changes or deletes an entry. Values were redacted when written and are redacted again on read (keys such as password, token, secret, hash, api_key; values that look like JWTs, bearer tokens, private keys or provider keys). There is no request id column, so there is no request id filter.
+
+**Settings** come from a registry (`src/config/settings-registry.ts`): each key has a type, a schema, a default, a description and a group. Unknown keys are 400 UNKNOWN_SETTING; values are checked against the key's schema (400 VALIDATION_ERROR). A change is audited with before and after values and clears the settings cache (other API processes see it within 60 s). `payments.bank_details` needs `current_password` and every active super admin is told (in-app and email, template `critical_setting_changed`); its value is shown and audited in full so a change can be checked. Keys marked `sensitive` (none yet) would be masked in responses and audit and need the password.
+
+**Integrations: secrets live only in environment variables.** The database keeps only non-secret choices (`enabled`, `mode`, `config`, last test) in the setting `integrations.<provider>`; responses list which variables are set, never their values. In Phase 1 the adapters still choose themselves from the environment; the stored mode is shown next to the effective one. Switching to live needs a super admin and `current_password`, and is refused with **409 PROVIDER_NOT_CONFIGURED** (details.missing lists unset variables) when the environment or the code cannot run the provider live.
+
+| Provider | Environment variables (secrets in bold) | Live possible today |
+|---|---|---|
+| payment | PAYMENT_PROVIDER_MODE (sandbox uses the simulator) | No: no live adapter yet |
+| email | SMTP_HOST, SMTP_PORT, **SMTP_USER**, **SMTP_PASSWORD**, SMTP_SECURE, MAIL_FROM | Yes, when SMTP_HOST is set |
+| sms | SMS_PROVIDER, **SMS_API_KEY**, SMS_SENDER_ID | No: no live adapter yet (Phase 2) |
+| whatsapp | WHATSAPP_API_URL, **WHATSAPP_ACCESS_TOKEN**, WHATSAPP_PHONE_NUMBER_ID | No: no live adapter yet (Phase 2) |
+| storage | STORAGE_DRIVER, S3_ENDPOINT, S3_REGION, S3_BUCKET, **S3_ACCESS_KEY**, **S3_SECRET_KEY** (local driver: **STORAGE_SIGNING_SECRET**) | Yes, when STORAGE_DRIVER=s3 |
+
 | Method | Path | Description | Access | Phase |
 |---|---|---|---|---|
-| GET | `/admin/audit-logs` | Search the audit log (Filters: user, action, entity, date) | audit:view | 1 |
-| GET | `/admin/audit-logs/{logId}` | One entry with before and after values | audit:view | 1 |
+| GET | `/admin/audit-logs` | Search the audit log, newest first (Filters: actor, action prefix, entity_type, entity_id, from, to in Malawi time); scope own shows your own actions | audit:view | 1 |
+| GET | `/admin/audit-logs/{logId}` | One entry with before and after values, secrets redacted again on read | audit:view | 1 |
 | GET | `/admin/audit-logs/export` | Export as CSV | audit:view | 2 |
-| GET | `/admin/settings` | All settings by category | settings:view | 1 |
-| PUT | `/admin/settings/{key}` | Change a setting | settings:edit | 1 |
-| GET | `/admin/integrations` | Integration status | settings:view | 1 |
-| PUT | `/admin/integrations/{provider}` | Configure an integration | settings:edit | 1 |
-| POST | `/admin/integrations/{provider}/test` | Test connection | settings:edit | 1 |
+| GET | `/admin/settings` | All registered settings by group, with value or default, who changed it last, and per-service patterns | settings:view | 1 |
+| PUT | `/admin/settings/{key}` | Change a setting (Body: value, current_password when the key needs it); 400 UNKNOWN_SETTING, VALIDATION_ERROR; 403 REAUTH_REQUIRED; 422 UNKNOWN_SERVICE | settings:edit | 1 |
+| GET | `/admin/integrations` | Integration status for payment, sms, whatsapp, email and storage: stored choice, effective adapter and mode, which variables are set (never values), last test | settings:view | 1 |
+| PUT | `/admin/integrations/{provider}` | Configure an integration (Body: enabled, mode, non-secret config); live needs a super admin and current_password; 409 PROVIDER_NOT_CONFIGURED | settings:edit | 1 |
+| POST | `/admin/integrations/{provider}/test` | Test connection safely: email or message only to you, never a payment; result stored and audited (200 with ok false when it fails; 409 NO_EMAIL or NO_PHONE) | settings:edit | 1 |
 | POST | `/admin/maintenance-mode` | Switch maintenance mode on or off | settings:edit | 2 |
 | GET | `/admin/legal-documents` | List legal document versions | settings:view | 2 |
 | POST | `/admin/legal-documents` | Add a new version | settings:edit | 2 |
@@ -718,7 +767,7 @@ Inbound callbacks from payment, SMS, WhatsApp and email providers, plus operatio
 
 | Method | Path | Description | Access | Phase |
 |---|---|---|---|---|
-| POST | `/webhooks/payments/{provider}` | Payment status from mobile money and card gateways (Stored in webhook_events first) | Provider signature | 1 |
+| POST | `/webhooks/payments/{provider}` | Payment status from mobile money and card gateways (Stored in webhook_events first; raw body up to 64 KB, HMAC SHA-256 signature checked in constant time, timestamps older than 5 minutes refused, event ids de-duplicated; 200 {received, event_id, outcome} for every accepted event, 401 bad or missing signature, 400 malformed event, 404 unknown or unavailable provider; an amount or currency mismatch never confirms and alerts finance staff. Phase 1: the simulator (sandbox only, X-Simulator-Signature: t=<unix>,v1=<hex HMAC of "t.body">); Airtel Money, TNM Mpamba and card adapters await provider documentation) | Provider signature | 1 |
 | POST | `/webhooks/sms/{provider}` | SMS delivery reports | Provider signature | 2 |
 | POST | `/webhooks/whatsapp` | WhatsApp delivery reports and inbound messages | Provider signature | 2 |
 | POST | `/webhooks/email/{provider}` | Bounces and complaints | Provider signature | 2 |

@@ -16,6 +16,7 @@ import { quotesRouter } from '../modules/quotes/quotes.routes.js';
 import { serviceRequestsRouter } from '../modules/service-requests/service-requests.routes.js';
 import { supportRouter } from '../modules/support/support.routes.js';
 import { uploadsRouter } from '../modules/uploads/uploads.routes.js';
+import { webhooksRouter } from '../modules/webhooks/webhooks.routes.js';
 import { workRouter } from '../modules/work/work.routes.js';
 
 /** Every module is mounted here; app.ts mounts this router under /api/v1. */
@@ -46,3 +47,5 @@ apiRouter.use(messagingRouter);
 apiRouter.use('/support', supportRouter);
 // Linguist workspace: tasks, profile and the transcript editor.
 apiRouter.use('/work', workRouter);
+// Payment provider callbacks (public, signed). Bodies arrive raw: see app.ts.
+apiRouter.use('/webhooks', webhooksRouter);

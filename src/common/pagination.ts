@@ -86,17 +86,24 @@ export function pageArgs(query: Pick<PageQuery, 'page' | 'page_size'>): {
   return { skip: (query.page - 1) * query.page_size, take: query.page_size };
 }
 
+type OrderKey<O> = Extract<keyof O, string>;
+
 /**
  * Prisma orderBy for parsed sort fields. A unique tiebreaker (default "id") is appended so
  * pages are stable when sorted values are equal.
+ *
+ * O is the model's OrderBy input (e.g. Prisma.usersOrderByWithRelationInput), given
+ * explicitly or taken from the context: every allowed sort field must then be a real field
+ * of that model, checked by tsc. (Prisma's own query methods do not catch unknown names in
+ * objects with several keys: see docs/Phase1_Status.md, "Type safety of Prisma queries".)
  */
-export function orderByArgs<F extends string>(
-  sort: readonly SortField<F>[],
-  tiebreaker: string | null = 'id',
-): Record<string, SortDirection>[] {
-  const order = sort.map(({ field, direction }) => ({ [field]: direction }));
+export function orderByArgs<O extends object>(
+  sort: readonly SortField<OrderKey<O>>[],
+  tiebreaker: OrderKey<O> | null = 'id' as OrderKey<O>,
+): O[] {
+  const order = sort.map(({ field, direction }) => ({ [field]: direction }) as O);
   if (tiebreaker && !sort.some((s) => s.field === tiebreaker)) {
-    order.push({ [tiebreaker]: 'asc' });
+    order.push({ [tiebreaker]: 'asc' } as O);
   }
   return order;
 }

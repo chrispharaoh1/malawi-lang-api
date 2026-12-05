@@ -264,81 +264,7 @@ export const messagingService = {
    */
   async send(user: AuthUser, conversationId: string, body: SendMessageBody) {
     const conversation = await loadConversation(user, conversationId);
-    const fileIds = body.file_ids;
-    const ticket = conversation.support_tickets;
-
-    if (ticket && ticket.status === 'closed') {
-      throw new AppError(409, 'TICKET_CLOSED', 'This ticket is closed; open a new ticket instead');
-    }
-    if (fileIds.length) {
-      if (conversation.conversation_type !== 'project' || !conversation.project_id) {
-        // TODO(phase-2): attachments on support conversations.
-        throw new ValidationError('This conversation does not accept attachments yet', {
-          issues: [
-            { path: 'file_ids', code: 'custom', message: 'Attachments are not supported here' },
-          ],
-        });
-      }
-      const found = await messagingRepository.findAttachableFiles(
-        fileIds,
-        user.id,
-        conversation.project_id,
-      );
-      if (found.length !== fileIds.length) {
-        const ok = new Set(found.map((f) => f.id));
-        throw new ValidationError('Some files cannot be attached', {
-          issues: fileIds
-            .map((id, i) => ({ id, i }))
-            .filter(({ id }) => !ok.has(id))
-            .map(({ i }) => ({
-              path: `file_ids.${i}`,
-              code: 'custom',
-              message:
-                'Attach your own finished uploads of kind attachment or reference from this project',
-            })),
-        });
-      }
-    }
-    if (body.reply_to_id) {
-      const replyTo = await messagingRepository.findMessageInConversation(
-        body.reply_to_id,
-        conversation.id,
-      );
-      if (!replyTo || (replyTo.message_type === 'internal' && !seesInternal(user))) {
-        throw new ValidationError('The message you reply to is not in this conversation', {
-          issues: [{ path: 'reply_to_id', code: 'custom', message: 'Message not found' }],
-        });
-      }
-    }
-
-    const message = await messagingRepository.transaction(async (tx) => {
-      if (ticket && (await messagingRepository.ticketStatus(tx, ticket.id)) === 'closed') {
-        throw new AppError(
-          409,
-          'TICKET_CLOSED',
-          'This ticket is closed; open a new ticket instead',
-        );
-      }
-      const at = new Date();
-      const created = await messagingRepository.createMessage(tx, {
-        conversationId: conversation.id,
-        senderId: user.id,
-        body: body.body,
-        replyToId: body.reply_to_id ?? null,
-        fileIds,
-        at,
-      });
-      await messagingRepository.upsertParticipant(conversation.id, user.id, at, tx);
-      if (ticket && user.userType !== 'staff')
-        await messagingRepository.reopenTicket(tx, ticket.id);
-      return created;
-    });
-
-    notificationService.notifyNewMessage({ messageId: message.id });
-    if (ticket && user.userType !== 'staff') {
-      notificationService.notifyTicket({ ticketId: ticket.id, event: 'ticket_reply' });
-    }
-    return toMessageResponse((await messagingRepository.findMessage(message.id))!);
+    return postMessage(user, conversation, body);
   },
 
   /** Marks the conversation read (and makes the user a participant if needed). */
@@ -348,3 +274,101 @@ export const messagingService = {
     return { conversation_id: conversation.id, last_read_at: row.last_read_at, unread_count: 0 };
   },
 };
+
+/**
+ * Posts a message to a conversation the caller has already been allowed to open (clients
+ * through loadConversation, staff through the admin modules' scope). The same rules for
+ * everyone: closed tickets refuse, attachments must be the sender's own finished uploads of
+ * the project, the sender becomes a participant and has read up to their message, other
+ * participants get new_message (in-app; email at most every 15 minutes per conversation).
+ * Staff may post an internal note (options.internal): staff only, no notifications, no
+ * unread counts, and it neither reopens nor answers a ticket. options.inTransaction runs
+ * in the same transaction (e.g. a ticket's first response).
+ */
+export async function postMessage(
+  user: AuthUser,
+  conversation: ConversationRow,
+  body: SendMessageBody,
+  options: {
+    internal?: boolean;
+    inTransaction?: (tx: Prisma.TransactionClient, messageId: string) => Promise<void>;
+  } = {},
+) {
+  const internal = options.internal === true;
+  if (internal && !seesInternal(user)) {
+    throw new AppError(403, 'FORBIDDEN', 'Only staff can add internal notes');
+  }
+  const fileIds = body.file_ids;
+  const ticket = conversation.support_tickets;
+
+  if (ticket && ticket.status === 'closed') {
+    throw new AppError(409, 'TICKET_CLOSED', 'This ticket is closed; open a new ticket instead');
+  }
+  if (fileIds.length) {
+    if (conversation.conversation_type !== 'project' || !conversation.project_id) {
+      // TODO(phase-2): attachments on support conversations.
+      throw new ValidationError('This conversation does not accept attachments yet', {
+        issues: [
+          { path: 'file_ids', code: 'custom', message: 'Attachments are not supported here' },
+        ],
+      });
+    }
+    const found = await messagingRepository.findAttachableFiles(
+      fileIds,
+      user.id,
+      conversation.project_id,
+    );
+    if (found.length !== fileIds.length) {
+      const ok = new Set(found.map((f) => f.id));
+      throw new ValidationError('Some files cannot be attached', {
+        issues: fileIds
+          .map((id, i) => ({ id, i }))
+          .filter(({ id }) => !ok.has(id))
+          .map(({ i }) => ({
+            path: `file_ids.${i}`,
+            code: 'custom',
+            message:
+              'Attach your own finished uploads of kind attachment or reference from this project',
+          })),
+      });
+    }
+  }
+  if (body.reply_to_id) {
+    const replyTo = await messagingRepository.findMessageInConversation(
+      body.reply_to_id,
+      conversation.id,
+    );
+    if (!replyTo || (replyTo.message_type === 'internal' && !seesInternal(user))) {
+      throw new ValidationError('The message you reply to is not in this conversation', {
+        issues: [{ path: 'reply_to_id', code: 'custom', message: 'Message not found' }],
+      });
+    }
+  }
+
+  const message = await messagingRepository.transaction(async (tx) => {
+    if (ticket && (await messagingRepository.ticketStatus(tx, ticket.id)) === 'closed') {
+      throw new AppError(409, 'TICKET_CLOSED', 'This ticket is closed; open a new ticket instead');
+    }
+    const at = new Date();
+    const created = await messagingRepository.createMessage(tx, {
+      conversationId: conversation.id,
+      senderId: user.id,
+      body: body.body,
+      replyToId: body.reply_to_id ?? null,
+      fileIds,
+      at,
+      messageType: internal ? 'internal' : 'user',
+    });
+    await messagingRepository.upsertParticipant(conversation.id, user.id, at, tx);
+    if (ticket && user.userType !== 'staff') await messagingRepository.reopenTicket(tx, ticket.id);
+    if (options.inTransaction) await options.inTransaction(tx, created.id);
+    return created;
+  });
+
+  // notifyNewMessage ignores internal notes.
+  notificationService.notifyNewMessage({ messageId: message.id });
+  if (ticket && user.userType !== 'staff') {
+    notificationService.notifyTicket({ ticketId: ticket.id, event: 'ticket_reply' });
+  }
+  return toMessageResponse((await messagingRepository.findMessage(message.id))!);
+}

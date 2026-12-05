@@ -1,7 +1,9 @@
 import type { Job, PgBoss } from 'pg-boss';
 import { logger } from '../lib/logger.js';
 import { analyseMedia } from './processors/analyse-media.js';
+import { fileRetention } from './processors/file-retention.js';
 import { housekeeping } from './processors/housekeeping.js';
+import { storeInvoicePdf } from '../modules/invoices/invoices.service.js';
 import { paymentPoll } from './processors/payment-poll.js';
 import { sendEmail } from './processors/send-email.js';
 import { sendSms } from './processors/send-sms.js';
@@ -25,8 +27,11 @@ const PROCESSORS: { [N in QueueName]: Processor<N> } = {
   'send-sms': (data: DeliveryJobData, attempt) => sendSms(data, attempt),
   'send-whatsapp': (data: DeliveryJobData, attempt) => sendWhatsapp(data, attempt),
   'analyse-media': (data) => analyseMedia(data),
+  // Throws on failure, so pg-boss retries with backoff.
+  'invoice-pdf': (data) => storeInvoicePdf(data.invoiceId),
   'payment-poll': () => paymentPoll(),
   housekeeping: () => housekeeping(),
+  'file-retention': () => fileRetention(),
 };
 
 /** Runs one job; logs the queue, job id and duration only (never the data). */

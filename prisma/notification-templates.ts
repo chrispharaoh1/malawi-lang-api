@@ -252,6 +252,57 @@ const CONTENT: Record<EventKey, { subject: string; email: string; inApp: string;
     inApp: 'Payment {{payment_reference}} was not completed: {{reason}}',
     sms: 'Payment {{payment_reference}} ({{amount}} {{currency}}) was not completed. Please try again.',
   },
+  payment_proof_rejected: {
+    subject: 'We could not accept your bank transfer proof',
+    email:
+      p('Hi {{name}},') +
+      p(
+        'We could not accept the proof you sent for payment {{payment_reference}} ({{amount}} {{currency}}, invoice {{invoice_reference}}).',
+      ) +
+      p('Reason: {{reason}}') +
+      p('The payment is still open: please upload a clearer or corrected proof.') +
+      button('payment_link', 'Upload a new proof') +
+      signOff,
+    inApp: 'Your proof for {{payment_reference}} was not accepted: {{reason}}',
+    sms: 'Your bank transfer proof for {{payment_reference}} was not accepted. Please upload a new one.',
+  },
+  invoice_sent: {
+    subject: 'Invoice {{invoice_reference}} for {{project_reference}}',
+    email:
+      p('Hi {{name}},') +
+      p(
+        'Here is invoice {{invoice_reference}} for your project {{project_reference}}, {{project_title}}: {{amount}} {{currency}}, due on {{due_date}}.',
+      ) +
+      button('invoice_link', 'View and pay the invoice') +
+      button('pdf_link', 'Download the PDF') +
+      signOff,
+    inApp: 'Invoice {{invoice_reference}}: {{amount}} {{currency}}, due {{due_date}}.',
+    sms: 'Invoice {{invoice_reference}}: {{amount}} {{currency}}, due {{due_date}}.',
+  },
+  payment_amount_mismatch: {
+    subject: 'Check payment {{payment_reference}}: amount does not match',
+    email:
+      p('Hi {{name}},') +
+      p(
+        '{{provider}} reported {{reported_amount}} for payment {{payment_reference}} (invoice {{invoice_reference}}), but {{expected_amount}} was expected. The payment was NOT confirmed.',
+      ) +
+      p('Check the payment with the provider before confirming it by hand.') +
+      button('payment_link', 'Open the payment'),
+    inApp:
+      'Payment {{payment_reference}}: {{provider}} reported {{reported_amount}}, expected {{expected_amount}}. Not confirmed; please check.',
+    sms: 'Payment {{payment_reference}}: amount does not match. Not confirmed; please check.',
+  },
+  task_overdue: {
+    subject: 'Task {{task_reference}} is overdue',
+    email:
+      p('Hi {{name}},') +
+      p(
+        'Task {{task_reference}} ({{task_type}}) for {{request_reference}}, {{service_name}}, assigned to {{assignee_name}}, was due on {{due_at}} and is not submitted yet.',
+      ) +
+      button('task_link', 'Open the task') +
+      signOff,
+    inApp: 'Task {{task_reference}} ({{request_reference}}) was due on {{due_at}} and is overdue.',
+  },
   payment_proof_submitted: {
     subject: 'Bank transfer proof for {{payment_reference}}',
     email:
@@ -323,6 +374,19 @@ const CONTENT: Record<EventKey, { subject: string; email: string; inApp: string;
       p('{{client_name}} replied on ticket {{ticket_reference}} (<strong>{{subject}}</strong>).') +
       button('ticket_link', 'Open the ticket'),
     inApp: '{{client_name}} replied on ticket {{ticket_reference}}.',
+  },
+  critical_setting_changed: {
+    subject: 'Setting changed: {{setting_key}}',
+    email:
+      p('Hi {{name}},') +
+      p(
+        '{{changed_by}} changed the setting <strong>{{setting_key}}</strong> ({{setting_description}}) on {{changed_at}}.',
+      ) +
+      p(
+        'If you did not expect this change, check it now: the before and after values are in the audit log.',
+      ) +
+      button('settings_link', 'Open the audit log'),
+    inApp: '{{changed_by}} changed {{setting_key}}. Check the audit log if you did not expect it.',
   },
 };
 

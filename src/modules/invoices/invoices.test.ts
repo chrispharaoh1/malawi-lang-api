@@ -1,5 +1,6 @@
+import { createHash } from 'node:crypto';
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { expectError } from '../../../tests/helpers/auth.js';
 import {
   createPromo,
@@ -17,9 +18,13 @@ import {
   verifyEmail,
   type Client,
 } from '../../../tests/helpers/projects.js';
+import { clearSetting, setSetting } from '../../../tests/helpers/linguists.js';
 import { auditCount } from '../../../tests/helpers/staff.js';
 import { app } from '../../app.js';
+import { clearTestJobs, testJobs } from '../../jobs/queues.js';
 import { prisma } from '../../lib/prisma.js';
+import { storage } from '../../lib/storage.js';
+import { storeInvoicePdf } from './invoices.service.js';
 
 const api = request(app);
 
@@ -251,5 +256,84 @@ describe('promo codes', () => {
     );
     expect(pay.status, JSON.stringify(pay.body)).toBe(201);
     expectError(await applyPromo(owner, invoiceId, promo.code), 409, 'PROMO_NOT_ALLOWED');
+  });
+});
+
+describe('frozen invoice PDF', () => {
+  const download = (client: Client, invoiceId: string) =>
+    api.get(`/api/v1/invoices/${invoiceId}/pdf`).set(client.auth).buffer(true).parse(binaryParser);
+
+  it('stores the PDF at issue and serves that copy, even after business settings change', async () => {
+    const { invoiceId, projectId } = await invoicedProject(owner, serviceCode);
+    const invoice = await prisma.invoices.findUniqueOrThrow({
+      where: { id: invoiceId },
+      select: { pdf_file_id: true, billing_snapshot: true },
+    });
+    expect(invoice.pdf_file_id).not.toBeNull();
+    // Our details at issue are in the snapshot, not in bill_to.
+    expect(invoice.billing_snapshot).toMatchObject({
+      issuer: { business_name: expect.any(String) },
+    });
+    const detail = await api.get(`/api/v1/invoices/${invoiceId}`).set(owner.auth);
+    expect(detail.body.bill_to).not.toHaveProperty('issuer');
+
+    const file = await prisma.files.findUniqueOrThrow({
+      where: { id: invoice.pdf_file_id! },
+      select: { project_id: true, uploaded_by: true, kind: true, checksum_sha256: true },
+    });
+    expect(file).toMatchObject({ project_id: null, uploaded_by: null, kind: 'asset' });
+
+    const first = await download(owner, invoiceId);
+    expect(first.status).toBe(200);
+    expect(
+      createHash('sha256')
+        .update(first.body as Buffer)
+        .digest('hex'),
+    ).toBe(file.checksum_sha256);
+
+    await setSetting('business.name', `Renamed Business ${Date.now()}`);
+    try {
+      const second = await download(owner, invoiceId);
+      expect(second.status).toBe(200);
+      expect(Buffer.compare(second.body as Buffer, first.body as Buffer)).toBe(0);
+    } finally {
+      await clearSetting('business.name');
+    }
+
+    // Not an extra file in the client's project file list.
+    const files = await api.get(`/api/v1/projects/${projectId}/files`).set(owner.auth);
+    expect(files.status, JSON.stringify(files.body)).toBe(200);
+    expect((files.body.results as { id: string }[]).map((f) => f.id)).not.toContain(
+      invoice.pdf_file_id,
+    );
+  });
+
+  it('queues a retry job when the first render fails, and the job stores it', async () => {
+    const spy = vi
+      .spyOn(storage(), 'putObject')
+      .mockRejectedValueOnce(new Error('storage unavailable'));
+    clearTestJobs();
+    let invoiceId: string;
+    try {
+      ({ invoiceId } = await invoicedProject(owner, serviceCode));
+    } finally {
+      spy.mockRestore();
+    }
+    expect(
+      (
+        await prisma.invoices.findUniqueOrThrow({
+          where: { id: invoiceId },
+          select: { pdf_file_id: true },
+        })
+      ).pdf_file_id,
+    ).toBeNull();
+    const job = testJobs().find((j) => j.name === 'invoice-pdf');
+    expect(job?.data).toEqual({ invoiceId });
+
+    // The job (pg-boss retries it on failure) stores the copy; running it again changes nothing.
+    const key = await storeInvoicePdf(invoiceId);
+    expect(key).toMatch(new RegExp(`^invoices/${invoiceId}/`));
+    expect(await storeInvoicePdf(invoiceId)).toBe(key);
+    expect((await download(owner, invoiceId)).status).toBe(200);
   });
 });

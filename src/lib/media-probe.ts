@@ -1,10 +1,26 @@
 import { execFile } from 'node:child_process';
+import { basename, dirname, join } from 'node:path';
+import { env } from '../config/env.js';
 import { logger } from './logger.js';
 
 /*
  * Reads duration, sample rate and channels with ffprobe (part of FFmpeg), if it is installed.
  * When it is not, probing is skipped and one warning is logged per process.
+ * Which ffprobe: FFPROBE_PATH, else the ffprobe next to FFMPEG_PATH (as the waveform code uses
+ * ffmpeg), else "ffprobe" on the PATH.
  */
+
+/** The ffprobe to run, from the media settings (exported for tests). */
+export function ffprobeBinary(
+  paths: { FFPROBE_PATH?: string; FFMPEG_PATH?: string } = env,
+): string {
+  if (paths.FFPROBE_PATH) return paths.FFPROBE_PATH;
+  if (paths.FFMPEG_PATH) {
+    const exe = /\.exe$/i.test(basename(paths.FFMPEG_PATH)) ? '.exe' : '';
+    return join(dirname(paths.FFMPEG_PATH), `ffprobe${exe}`);
+  }
+  return 'ffprobe';
+}
 
 export interface MediaInfo {
   durationSeconds: number | null;
@@ -21,8 +37,11 @@ export interface MediaProbe {
 
 function run(args: string[]): Promise<string> {
   return new Promise((resolve, reject) => {
-    execFile('ffprobe', args, { timeout: 120_000, maxBuffer: 4 * 1024 * 1024 }, (err, stdout) =>
-      err ? reject(new Error(err.message)) : resolve(stdout),
+    execFile(
+      ffprobeBinary(),
+      args,
+      { timeout: 120_000, maxBuffer: 4 * 1024 * 1024 },
+      (err, stdout) => (err ? reject(new Error(err.message)) : resolve(stdout)),
     );
   });
 }
@@ -38,7 +57,7 @@ async function ffprobeAvailable(): Promise<boolean> {
     available = false;
     logger.warn(
       { event: 'media.ffprobe_missing' },
-      'ffprobe is not installed: duration and audio details are not analysed',
+      'ffprobe was not found (FFPROBE_PATH, FFMPEG_PATH or the PATH): durations are not measured',
     );
   }
   return available;

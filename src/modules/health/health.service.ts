@@ -1,5 +1,8 @@
 import { readFileSync } from 'node:fs';
+import { env } from '../../config/env.js';
+import { pingQueue } from '../../jobs/queues.js';
 import { getRedis } from '../../lib/redis.js';
+import { storage } from '../../lib/storage.js';
 import { healthRepository } from './health.repository.js';
 import type {
   DependencyStatus,
@@ -46,13 +49,17 @@ export const healthService = {
   },
 
   async readiness(): Promise<ReadinessResponse> {
-    const [database, redis] = await Promise.all([
+    const [database, redis, queue, files] = await Promise.all([
       check(() => healthRepository.pingDatabase()),
       checkRedis(),
+      withTimeout(pingQueue(), CHECK_TIMEOUT_MS).catch(() => 'down' as const),
+      // A missing object answers null: storage is reachable.
+      check(() => storage().headObject('health/ready-probe')),
     ]);
     // A dependency that is not configured does not make the API unready.
-    const ready = database === 'up' && redis !== 'down';
-    return { status: ready ? 'ready' : 'not_ready', checks: { database, redis } };
+    const checks = { database, redis, queue, storage: files };
+    const ready = Object.values(checks).every((s) => s !== 'down');
+    return { status: ready ? 'ready' : 'not_ready', checks };
   },
 
   version(): VersionResponse {
@@ -61,7 +68,13 @@ export const healthService = {
         name: string;
         version: string;
       };
-      versionInfo = { name: pkg.name, version: pkg.version, api_version: 'v1' };
+      versionInfo = {
+        name: pkg.name,
+        // Set by the deployment (APP_VERSION, GIT_COMMIT); package.json otherwise.
+        version: env.APP_VERSION ?? pkg.version,
+        commit: env.GIT_COMMIT ?? null,
+        api_version: 'v1',
+      };
     }
     return versionInfo;
   },

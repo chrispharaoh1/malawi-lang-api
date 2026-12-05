@@ -17,6 +17,7 @@
  *    background, catch every error and log it without personal data.
  */
 import { env } from '../config/env.js';
+import { formatDate } from '../common/dates.js';
 import { formatMoney } from '../common/money.js';
 import { enqueue, QUEUES, type QueueName } from '../jobs/queues.js';
 import { logger } from '../lib/logger.js';
@@ -450,6 +451,74 @@ export const notificationService = {
     });
   },
 
+  /** Alerts finance staff: a provider reported a different amount; nothing was confirmed. */
+  notifyPaymentAmountMismatch(input: {
+    paymentId: string;
+    provider: string;
+    expected: string;
+    reported: string;
+  }) {
+    inBackground('payment_amount_mismatch', async () => {
+      const payment = await notificationRepository.findPayment(input.paymentId);
+      if (!payment) return;
+      await notifyStaff({
+        permission: staffAlert('payment_amount_mismatch'),
+        eventKey: 'payment_amount_mismatch',
+        data: {
+          payment_reference: payment.reference,
+          invoice_reference: payment.invoices.reference,
+          provider: input.provider,
+          expected_amount: input.expected,
+          reported_amount: input.reported,
+          payment_link: appLink(`/admin/payments/${payment.id}`),
+        },
+        entity: { type: 'payment', id: payment.id },
+      });
+    });
+  },
+
+  /**
+   * Overdue task (housekeeping job): the assignee and whoever assigned it. Awaited by the job,
+   * so a failure is counted there. Returns how many people were notified.
+   */
+  async notifyTaskOverdue(input: {
+    taskId: string;
+    assigneeId: string;
+    assignedById: string | null;
+  }): Promise<number> {
+    const task = await notificationRepository.findTaskForMessage(input.taskId);
+    if (!task?.due_at) return 0;
+    const [assigneeType, assigneeName] = await Promise.all([
+      notificationRepository.userType(input.assigneeId),
+      notificationRepository.userName(input.assigneeId),
+    ]);
+    const data = {
+      ...taskMessageData(task),
+      due_at: formatDateTime(task.due_at),
+      assignee_name: assigneeName ?? 'the assignee',
+    };
+    const entity = { type: 'task', id: task.id };
+    await notify({
+      userId: input.assigneeId,
+      eventKey: 'task_overdue',
+      data: {
+        ...data,
+        task_link: appLink(
+          assigneeType === 'linguist' ? `/workspace/tasks/${task.id}` : `/admin/tasks/${task.id}`,
+        ),
+      },
+      entity,
+    });
+    if (!input.assignedById || input.assignedById === input.assigneeId) return 1;
+    await notify({
+      userId: input.assignedById,
+      eventKey: 'task_overdue',
+      data: { ...data, task_link: appLink(`/admin/tasks/${task.id}`) },
+      entity,
+    });
+    return 2;
+  },
+
   /** Tells the client a payment did not go through. */
   notifyPaymentFailed(input: { paymentId: string }) {
     inBackground('payment_failed', async () => {
@@ -467,6 +536,50 @@ export const notificationService = {
           invoice_link: appLink(`/invoices/${payment.invoices.id}`),
         },
         entity: { type: 'payment', id: payment.id },
+      });
+    });
+  },
+
+  /** Tells the client finance staff did not accept a bank transfer proof. */
+  notifyPaymentProofRejected(input: { paymentId: string; reason: string }) {
+    inBackground('payment_proof_rejected', async () => {
+      const payment = await notificationRepository.findPayment(input.paymentId);
+      if (!payment) return;
+      await notify({
+        userId: payment.client_user_id,
+        eventKey: 'payment_proof_rejected',
+        data: {
+          payment_reference: payment.reference,
+          invoice_reference: payment.invoices.reference,
+          amount: formatMoney(payment.amount),
+          currency: payment.currency,
+          reason: input.reason,
+          payment_link: appLink(`/payments/${payment.id}`),
+        },
+        entity: { type: 'payment', id: payment.id },
+      });
+    });
+  },
+
+  /** Sends an invoice to its client (staff "send"; the PDF link opens GET /invoices/{id}/pdf). */
+  notifyInvoiceSent(input: { invoiceId: string }) {
+    inBackground('invoice_sent', async () => {
+      const invoice = await notificationRepository.findInvoice(input.invoiceId);
+      if (!invoice) return;
+      await notify({
+        userId: invoice.client_user_id,
+        eventKey: 'invoice_sent',
+        data: {
+          invoice_reference: invoice.reference,
+          project_reference: invoice.projects.reference,
+          project_title: invoice.projects.title,
+          amount: formatMoney(invoice.total.minus(invoice.amount_paid)),
+          currency: invoice.currency,
+          due_date: invoice.due_at ? formatDate(invoice.due_at) : '',
+          invoice_link: appLink(`/invoices/${invoice.id}`),
+          pdf_link: appLink(`/invoices/${invoice.id}/pdf`),
+        },
+        entity: { type: 'invoice', id: invoice.id },
       });
     });
   },
@@ -752,6 +865,43 @@ export const notificationService = {
         },
         entity: { type: 'ticket', id: ticket.id },
       });
+    });
+  },
+
+  /**
+   * Tells every active super admin (in-app and email) that an important setting changed
+   * (settings registry: alertSuperAdmins). The values are not in the message; they are in the
+   * audit log entry the link opens.
+   */
+  notifyCriticalSettingChanged(input: {
+    key: string;
+    description: string;
+    changedById: string;
+    /** settings.id, to link to its audit entries. */
+    settingId: string;
+    changedAt: Date;
+  }) {
+    inBackground('critical_setting_changed', async () => {
+      const [ids, changedBy] = await Promise.all([
+        notificationRepository.activeSuperAdmins(),
+        notificationRepository.userName(input.changedById),
+      ]);
+      for (const userId of ids) {
+        await notify({
+          userId,
+          eventKey: 'critical_setting_changed',
+          data: {
+            setting_key: input.key,
+            setting_description: input.description,
+            changed_by: changedBy ?? 'A staff member',
+            changed_at: formatDateTime(input.changedAt),
+            settings_link: appLink(
+              `/admin/audit-logs?entity_type=setting&entity_id=${input.settingId}`,
+            ),
+          },
+          entity: null,
+        });
+      }
     });
   },
 

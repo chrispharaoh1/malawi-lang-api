@@ -1,0 +1,156 @@
+# Phase 1 backend status
+
+As of 2026-12-05 (Prompt 16, webhooks, hardening and Phase 1 close-out).
+
+## What exists
+
+**Endpoints.** `docs/API_Endpoints.md` lists 502 endpoints:
+
+| Phase | Endpoints | Registered |
+|-------|-----------|------------|
+| 1 (MVP) | 303 | 303 (0 missing) |
+| 2 (finance and team features) | 172 | not built |
+| 3 (AI) | 12 | not built |
+| 4 (partner API) | 15 | not built |
+
+`tests/integration/spec-conformance.test.ts` fails when a Phase 1 row is not registered, or
+when a route exists that the spec does not list (or lists for a later phase).
+`tests/integration/access-sweep.test.ts` calls every `/api/v1` route outside the public
+allow-list: no token is 401; a client on `/admin` and `/work` is 403 (or a documented 404); a
+linguist on `/admin` is 403; staff without permissions on `/admin` is 403.
+
+**Modules** (`src/modules`): auth, me, projects, service-requests, uploads, files, quotes,
+invoices, payments, deliverables, messaging, notifications, support, public (website, forms,
+public uploads), work (linguist tasks, transcript and subtitle editors), webhooks, health; admin:
+dashboard, users, roles, clients, linguists, projects, requests, tasks, quotes, deliverables,
+finance, pricing, support, tags and notes, audit, settings, integrations, CMS, voice artists.
+
+**Background jobs** (pg-boss, started in the API process):
+
+| Job | When | What |
+|-----|------|------|
+| send-email, send-sms, send-whatsapp | per notification | Deliveries, 5 retries with backoff |
+| analyse-media | after each upload | Checksum, duration, sample rate (ffprobe) |
+| invoice-pdf | when an invoice PDF could not be stored at issue | Renders and stores it; 5 retries with backoff |
+| payment-poll | every 30 seconds | Asks providers about pending payments |
+| housekeeping | hourly at :07 | Quotes expired; invoices overdue; stale uploads failed; unused public attachments removed; delivered deliverables auto-approved (`deliverables.auto_complete_at`); overdue task alerts (once per deadline, to the assignee and the assigner); sessions and one-time tokens removed 30 days after expiry, revocation or use |
+| file-retention | daily 02:30 Malawi time | See "File retention" |
+
+**File retention.** Source media are kept `files.retention_source_days` (default 90) after the
+project is completed; deliverables `files.retention_deliverable_days` (default 365) after
+approval. The job is a dry run unless `files.retention_delete_enabled` is true; it then deletes
+the storage object and sets `files.deleted_at` (the row stays). Files of a project with an open
+billing or delivery ticket, an open revision, an unpaid invoice, a pending payment or a refund not
+yet processed are never removed. Every run writes one audit entry
+(`files.retention_dry_run` or `files.retention_delete`) with counts and file ids.
+
+**Invoice PDFs.** An issued invoice's PDF is rendered once at issue and stored (files row of
+kind `asset` with no project, so it never appears in a project's file list; linked by
+`invoices.pdf_file_id`; storage prefix `invoices/`). Downloads serve that stored copy. If the
+render fails at issue, the `invoice-pdf` job retries; rendering at the first download is only a
+last resort. Bill-to and our business name come from the invoice's billing snapshot
+(`billing_snapshot.issuer`), not live settings. The stored copy shows the invoice as issued;
+payments are shown on receipts.
+
+**Demo data.** `npm run db:seed:demo` (refuses production): accounts per role, projects in each
+state. See `docs/DEMO_ACCOUNTS.md`.
+
+## Deferred work: TODO(phase-N) markers by module
+
+| Module | Phase 2 | Phase 3 | Phase 4 |
+|--------|---------|---------|---------|
+| admin/audit | 1 | | |
+| admin/clients | 2 | | |
+| admin/cms | 3 | | |
+| admin/finance | 2 | | |
+| admin/linguists | 2 | | |
+| admin/pricing | 1 | | |
+| admin/requests | 2 | | |
+| admin/settings | 1 | | |
+| admin/support | 1 | | |
+| admin/tasks | 2 | | |
+| admin/users | 2 | | |
+| auth | 3 | | |
+| deliverables | 1 | | |
+| files | 1 | | |
+| invoices | 1 | | |
+| lib (adapters) | 2 | | |
+| me | 5 | | |
+| messaging | 2 | | |
+| middleware | | | 1 |
+| notifications | 1 | | |
+| payments | 2 | | |
+| projects | 1 | | |
+| public | 2 | | |
+| service-requests | 1 | | |
+| services | 1 | | |
+| support | 2 | | |
+| webhooks | 1 (SMS, WhatsApp, email webhooks) | | |
+| work | 3 | 1 | |
+
+Phase 3 (AI, 12 endpoints) and Phase 4 (partner API, 15 endpoints) have no module yet; the
+markers above are only where a Phase 1 module will connect to them.
+
+## Known limitations
+
+- **Virus scanner:** none yet. Uploaded files stay `scan_status = pending`; staff-generated
+  files (deliverables, invoice PDFs) are marked clean. `TODO(launch)` in
+  `src/modules/admin/cms/cms.service.ts`.
+- **Real payment providers:** only the simulator is complete (sandbox only). The Airtel Money,
+  TNM Mpamba and card gateway adapters (polling and webhooks) are placeholders with
+  `TODO(launch)` notes describing what their documentation must give.
+- **SMS and WhatsApp:** development adapters only (log a masked number, send nothing).
+- **Chichewa translations:** user-facing texts and templates are English, with every text
+  waiting for a translation listed in `docs/translations-todo.md`.
+- **Rate limits** use the in-memory store: counts are per process and reset on restart. Use a
+  Redis store before running several API instances.
+- **Retention notice:** TODO: notify clients 14 days before their files are removed.
+- **npm audit** (production dependencies): 4 high findings, all in the Prisma CLI's config
+  loader (`@prisma/config` via `deepmerge-ts` and `effect`); the fix is Prisma 7 (a major
+  upgrade, not done). They affect loading `prisma.config`, not request handling.
+
+## Type safety of Prisma queries
+
+`tsc` does not check every property name in Prisma query arguments. Prisma's query methods are
+generic, for example `findMany<T extends Args>(args: SelectSubset<T, Args>)`: TypeScript infers
+`T` from the object you pass and only checks that it is assignable. An object literal assigned to
+an inferred type parameter gets no excess-property check, so a wrong name in a nested object with
+two or more keys compiles (`where`, `data`, `select`, `orderBy`, relation filters). A nested
+object with a single wrong key is still caught, by the "no properties in common" rule. A wrong
+name in a conditional spread (`...(x && { wrong: 1 })`) is never caught.
+
+Real cases found here: the super-admin relation filter in users (`activeSuperAdmins`), and
+during this prompt an `orderBy` on `audit_logs.created_at` (the column is `occurred_at`). Prisma
+rejects such queries at run time, but in background work the error is only logged.
+
+What the code now does:
+
+- Sort lists are typed against their model: `orderByArgs<Prisma.XOrderByWithRelationInput>()`
+  (all 35 lists were checked by adding a bogus field to each one; every one failed to compile).
+- Query fragments built separately use `satisfies Prisma.XWhereInput` (or `...Input`), which
+  does check names.
+- Data objects are built with property assignments, not conditional spreads.
+- `tests/setup/prisma-guard.ts` fails any test during which Prisma rejected a query because of
+  an unknown field or argument, even when the error was caught and only logged.
+
+## Launch checklist
+
+1. Environment: `NODE_ENV=production`; strong, different `JWT_ACCESS_SECRET` and
+   `JWT_REFRESH_SECRET`; `STORAGE_DRIVER=s3` with its bucket and keys; `CORS_ORIGINS` set to
+   the real website origins; `PAYMENT_PROVIDER_MODE=live`; `TRUST_PROXY` matching the proxies in
+   front; `APP_VERSION` and `GIT_COMMIT` from the build. The API refuses to start with weak or
+   default secrets, local storage, the simulator, or `*`/localhost origins.
+2. Payment providers: build the Airtel Money, TNM Mpamba and card adapters (status polling and
+   webhook signature) from their documentation; test in their sandboxes.
+3. SMS and WhatsApp: choose providers and build the live adapters.
+4. Virus scanning of uploads before staff or clients can open them.
+5. Real prices, tax rate, exchange rate and website texts (replace the demo seed's
+   placeholders); do not run `db:seed:demo` on the live database.
+6. Chichewa translations from `docs/translations-todo.md`.
+7. Retention: review `files.retention_source_days` and `files.retention_deliverable_days`,
+   read the dry-run audit entries, build the 14-day client notice, then set
+   `files.retention_delete_enabled` to true.
+8. Restrict `/health/ready` to the internal network at the proxy.
+9. Redis store for rate limits if more than one API instance runs.
+10. Backups of PostgreSQL and the storage bucket, with a tested restore.
+11. Review the npm audit findings (Prisma 7 upgrade).

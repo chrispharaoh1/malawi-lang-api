@@ -291,13 +291,15 @@ export const messagingRepository = {
       replyToId: string | null;
       fileIds: readonly string[];
       at: Date;
+      /** "internal": a staff note, never shown to clients or linguists. */
+      messageType?: 'user' | 'internal';
     },
   ) {
     const message = await tx.messages.create({
       data: {
         conversation_id: data.conversationId,
         sender_id: data.senderId,
-        message_type: 'user',
+        message_type: data.messageType ?? 'user',
         channel: 'portal',
         body: data.body,
         reply_to_id: data.replyToId,
@@ -311,10 +313,13 @@ export const messagingRepository = {
         data: data.fileIds.map((file_id) => ({ message_id: message.id, file_id })),
       });
     }
-    await tx.conversations.update({
-      where: { id: data.conversationId },
-      data: { last_message_at: data.at, updated_at: data.at },
-    });
+    // An internal note is not conversation activity for clients (list order, previews).
+    if (data.messageType !== 'internal') {
+      await tx.conversations.update({
+        where: { id: data.conversationId },
+        data: { last_message_at: data.at, updated_at: data.at },
+      });
+    }
     return message;
   },
 

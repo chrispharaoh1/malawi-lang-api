@@ -20,7 +20,8 @@ export function balanceOf(invoice: { total: Decimal; amount_paid: Decimal }): De
 /** Billing snapshot without internal keys (tax_rate_percent is shown on its own). */
 function billTo(snapshot: unknown): Record<string, unknown> {
   if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) return {};
-  const { tax_rate_percent: _rate, ...rest } = snapshot as Record<string, unknown>;
+  // tax_rate_percent and issuer (our own details at issue, for the PDF) are not the client.
+  const { tax_rate_percent: _rate, issuer: _issuer, ...rest } = snapshot as Record<string, unknown>;
   return rest;
 }
 

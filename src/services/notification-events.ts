@@ -106,6 +106,57 @@ export const NOTIFICATION_EVENTS = {
       'invoice_link',
     ],
   },
+  payment_proof_rejected: {
+    audience: 'client',
+    title: 'Bank transfer proof not accepted',
+    variables: [
+      'payment_reference',
+      'invoice_reference',
+      'amount',
+      'currency',
+      'reason',
+      'payment_link',
+    ],
+  },
+  invoice_sent: {
+    audience: 'client',
+    title: 'New invoice',
+    variables: [
+      'invoice_reference',
+      'project_reference',
+      'project_title',
+      'amount',
+      'currency',
+      'due_date',
+      'invoice_link',
+      'pdf_link',
+    ],
+  },
+  payment_amount_mismatch: {
+    audience: 'staff',
+    title: 'Payment amount does not match',
+    variables: [
+      'payment_reference',
+      'invoice_reference',
+      'provider',
+      'expected_amount',
+      'reported_amount',
+      'payment_link',
+    ],
+  },
+  task_overdue: {
+    audience: 'any',
+    title: 'A task is overdue',
+    variables: [
+      'task_reference',
+      'task_type',
+      'request_reference',
+      'service_name',
+      'due_at',
+      'assignee_name',
+      'task_link',
+    ],
+  },
   payment_proof_submitted: {
     audience: 'staff',
     title: 'Bank transfer proof to review',
@@ -161,6 +212,12 @@ export const NOTIFICATION_EVENTS = {
     audience: 'staff',
     title: 'Reply on a support ticket',
     variables: ['ticket_reference', 'subject', 'client_name', 'ticket_link'],
+  },
+  /** To every active super admin when a setting marked alertSuperAdmins changes. */
+  critical_setting_changed: {
+    audience: 'staff',
+    title: 'An important setting was changed',
+    variables: ['setting_key', 'setting_description', 'changed_by', 'changed_at', 'settings_link'],
   },
   quote_sent: {
     audience: 'client',
@@ -250,6 +307,7 @@ export const STAFF_ALERT_PERMISSIONS = {
   quote_expired: 'quotes:create',
   payment_confirmed_staff: 'finance:view',
   payment_proof_submitted: 'finance:confirm_payment',
+  payment_amount_mismatch: 'finance:confirm_payment',
   deliverable_approved: 'tasks:assign',
   revision_requested: 'tasks:assign',
   ticket_created: 'support:view',

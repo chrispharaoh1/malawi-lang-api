@@ -2,6 +2,7 @@ import type { RequestHandler } from 'express';
 import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 import { RateLimitError } from '../common/errors.js';
 import { isTest } from '../config/env.js';
+import { RATE_LIMITS } from '../config/rate-limits.js';
 
 interface LimiterOptions {
   /** Requests allowed per window. */
@@ -9,6 +10,8 @@ interface LimiterOptions {
   windowMs: number;
   /** Count per signed-in user instead of per IP (put the limiter after authenticate). */
   perUser?: boolean;
+  /** Count per account: the "email" of the JSON body (lower-cased); per IP without one. */
+  perAccount?: boolean;
   /** Limiters are off under NODE_ENV=test unless this is set (used by the limiter's own test). */
   enabledInTests?: boolean;
 }
@@ -27,62 +30,54 @@ export function createRateLimiter(options: LimiterOptions): RequestHandler {
     standardHeaders: 'draft-8',
     legacyHeaders: false,
     skip: () => isTest && !options.enabledInTests,
-    keyGenerator: (req) =>
-      options.perUser && req.user ? `user:${req.user.id}` : ipKeyGenerator(req.ip ?? 'unknown'),
+    keyGenerator: (req) => {
+      if (options.perUser && req.user) return `user:${req.user.id}`;
+      const email = (req.body as { email?: unknown } | undefined)?.email;
+      if (options.perAccount && typeof email === 'string' && email.trim()) {
+        return `account:${email.trim().toLowerCase().slice(0, 254)}`;
+      }
+      return ipKeyGenerator(req.ip ?? 'unknown');
+    },
     handler: (_req, _res, next) => {
       next(new RateLimitError());
     },
   });
 }
 
-const MINUTE = 60_000;
+/** Limits: src/config/rate-limits.ts. */
+const L = RATE_LIMITS;
 
-/** 10 sign-in attempts per minute per IP (login and Google). */
-export const signInLimiter = createRateLimiter({ limit: 10, windowMs: MINUTE });
-
-/** 5 per minute per IP: register and password-forgot. */
-export const registerLimiter = createRateLimiter({ limit: 5, windowMs: MINUTE });
-export const passwordForgotLimiter = createRateLimiter({ limit: 5, windowMs: MINUTE });
-
-/**
- * 5 per minute per IP across the public form POSTs (enquiries, quote requests, auditions,
- * casting). Also on in tests, so the limit itself can be tested; tests send a different
- * X-Forwarded-For per request.
- */
-export const publicFormLimiter = createRateLimiter({
-  limit: 5,
-  windowMs: MINUTE,
-  enabledInTests: true,
+export const signInLimiter = createRateLimiter(L.signIn);
+export const signInAccountLimiter = createRateLimiter({ ...L.signInPerAccount, perAccount: true });
+export const registerLimiter = createRateLimiter(L.register);
+export const passwordForgotLimiter = createRateLimiter(L.passwordForgot);
+export const passwordForgotAccountLimiter = createRateLimiter({
+  ...L.passwordForgotPerAccount,
+  perAccount: true,
 });
-
-/** 5 per minute per IP: POST /public/uploads (separate from the form limit). */
-export const publicUploadLimiter = createRateLimiter({
-  limit: 5,
-  windowMs: MINUTE,
-  enabledInTests: true,
-});
-
-/** 3 verification emails per 15 minutes per user. */
+export const passwordResetLimiter = createRateLimiter(L.passwordReset);
+export const verifyEmailLimiter = createRateLimiter(L.verifyEmail);
 export const resendVerificationLimiter = createRateLimiter({
-  limit: 3,
-  windowMs: 15 * MINUTE,
+  ...L.resendVerification,
   perUser: true,
 });
-
-/** 5 custom quote requests per minute per user (POST /projects/{id}/quote-requests). */
-export const quoteRequestLimiter = createRateLimiter({
-  limit: 5,
-  windowMs: MINUTE,
-  perUser: true,
-});
+export const refreshLimiter = createRateLimiter(L.refresh);
+export const invitationAcceptLimiter = createRateLimiter(L.invitationAccept);
 
 /**
- * 30 messages per minute per user: POST /conversations/{id}/messages and support replies.
- * Also on in tests (counted per user, so other tests are not affected).
+ * Public form POSTs and public uploads. Also on in tests, so the limit itself can be tested;
+ * tests send a different X-Forwarded-For per request.
  */
+export const publicFormLimiter = createRateLimiter({ ...L.publicForm, enabledInTests: true });
+export const publicUploadLimiter = createRateLimiter({ ...L.publicUpload, enabledInTests: true });
+
+export const uploadLimiter = createRateLimiter({ ...L.upload, perUser: true });
+export const quoteRequestLimiter = createRateLimiter({ ...L.quoteRequest, perUser: true });
+/** Also on in tests (counted per user, so other tests are not affected). */
 export const messageLimiter = createRateLimiter({
-  limit: 30,
-  windowMs: MINUTE,
+  ...L.message,
   perUser: true,
   enabledInTests: true,
 });
+export const contentWriteLimiter = createRateLimiter({ ...L.contentWrite, perUser: true });
+export const webhookLimiter = createRateLimiter(L.webhook);

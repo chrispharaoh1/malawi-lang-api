@@ -20,8 +20,10 @@ export const QUEUES = {
   sendSms: 'send-sms',
   sendWhatsapp: 'send-whatsapp',
   analyseMedia: 'analyse-media',
+  invoicePdf: 'invoice-pdf',
   paymentPoll: 'payment-poll',
   housekeeping: 'housekeeping',
+  fileRetention: 'file-retention',
   // TODO: deadline-reminders (work module), payout-statements (finance), report-exports
   // (reports): added with the modules that need them.
 } as const;
@@ -32,8 +34,10 @@ export interface JobDataMap {
   'send-sms': DeliveryJobData;
   'send-whatsapp': DeliveryJobData;
   'analyse-media': { fileId: string };
+  'invoice-pdf': { invoiceId: string };
   'payment-poll': Record<string, never>;
   housekeeping: Record<string, never>;
+  'file-retention': Record<string, never>;
 }
 
 /**
@@ -57,14 +61,18 @@ export const QUEUE_OPTIONS: Record<QueueName, Omit<Queue, 'name'>> = {
   'send-sms': MESSAGE_JOB,
   'send-whatsapp': MESSAGE_JOB,
   'analyse-media': { ...RETRIES, expireInSeconds: 3600, deleteAfterSeconds: 86_400 },
+  'invoice-pdf': { ...RETRIES, expireInSeconds: 300, deleteAfterSeconds: 86_400 },
   'payment-poll': { ...TIMED_JOB, expireInSeconds: 60 },
   housekeeping: { ...TIMED_JOB, expireInSeconds: 1800 },
+  'file-retention': { ...TIMED_JOB, expireInSeconds: 3600 },
 };
 
 /** Cron schedules (pg-boss "second" precision for the 30-second poll). */
 export const SCHEDULES: { name: QueueName; cron: string; second?: boolean }[] = [
   { name: QUEUES.paymentPoll, cron: '*/30 * * * * *', second: true },
   { name: QUEUES.housekeeping, cron: '7 * * * *' },
+  // 00:30 UTC = 02:30 in Malawi: quiet hours.
+  { name: QUEUES.fileRetention, cron: '30 0 * * *' },
 ];
 
 /**
@@ -88,6 +96,16 @@ export function pgConnectionString(databaseUrl: string): string {
 
 let boss: PgBoss | null = null;
 let starting: Promise<PgBoss> | null = null;
+
+/**
+ * Readiness of the job queue (GET /health/ready): "up" when pg-boss is started in this
+ * process and answers; "not_configured" in tests (no queue); otherwise "down".
+ */
+export async function pingQueue(): Promise<'up' | 'down' | 'not_configured'> {
+  if (isTest) return 'not_configured';
+  if (!boss) return 'down';
+  return (await boss.getQueue(QUEUES.housekeeping)) ? 'up' : 'down';
+}
 
 /** Starts pg-boss (creates the pgboss schema on first run) and the queues. */
 export function startQueues(): Promise<PgBoss> {

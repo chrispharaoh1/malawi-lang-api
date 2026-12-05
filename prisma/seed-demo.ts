@@ -18,6 +18,8 @@
  *   testimonials       two sample testimonials
  *   services           options_schema (wizard fields) for the four starter services, only
  *                      where it is still empty ({}); Chichewa labels are left null
+ *   accounts, projects one demo user per role, an organisation, linguists, a voice artist
+ *                      and one project per state (seed-demo-accounts.ts)
  */
 import 'dotenv/config';
 import { PrismaClient } from '@prisma/client';
@@ -25,6 +27,7 @@ import {
   optionsSchemaFormat,
   type OptionsSchema,
 } from '../src/modules/service-requests/options-schema.js';
+import { seedDemoAccounts } from './seed-demo-accounts.js';
 
 const LABEL = 'PLACEHOLDER';
 
@@ -474,6 +477,8 @@ async function main() {
   ]) {
     results.push(await step());
   }
+  // Demo accounts and projects (seed-demo-accounts.ts; emails in docs/DEMO_ACCOUNTS.md).
+  results.push(...(await seedDemoAccounts(prisma, await serviceIds(), await languageIds())));
   console.table(results);
 }
 

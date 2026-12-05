@@ -1,7 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import { AppError, NotFoundError } from '../../../common/errors.js';
 import { Decimal, roundMoney } from '../../../common/money.js';
-import { buildPage, orderByArgs, pageArgs, type SortField } from '../../../common/pagination.js';
+import { buildPage, orderByArgs, pageArgs } from '../../../common/pagination.js';
 import type { AuthUser } from '../../../common/types.js';
 import type { Scope } from '../../../config/permissions.js';
 import { logger } from '../../../lib/logger.js';
@@ -224,8 +224,8 @@ export const adminRequestsService = {
       ],
     };
     const priority = query.sort.find((s) => s.field === 'priority');
-    const rest = query.sort.filter((s) => s.field !== 'priority') as SortField[];
-    const orderBy = orderByArgs(rest) as Prisma.service_requestsOrderByWithRelationInput[];
+    const rest = query.sort.filter((s) => s.field !== 'priority');
+    const orderBy = orderByArgs<Prisma.service_requestsOrderByWithRelationInput>(rest);
     const { rows, count } = priority
       ? await repo.listByPriority({
           where,

@@ -242,3 +242,132 @@ No new notification templates: publishing reuses `deliverable_ready` (already li
 **To confirm with a Chichewa subtitler:** the limits (42 characters per line, 2 lines, 20/25
 characters per second) are common for English. Chichewa words are often longer, so please
 check whether the reading speed limits suit Chichewa subtitles.
+
+## Prompt 13: admin finance and pricing
+
+**New notification templates** (`prisma/notification-templates.ts`, English only for now; the
+client sees these):
+
+`payment_proof_rejected`
+- Subject: "We could not accept your bank transfer proof"
+- Email: "Hi {{name}}," / "We could not accept the proof you sent for payment
+  {{payment_reference}} ({{amount}} {{currency}}, invoice {{invoice_reference}})." /
+  "Reason: {{reason}}" / "The payment is still open: please upload a clearer or corrected
+  proof." / button "Upload a new proof"
+- In-app: "Your proof for {{payment_reference}} was not accepted: {{reason}}"
+- SMS: "Your bank transfer proof for {{payment_reference}} was not accepted. Please upload a new
+  one."
+
+`invoice_sent`
+- Subject: "Invoice {{invoice_reference}} for {{project_reference}}"
+- Email: "Hi {{name}}," / "Here is invoice {{invoice_reference}} for your project
+  {{project_reference}}, {{project_title}}: {{amount}} {{currency}}, due on {{due_date}}." /
+  buttons "View and pay the invoice", "Download the PDF"
+- In-app and SMS: "Invoice {{invoice_reference}}: {{amount}} {{currency}}, due {{due_date}}."
+
+Rejecting a payment reuses `payment_failed` (already listed). The reason staff type is sent to
+the client as written; it is not translated.
+
+**New API messages** (staff-facing, English for now, like other error messages):
+- "A percentage must be between -100 and 100" / "A fixed amount cannot be negative"
+- "An active rule for the same service, languages and currency covers these dates"
+- "Price rules are never deleted; this rule is now inactive and no longer used for new prices."
+- "A new rate cannot start in the past (history is kept as it was)"
+- "The invoice was changed by someone else; reload it"
+- "The project is still awaiting payment: create and send a replacement invoice." (void)
+
+## Prompt 14: support inbox, enquiries, audit, settings and integrations
+
+**New notification template** (staff only, sent to every active super admin when
+`payments.bank_details` changes; email and in-app, no SMS):
+
+`critical_setting_changed`
+- Subject: "Setting changed: {{setting_key}}"
+- Email: "Hi {{name}}," / "{{changed_by}} changed the setting {{setting_key}}
+  ({{setting_description}}) on {{changed_at}}." / "If you did not expect this change, check it
+  now: the before and after values are in the audit log." / button "Open the audit log"
+- In-app: "{{changed_by}} changed {{setting_key}}. Check the audit log if you did not expect it."
+
+Staff replies to tickets and conversations reuse `new_message` (already listed). Setting
+descriptions in the settings registry are staff-facing and stay English for now.
+
+**New API messages** (staff-facing, English for now):
+- "This ticket is closed"
+- "Assign the ticket to active staff with support:view" / "Assign the enquiry to active staff
+  with support:view"
+- "A converted enquiry keeps the status converted" / "This enquiry was already converted"
+- "Only contact and quote enquiries become a client and a project"
+- "The enquiry has no email address or phone number"
+- "This email or phone belongs to a staff or linguist account"
+- "The email and the phone belong to different accounts; link the enquiry by hand"
+- "The matching client account is not active"
+- "\"{key}\" is not a setting this API knows" / "The value is not valid for {key}" /
+  "There is no service \"{code}\""
+- "Your account has no email address to test with" / "Your account has no phone number to test
+  with"
+- PROVIDER_NOT_CONFIGURED: the provider cannot run live with the current environment
+
+## Prompt 15: website CMS and voice artists
+
+Website content is entered in both languages by staff (`{ en, ny }` on every visible text; the
+public API falls back to English, and publish lists the gaps in `missing_translations`), so the
+CMS adds no fixed public text. Voice artist names, accents and sample titles are entered by staff.
+
+**New API messages** (staff-facing, English for now):
+- "This address is already used by another page" / "... by another case study"
+- "Give a reason to change the address of a published page" / "... of a published case study";
+  "The old address is kept in the audit log"
+- "Some sections do not belong to this page"
+- "Use images uploaded through POST /admin/cms/media"
+- "Upload a png, jpg, webp or pdf file" / "Upload an mp3, wav or m4a file" / "The file content is
+  not a real .{extension} file" / "The request body is too large"
+- "The cover image needs alt text" / "Describe the cover image in English (and Chichewa if you can)"
+- "Record the client's consent first (consent_status approved or anonymised)"
+- "Record the client's consent (consent or consent_record_id) or link a consented case study"
+- "Record the organisation's consent (consent_recorded) before showing it"
+- "Record the artist's consent to show their voice publicly first (PATCH public_consent)"
+- "Use a granted, not withdrawn portfolio_use or marketing consent record" / "Consent can be
+  recorded for a client account only" / "Send consent_record_id or consent, not both"
+- "It was public before, so it is hidden and kept instead of deleted." / "It was published, so it
+  is archived instead."
+- "List every FAQ of the category \"{category}\" exactly once" / "List every FAQ exactly once"
+- "These statistics are calculated automatically" / "A new statistic needs a label"
+- "There is no such portfolio item" / "There is no such project" / "There is no such user" /
+  "There is no service \"{code}\"" / "Unknown language \"{code}\""
+- "Link a linguist account (or leave user_id empty)" / "This account is already linked to another
+  voice artist" / "This voice artist is deactivated; reactivate them first"
+- "A sample may be at most 3 minutes long" / "The length of the sample could not be measured, so it
+  cannot be public. Upload it with is_public false, or try again later" / "Add at least one public
+  sample before publishing the artist"
+- Validation details (`details.issues[].message`): "HTML is not allowed: use plain text and
+  content blocks" / "Use an https://, mailto: or tel: link, a path such as /about, or #anchor" /
+  "Use an https:// link" / "This address is reserved" / "Use lowercase letters, digits and single
+  hyphens" / "Say how the client gave consent (who, when, where it is filed)" / "Say how consent
+  was given" / "Send at least one field to change" / "An id is listed twice" / "A key is listed
+  twice" / "Listed twice" / "Use a number of 0 or more with at most 2 decimals" / "Use a code" /
+  "Use a short code" / "Use a short code such as payments" / "Use a short tag"
+
+## Prompt 16: webhooks, hardening and Phase 1 close-out
+
+Notification templates (prisma/notification-templates.ts; English only, `ny` rows still to add):
+
+- `payment_amount_mismatch` (staff with finance:confirm_payment), email, in-app and SMS:
+  subject "Check payment {{payment_reference}}: amount does not match"; email "{{provider}}
+  reported {{reported_amount}} for payment {{payment_reference}} (invoice
+  {{invoice_reference}}), but {{expected_amount}} was expected. The payment was NOT confirmed." /
+  "Check the payment with the provider before confirming it by hand." / button "Open the
+  payment"; in-app "Payment {{payment_reference}}: {{provider}} reported {{reported_amount}},
+  expected {{expected_amount}}. Not confirmed; please check."; SMS "Payment
+  {{payment_reference}}: amount does not match. Not confirmed; please check."
+- `task_overdue` (assignee and the staff member who assigned the task), email and in-app:
+  subject "Task {{task_reference}} is overdue"; email "Task {{task_reference}} ({{task_type}}) for
+  {{request_reference}}, {{service_name}}, assigned to {{assignee_name}}, was due on {{due_at}}
+  and is not submitted yet." / button "Open the task"; in-app "Task {{task_reference}}
+  ({{request_reference}}) was due on {{due_at}} and is overdue."
+
+API messages (error `message` texts):
+
+- Webhooks (read by payment providers; translating them is optional): "The webhook signature
+  is missing" / "The webhook signature is not valid" / "The webhook is older than 5 minutes; it
+  may be a replay" / "Unknown payment provider"
+- "The request body is nested too deeply"

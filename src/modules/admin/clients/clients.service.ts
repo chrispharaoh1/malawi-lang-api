@@ -181,7 +181,7 @@ export const adminClientsService = {
           : []),
       ],
     };
-    const orderBy = orderByArgs(query.sort) as Prisma.usersOrderByWithRelationInput[];
+    const orderBy = orderByArgs<Prisma.usersOrderByWithRelationInput>(query.sort);
     const { rows, count } = await repo.list({ where, orderBy, ...pageArgs(query) });
     const spend = await spendOf(rows.map((r) => r.id));
     return buildPage(
@@ -370,7 +370,7 @@ export const adminClientsService = {
           : []),
       ],
     };
-    const orderBy = orderByArgs(query.sort) as Prisma.projectsOrderByWithRelationInput[];
+    const orderBy = orderByArgs<Prisma.projectsOrderByWithRelationInput>(query.sort);
     const { rows, count } = await repo.projects({ where, orderBy, ...pageArgs(query) });
     return buildPage(rows.map(toProjectSummary), count, query, url);
   },
@@ -393,7 +393,7 @@ export const adminClientsService = {
         ...(query.q ? [{ reference: { contains: query.q, mode: 'insensitive' as const } }] : []),
       ],
     };
-    const orderBy = orderByArgs(query.sort) as Prisma.invoicesOrderByWithRelationInput[];
+    const orderBy = orderByArgs<Prisma.invoicesOrderByWithRelationInput>(query.sort);
     const { rows, count } = await repo.invoices({ where, orderBy, ...pageArgs(query) });
     return buildPage(rows.map(toInvoiceSummary), count, query, url);
   },

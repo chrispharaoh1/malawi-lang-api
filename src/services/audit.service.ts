@@ -25,8 +25,8 @@ export interface AuditEntry {
 }
 
 // Keys whose values must never be stored in the audit log.
-const SECRET_KEY = /pass(word)?|token|secret|hash|api_?key|otp|2fa|two_factor/i;
-const REDACTED = '[REDACTED]';
+export const SECRET_KEY = /pass(word)?|token|secret|hash|api_?key|otp|2fa|two_factor/i;
+export const REDACTED = '[REDACTED]';
 
 /** Deep copy with secret-looking keys redacted, Dates as ISO strings and BigInts as strings. */
 export function sanitizeAuditData(value: unknown): Prisma.InputJsonValue | null {

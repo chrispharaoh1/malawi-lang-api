@@ -346,7 +346,7 @@ export const adminTasksService = {
           : []),
       ],
     };
-    const orderBy = orderByArgs(query.sort) as Prisma.tasksOrderByWithRelationInput[];
+    const orderBy = orderByArgs<Prisma.tasksOrderByWithRelationInput>(query.sort);
     const { rows, count } = await repo.list({ where, orderBy, ...pageArgs(query) });
     return buildPage(rows.map(toTask), count, query, url);
   },

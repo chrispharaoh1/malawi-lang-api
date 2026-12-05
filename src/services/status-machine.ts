@@ -49,7 +49,7 @@ export type ServiceRequestStatus = (typeof SERVICE_REQUEST_STATUSES)[number];
 export type StatusEntity = 'project' | 'service_request';
 export type StatusActor = 'client' | 'staff' | 'system';
 /** Entities with rows in status_history (CHECK ck_status_history_entity_type). */
-export type HistoryEntity = StatusEntity | 'quote' | 'invoice' | 'payment' | 'task';
+export type HistoryEntity = StatusEntity | 'quote' | 'invoice' | 'payment' | 'task' | 'ticket';
 
 export interface Transition {
   from: string;
@@ -298,12 +298,12 @@ export async function changeStatus(
 }
 
 /**
- * Writes a status_history row for a quote, invoice, payment or task. Their statuses are changed by
+ * Writes a status_history row for a quote, invoice, payment, task or support ticket. Their statuses are changed by
  * their own modules (with conditional updates); this only records the change.
  */
 export async function recordStatusHistory(
   tx: Prisma.TransactionClient,
-  entity: 'quote' | 'invoice' | 'payment' | 'task',
+  entity: 'quote' | 'invoice' | 'payment' | 'task' | 'ticket',
   id: string,
   from: string | null,
   to: string,

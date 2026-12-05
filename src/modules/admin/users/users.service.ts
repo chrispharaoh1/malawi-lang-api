@@ -328,7 +328,7 @@ export const userAccountsService = {
           : []),
       ],
     };
-    const orderBy = orderByArgs(query.sort) as Prisma.usersOrderByWithRelationInput[];
+    const orderBy = orderByArgs<Prisma.usersOrderByWithRelationInput>(query.sort);
     if (scope !== 'all') {
       const { rows, count } = await userAccountsRepository.listPickers({
         where,

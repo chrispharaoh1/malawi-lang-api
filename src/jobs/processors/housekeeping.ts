@@ -1,5 +1,6 @@
 import { logger } from '../../lib/logger.js';
 import { autoApproveDeliverables } from '../../modules/deliverables/deliverables.service.js';
+import { alertOverdueTasks, cleanupAuthRecords } from '../../services/maintenance.service.js';
 import { markOverdueInvoices } from '../../modules/invoices/invoices.service.js';
 import { cleanupUnusedAttachments } from '../../modules/public/public.service.js';
 import { expireOverdueQuotes } from '../../modules/quotes/quotes.service.js';
@@ -17,6 +18,8 @@ const TASKS = {
   uploads_failed: () => cleanupStaleUploads(),
   attachments_removed: () => cleanupUnusedAttachments(),
   deliverables_auto_approved: () => autoApproveDeliverables(),
+  tasks_overdue_alerted: () => alertOverdueTasks(),
+  sessions_and_tokens_removed: () => cleanupAuthRecords(),
 } as const;
 
 export async function housekeeping(): Promise<Record<keyof typeof TASKS, number | null>> {

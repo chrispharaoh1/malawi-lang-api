@@ -1,4 +1,9 @@
+import { createHash, randomUUID } from 'node:crypto';
+import type { Readable } from 'node:stream';
 import type { Prisma, promo_codes } from '@prisma/client';
+import { enqueue } from '../../jobs/queues.js';
+import { logger } from '../../lib/logger.js';
+import { storage, storageKeys } from '../../lib/storage.js';
 import { formatDate } from '../../common/dates.js';
 import { AppError, NotFoundError } from '../../common/errors.js';
 import { Decimal, formatMoney, roundMoney, sum, ZERO } from '../../common/money.js';
@@ -217,41 +222,14 @@ export const invoicesService = {
     return this.get(user, visible.id);
   },
 
-  /** The invoice as a PDF, generated on request (not stored). */
+  /**
+   * The invoice as a PDF: the copy stored when it was issued, so later changes to settings or
+   * the client's details never change it. Only if that copy is still missing (its render and
+   * the invoice-pdf job's retries have not succeeded yet) is it rendered and stored now.
+   */
   async pdf(user: AuthUser, invoiceId: string, context: AuditContext) {
     const invoice = await loadInvoice(user, invoiceId);
-    const businessName = await settingsService.businessName();
-    const totals: [string, string][] = [['Subtotal', formatMoney(invoice.subtotal)]];
-    if (invoice.discount_total.greaterThan(ZERO)) {
-      const label = invoice.promo_codes ? `Discount (${invoice.promo_codes.code})` : 'Discount';
-      totals.push([label, `-${formatMoney(invoice.discount_total)}`]);
-    }
-    totals.push(['Tax', formatMoney(invoice.tax_total)], ['Total', formatMoney(invoice.total)]);
-    if (invoice.amount_paid.greaterThan(ZERO)) {
-      totals.push(['Paid', formatMoney(invoice.amount_paid)]);
-    }
-    totals.push(['Balance due', formatMoney(balanceOf(invoice))]);
-
-    const buffer = await renderPdf({
-      businessName,
-      title: 'Invoice',
-      reference: invoice.reference,
-      details: [
-        ['Issued', pdfDate(invoice.issued_at)],
-        ['Due', invoice.due_at ? formatDate(invoice.due_at) : '-'],
-        ['Project', `${invoice.projects.reference} - ${invoice.projects.title}`],
-        ['Status', invoice.status.replace('_', ' ')],
-      ],
-      billTo: billToLines(invoice.billing_snapshot),
-      items: invoice.invoice_items.map((item) => ({
-        description: item.description,
-        quantity: formatQuantity(item.quantity),
-        unitPrice: formatUnitPrice(item.unit_price),
-        lineTotal: formatMoney(item.line_total),
-      })),
-      currency: invoice.currency,
-      totals,
-    });
+    const buffer = await issuedInvoicePdf(invoice);
     await auditService.log({
       action: 'invoice.pdf.download',
       entityType: 'invoice',
@@ -261,6 +239,149 @@ export const invoicesService = {
     return { buffer, fileName: `${invoice.reference}.pdf` };
   },
 };
+
+/**
+ * Our details at the moment of issue, stored in billing_snapshot.issuer so that a PDF rendered
+ * later (a retry) shows what was true at issue. Not part of bill_to.
+ */
+export async function issuerSnapshot(): Promise<Prisma.InputJsonObject> {
+  return { business_name: await settingsService.businessName() };
+}
+
+function snapshotBusinessName(snapshot: unknown): string | null {
+  if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) return null;
+  const issuer = (snapshot as Record<string, unknown>).issuer;
+  if (!issuer || typeof issuer !== 'object') return null;
+  const name = (issuer as Record<string, unknown>).business_name;
+  return typeof name === 'string' && name.trim() ? name : null;
+}
+
+/**
+ * The invoice PDF (pdfkit). Bill-to and our business name come from the invoice's billing
+ * snapshot; live settings only for invoices issued before the snapshot held them.
+ */
+export async function renderInvoicePdf(invoice: InvoiceRow): Promise<Buffer> {
+  const businessName =
+    snapshotBusinessName(invoice.billing_snapshot) ?? (await settingsService.businessName());
+  const totals: [string, string][] = [['Subtotal', formatMoney(invoice.subtotal)]];
+  if (invoice.discount_total.greaterThan(ZERO)) {
+    const label = invoice.promo_codes ? `Discount (${invoice.promo_codes.code})` : 'Discount';
+    totals.push([label, `-${formatMoney(invoice.discount_total)}`]);
+  }
+  totals.push(['Tax', formatMoney(invoice.tax_total)], ['Total', formatMoney(invoice.total)]);
+  if (invoice.amount_paid.greaterThan(ZERO)) {
+    totals.push(['Paid', formatMoney(invoice.amount_paid)]);
+  }
+  totals.push(['Balance due', formatMoney(balanceOf(invoice))]);
+
+  const buffer = await renderPdf({
+    businessName,
+    title: 'Invoice',
+    reference: invoice.reference,
+    details: [
+      ['Issued', pdfDate(invoice.issued_at)],
+      ['Due', invoice.due_at ? formatDate(invoice.due_at) : '-'],
+      ['Project', `${invoice.projects.reference} - ${invoice.projects.title}`],
+      ['Status', invoice.status.replace('_', ' ')],
+    ],
+    billTo: billToLines(invoice.billing_snapshot),
+    items: invoice.invoice_items.map((item) => ({
+      description: item.description,
+      quantity: formatQuantity(item.quantity),
+      unitPrice: formatUnitPrice(item.unit_price),
+      lineTotal: formatMoney(item.line_total),
+    })),
+    currency: invoice.currency,
+    totals,
+  });
+  return buffer;
+}
+
+/* ------------------------------------------------------------------------- */
+/* Frozen PDF of an issued invoice                                            */
+/* ------------------------------------------------------------------------- */
+
+async function readAll(stream: Readable): Promise<Buffer> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of stream as AsyncIterable<Buffer | string>) {
+    chunks.push(typeof chunk === 'string' ? Buffer.from(chunk) : chunk);
+  }
+  return Buffer.concat(chunks);
+}
+
+/**
+ * Renders and stores the PDF of an issued invoice once (files row, kind asset, no project;
+ * invoices.pdf_file_id). `rendered`: a PDF already rendered at issue, stored as is. Returns
+ * the stored copy's storage key, or null for a draft (drafts are never frozen).
+ */
+export async function storeInvoicePdf(
+  invoiceId: string,
+  rendered?: Buffer,
+): Promise<string | null> {
+  const existing = await invoicesRepository.storedPdf(invoiceId);
+  if (existing) return existing.storageKey;
+  const invoice = await invoicesRepository.findForPdf(invoiceId);
+  if (!invoice) throw new NotFoundError('Invoice not found');
+  if (invoice.status === 'draft' || !invoice.issued_at) return null;
+  const buffer = rendered ?? (await renderInvoicePdf(invoice));
+  const fileId = randomUUID();
+  const fileName = `${invoice.reference}.pdf`;
+  const storageKey = storageKeys.invoice(invoice.id, fileId, fileName);
+  await storage().putObject(storageKey, buffer, 'application/pdf');
+  const linked = await invoicesRepository.attachPdf({
+    invoiceId: invoice.id,
+    fileId,
+    storageKey,
+    fileName,
+    sizeBytes: buffer.length,
+    checksum: createHash('sha256').update(buffer).digest('hex'),
+  });
+  if (linked) return storageKey;
+  // Another render won: keep that copy, drop this one.
+  await storage()
+    .deleteObject(storageKey)
+    .catch(() => undefined);
+  return (await invoicesRepository.storedPdf(invoiceId))?.storageKey ?? null;
+}
+
+/**
+ * Called right after an invoice is issued (after the transaction). Never throws: when the
+ * render or upload fails, the invoice-pdf job retries it (pg-boss, with backoff).
+ */
+export async function freezeInvoicePdf(invoiceId: string, rendered?: Buffer): Promise<void> {
+  try {
+    await storeInvoicePdf(invoiceId, rendered);
+  } catch (err) {
+    logger.warn(
+      { event: 'invoice.pdf_store_failed', invoice_id: invoiceId, error: (err as Error).message },
+      'Invoice PDF not stored at issue; queued for retry',
+    );
+    await enqueue('invoice-pdf', { invoiceId }).catch((queueErr: unknown) =>
+      logger.error(
+        {
+          event: 'invoice.pdf_queue_failed',
+          invoice_id: invoiceId,
+          error: (queueErr as Error).message,
+        },
+        'Invoice PDF retry not queued; it is rendered on first download',
+      ),
+    );
+  }
+}
+
+/** The stored PDF; rendered and stored now only as a last resort (see pdf()). */
+async function issuedInvoicePdf(invoice: InvoiceRow): Promise<Buffer> {
+  const key =
+    (await invoicesRepository.storedPdf(invoice.id))?.storageKey ??
+    (await storeInvoicePdf(invoice.id));
+  const stream = key ? await storage().getObjectStream(key) : null;
+  if (stream) return readAll(stream);
+  logger.error(
+    { event: 'invoice.pdf_missing', invoice_id: invoice.id },
+    'Stored invoice PDF missing; rendered from the invoice instead',
+  );
+  return renderInvoicePdf(invoice);
+}
 
 function totalsSnapshot(invoice: InvoiceRow) {
   return {

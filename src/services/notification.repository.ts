@@ -136,6 +136,25 @@ export const notificationRepository = {
   },
 
   /** Active staff users holding a permission (any scope), through v_user_permissions. */
+  /** Active staff holding an unexpired super_admin role. */
+  async activeSuperAdmins(): Promise<string[]> {
+    const rows = await prisma.users.findMany({
+      where: {
+        user_type: 'staff',
+        status: 'active',
+        deleted_at: null,
+        user_roles_user_roles_user_idTousers: {
+          some: {
+            roles: { slug: 'super_admin' },
+            OR: [{ expires_at: null }, { expires_at: { gt: new Date() } }],
+          },
+        },
+      },
+      select: { id: true },
+    });
+    return rows.map((r) => r.id);
+  },
+
   async staffWithPermission(permission: string): Promise<string[]> {
     const rows = await prisma.$queryRaw<{ id: string }[]>`
       SELECT DISTINCT u.id
@@ -349,6 +368,22 @@ export const notificationRepository = {
         subject: true,
         category: true,
         users_support_tickets_user_idTousers: { select: { full_name: true } },
+      },
+    });
+  },
+
+  findInvoice(invoiceId: string) {
+    return prisma.invoices.findUnique({
+      where: { id: invoiceId },
+      select: {
+        id: true,
+        reference: true,
+        client_user_id: true,
+        currency: true,
+        total: true,
+        amount_paid: true,
+        due_at: true,
+        projects: { select: { reference: true, title: true } },
       },
     });
   },
