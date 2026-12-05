@@ -242,3 +242,36 @@ No new notification templates: publishing reuses `deliverable_ready` (already li
 **To confirm with a Chichewa subtitler:** the limits (42 characters per line, 2 lines, 20/25
 characters per second) are common for English. Chichewa words are often longer, so please
 check whether the reading speed limits suit Chichewa subtitles.
+
+## Prompt 13: admin finance and pricing
+
+**New notification templates** (`prisma/notification-templates.ts`, English only for now; the
+client sees these):
+
+`payment_proof_rejected`
+- Subject: "We could not accept your bank transfer proof"
+- Email: "Hi {{name}}," / "We could not accept the proof you sent for payment
+  {{payment_reference}} ({{amount}} {{currency}}, invoice {{invoice_reference}})." /
+  "Reason: {{reason}}" / "The payment is still open: please upload a clearer or corrected
+  proof." / button "Upload a new proof"
+- In-app: "Your proof for {{payment_reference}} was not accepted: {{reason}}"
+- SMS: "Your bank transfer proof for {{payment_reference}} was not accepted. Please upload a new
+  one."
+
+`invoice_sent`
+- Subject: "Invoice {{invoice_reference}} for {{project_reference}}"
+- Email: "Hi {{name}}," / "Here is invoice {{invoice_reference}} for your project
+  {{project_reference}}, {{project_title}}: {{amount}} {{currency}}, due on {{due_date}}." /
+  buttons "View and pay the invoice", "Download the PDF"
+- In-app and SMS: "Invoice {{invoice_reference}}: {{amount}} {{currency}}, due {{due_date}}."
+
+Rejecting a payment reuses `payment_failed` (already listed). The reason staff type is sent to
+the client as written; it is not translated.
+
+**New API messages** (staff-facing, English for now, like other error messages):
+- "A percentage must be between -100 and 100" / "A fixed amount cannot be negative"
+- "An active rule for the same service, languages and currency covers these dates"
+- "Price rules are never deleted; this rule is now inactive and no longer used for new prices."
+- "A new rate cannot start in the past (history is kept as it was)"
+- "The invoice was changed by someone else; reload it"
+- "The project is still awaiting payment: create and send a replacement invoice." (void)

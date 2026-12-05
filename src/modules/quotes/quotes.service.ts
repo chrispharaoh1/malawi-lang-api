@@ -38,7 +38,7 @@ function assertSent(quote: QuoteRow): void {
 }
 
 /** Organisation details when the project has an organisation, otherwise the client's own. */
-function billingSnapshot(
+export function billingSnapshot(
   party: Awaited<ReturnType<typeof quotesRepository.billingParty>>,
   taxRatePercent: string,
 ): Prisma.InputJsonObject {

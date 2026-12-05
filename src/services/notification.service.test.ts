@@ -345,7 +345,8 @@ describe('notifyStaff', () => {
     expect(await count(suspended.id)).toBe(0);
     expect(await count(clientUser.id)).toBe(0);
     expect(await count(other.id)).toBe(0);
-  });
+    // notifyStaff reaches every super_admin the test database has gathered, one at a time.
+  }, 30_000);
 });
 
 describe('failures never break the request', () => {

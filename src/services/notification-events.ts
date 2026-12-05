@@ -106,6 +106,32 @@ export const NOTIFICATION_EVENTS = {
       'invoice_link',
     ],
   },
+  payment_proof_rejected: {
+    audience: 'client',
+    title: 'Bank transfer proof not accepted',
+    variables: [
+      'payment_reference',
+      'invoice_reference',
+      'amount',
+      'currency',
+      'reason',
+      'payment_link',
+    ],
+  },
+  invoice_sent: {
+    audience: 'client',
+    title: 'New invoice',
+    variables: [
+      'invoice_reference',
+      'project_reference',
+      'project_title',
+      'amount',
+      'currency',
+      'due_date',
+      'invoice_link',
+      'pdf_link',
+    ],
+  },
   payment_proof_submitted: {
     audience: 'staff',
     title: 'Bank transfer proof to review',

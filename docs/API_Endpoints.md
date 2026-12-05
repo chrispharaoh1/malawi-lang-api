@@ -395,29 +395,31 @@ Finished work sent to the client. A draft is made from the request's transcript,
 
 ### Pricing, services and languages
 
+Every change is written to the audit log with before and after values. There is no server-side price cache: the next public estimate uses an edit at once. Public catalogue GET responses carry `Cache-Control` (services 300 s, estimates and pricing 60 s), so a browser or CDN may show the old list for up to that long. Quotes and invoices store their own amounts, so no edit here changes an existing quote or invoice. Currencies are MWK and USD. Service `code` and `unit` cannot be edited.
+
 | Method | Path | Description | Access | Phase |
 |---|---|---|---|---|
 | GET | `/admin/services` | List services | pricing:view | 1 |
 | POST | `/admin/services` | Add a service | pricing:edit | 2 |
-| PATCH | `/admin/services/{serviceId}` | Edit a service | pricing:edit | 1 |
+| PATCH | `/admin/services/{serviceId}` | Edit a service (Body: name, description, is_active, sort_order; code and unit are fixed) | pricing:edit | 1 |
 | PUT | `/admin/services/{serviceId}/options-schema` | Define wizard options | pricing:edit | 2 |
-| PUT | `/admin/services/{serviceId}/languages` | Set supported language pairs | pricing:edit | 1 |
-| GET | `/admin/languages` | List languages | pricing:view | 1 |
+| PUT | `/admin/services/{serviceId}/languages` | Set supported language pairs (Body: pairs [{source, target or null}]); pairs not listed are deactivated, never deleted; 422 UNKNOWN_LANGUAGE | pricing:edit | 1 |
+| GET | `/admin/languages` | List languages (Filter: active) | pricing:view | 1 |
 | POST | `/admin/languages` | Add a language | pricing:edit | 2 |
-| PATCH | `/admin/languages/{languageId}` | Activate, rename or order | pricing:edit | 1 |
-| GET | `/admin/turnaround-options` | List options | pricing:view | 1 |
-| POST | `/admin/turnaround-options` | Add an option | pricing:edit | 1 |
+| PATCH | `/admin/languages/{languageId}` | Activate, rename or order (Body: name, native_name, is_active, sort_order, text_direction) | pricing:edit | 1 |
+| GET | `/admin/turnaround-options` | List options (Filters: service, active) | pricing:view | 1 |
+| POST | `/admin/turnaround-options` | Add an option (Body: service, code, name, hours, price_multiplier 0–10, is_default, is_active); one default per service; 409 TURNAROUND_CODE_EXISTS | pricing:edit | 1 |
 | PATCH | `/admin/turnaround-options/{id}` | Edit an option | pricing:edit | 1 |
 | GET | `/admin/price-rules` | List price rules (Filters: service, currency, active) | pricing:view | 1 |
-| POST | `/admin/price-rules` | Create a price rule | pricing:edit | 1 |
-| PATCH | `/admin/price-rules/{ruleId}` | Edit a price rule | pricing:edit | 1 |
-| DELETE | `/admin/price-rules/{ruleId}` | Deactivate a rule | pricing:edit | 1 |
+| POST | `/admin/price-rules` | Create a price rule (Body: service, source_language, target_language, currency MWK/USD, unit_price, min_charge, effective_from, effective_to, is_active); 409 PRICE_RULE_OVERLAP when an active rule for the same service, languages and currency covers the dates | pricing:edit | 1 |
+| PATCH | `/admin/price-rules/{ruleId}` | Edit a price rule (Body: unit_price, min_charge, effective_from, effective_to, is_active); same overlap check | pricing:edit | 1 |
+| DELETE | `/admin/price-rules/{ruleId}` | Deactivate a rule: never deletes; sets is_active false and ends a running rule today; returns deleted false, deactivated true | pricing:edit | 1 |
 | GET | `/admin/price-modifiers` | List modifiers | pricing:view | 1 |
-| POST | `/admin/price-modifiers` | Create a modifier | pricing:edit | 1 |
-| PATCH | `/admin/price-modifiers/{id}` | Edit a modifier | pricing:edit | 1 |
-| POST | `/admin/pricing/test` | Calculate a price for sample inputs | pricing:view | 1 |
-| GET | `/admin/exchange-rates` | Rate history | pricing:view | 1 |
-| POST | `/admin/exchange-rates` | Set a new rate | pricing:edit | 1 |
+| POST | `/admin/price-modifiers` | Create a modifier (Body: code, name, service, modifier_type percent/fixed/fixed_per_unit, value, condition, is_active); percent −100 to 100, fixed amounts in MWK and not negative; 409 MODIFIER_CODE_EXISTS | pricing:edit | 1 |
+| PATCH | `/admin/price-modifiers/{id}` | Edit a modifier (Body: name, value, condition, is_active) | pricing:edit | 1 |
+| POST | `/admin/pricing/test` | Calculate a price for sample inputs: same body and same calculation as POST /public/estimates; writes nothing | pricing:view | 1 |
+| GET | `/admin/exchange-rates` | Rate history (Filter: currency), newest first | pricing:view | 1 |
+| POST | `/admin/exchange-rates` | Set a new rate (Body: base_currency, quote_currency, rate, effective_from): appends a row, never edits one; 422 RATE_IN_PAST | pricing:edit | 1 |
 | GET | `/admin/tax-rates` | List tax rates | pricing:view | 2 |
 | POST | `/admin/tax-rates` | Add a tax rate | pricing:edit | 2 |
 | PATCH | `/admin/tax-rates/{id}` | Edit a tax rate | pricing:edit | 2 |
@@ -430,23 +432,27 @@ Finished work sent to the client. A draft is made from the request's transcript,
 
 ### Finance
 
+Staff can read with finance:view. Creating, sending and recording money, and confirming or rejecting payments and proofs, need finance:confirm_payment; voiding needs finance:refund. Every write is audited with before and after values. Amounts are decimal strings, never floating point. A staff confirmation goes through the same code as an online payment: when the invoice is paid, the project and its requests move from awaiting_payment to queued.
+
+**Large amounts.** When the setting `finance.approval_threshold_minor` (minor units per currency, for example `{"MWK": 500000000, "USD": 300000}`) is set and the amount is above it, record-payment, payment confirm and proof accept need `current_password` in the body (403 REAUTH_REQUIRED). This re-confirms the acting staff member's own password; it is not a second approver. Without the setting there is no check.
+
 | Method | Path | Description | Access | Phase |
 |---|---|---|---|---|
-| GET | `/admin/finance/summary` | Revenue, outstanding, proofs and payouts due | finance:view | 1 |
-| GET | `/admin/invoices` | List invoices | finance:view | 1 |
-| POST | `/admin/invoices` | Create an invoice manually | finance:view | 1 |
+| GET | `/admin/finance/summary` | Revenue, outstanding, proofs and payouts due, per currency (Query: from, to; default this month in Malawi time); payouts_due is null until Phase 2 | finance:view | 1 |
+| GET | `/admin/invoices` | List invoices (Filters: status, currency, project, client) | finance:view | 1 |
+| POST | `/admin/invoices` | Create an invoice manually, as a draft the client does not see (Body: project_id and either quote_id or currency + items); tax is computed by the server; 409 PROJECT_NOT_INVOICEABLE, QUOTE_NOT_ACCEPTED, QUOTE_ALREADY_INVOICED | finance:confirm_payment | 1 |
 | GET | `/admin/invoices/{invoiceId}` | Invoice detail | finance:view | 1 |
-| POST | `/admin/invoices/{invoiceId}/send` | Email or message the invoice | finance:view | 1 |
+| POST | `/admin/invoices/{invoiceId}/send` | Email or message the invoice: issues a draft (due date from invoices.due_days), checks the PDF builds, notifies the client with a link; sending again only notifies again; 409 INVOICE_NOT_SENDABLE | finance:confirm_payment | 1 |
 | POST | `/admin/invoices/{invoiceId}/remind` | Send a payment reminder | finance:view | 2 |
-| POST | `/admin/invoices/{invoiceId}/void` | Void an invoice | finance:refund | 1 |
-| POST | `/admin/invoices/{invoiceId}/record-payment` | Record a cash or offline payment | finance:confirm_payment | 1 |
-| GET | `/admin/payments` | List payments | finance:view | 1 |
+| POST | `/admin/invoices/{invoiceId}/void` | Void an invoice (Body: reason): only with nothing paid; open payments are closed; the project stays awaiting_payment and needs a replacement invoice; 409 INVOICE_NOT_VOIDABLE, PROOF_PENDING | finance:refund | 1 |
+| POST | `/admin/invoices/{invoiceId}/record-payment` | Record a cash or offline payment (Idempotency-Key header; Body: amount, method cash/bank_transfer, reference, received_at, current_password above the threshold); reference is trimmed and upper-cased; 409 DUPLICATE_PAYMENT_REFERENCE, 422 AMOUNT_EXCEEDS_BALANCE | finance:confirm_payment | 1 |
+| GET | `/admin/payments` | List payments (Filters: status, method, currency, invoice) | finance:view | 1 |
 | GET | `/admin/payments/{paymentId}` | Payment detail with gateway response | finance:view | 1 |
-| POST | `/admin/payments/{paymentId}/confirm` | Confirm a manual payment | finance:confirm_payment | 1 |
-| POST | `/admin/payments/{paymentId}/reject` | Reject a payment with a reason | finance:confirm_payment | 1 |
-| GET | `/admin/payment-proofs` | Proofs waiting for review | finance:view | 1 |
-| POST | `/admin/payment-proofs/{proofId}/accept` | Accept a proof and confirm the payment | finance:confirm_payment | 1 |
-| POST | `/admin/payment-proofs/{proofId}/reject` | Reject a proof | finance:confirm_payment | 1 |
+| POST | `/admin/payments/{paymentId}/confirm` | Confirm a manual payment: pending bank transfers only (409 PAYMENT_NOT_MANUAL for mobile money and card); confirming twice changes nothing (Body: note, current_password) | finance:confirm_payment | 1 |
+| POST | `/admin/payments/{paymentId}/reject` | Reject a payment with a reason (Body: reason); the client is told | finance:confirm_payment | 1 |
+| GET | `/admin/payment-proofs` | Proofs waiting for review (Filter: status, default pending) | finance:view | 1 |
+| POST | `/admin/payment-proofs/{proofId}/accept` | Accept a proof and confirm the payment; accepting twice changes nothing (Body: current_password above the threshold) | finance:confirm_payment | 1 |
+| POST | `/admin/payment-proofs/{proofId}/reject` | Reject a proof (Body: reason); the payment stays pending so the client can send a new proof | finance:confirm_payment | 1 |
 | GET | `/admin/refunds` | List refunds | finance:view | 2 |
 | POST | `/admin/payments/{paymentId}/refunds` | Request a refund | finance:refund | 2 |
 | POST | `/admin/refunds/{refundId}/approve` | Approve a refund | finance:refund | 2 |

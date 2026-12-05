@@ -220,38 +220,7 @@ export const invoicesService = {
   /** The invoice as a PDF, generated on request (not stored). */
   async pdf(user: AuthUser, invoiceId: string, context: AuditContext) {
     const invoice = await loadInvoice(user, invoiceId);
-    const businessName = await settingsService.businessName();
-    const totals: [string, string][] = [['Subtotal', formatMoney(invoice.subtotal)]];
-    if (invoice.discount_total.greaterThan(ZERO)) {
-      const label = invoice.promo_codes ? `Discount (${invoice.promo_codes.code})` : 'Discount';
-      totals.push([label, `-${formatMoney(invoice.discount_total)}`]);
-    }
-    totals.push(['Tax', formatMoney(invoice.tax_total)], ['Total', formatMoney(invoice.total)]);
-    if (invoice.amount_paid.greaterThan(ZERO)) {
-      totals.push(['Paid', formatMoney(invoice.amount_paid)]);
-    }
-    totals.push(['Balance due', formatMoney(balanceOf(invoice))]);
-
-    const buffer = await renderPdf({
-      businessName,
-      title: 'Invoice',
-      reference: invoice.reference,
-      details: [
-        ['Issued', pdfDate(invoice.issued_at)],
-        ['Due', invoice.due_at ? formatDate(invoice.due_at) : '-'],
-        ['Project', `${invoice.projects.reference} - ${invoice.projects.title}`],
-        ['Status', invoice.status.replace('_', ' ')],
-      ],
-      billTo: billToLines(invoice.billing_snapshot),
-      items: invoice.invoice_items.map((item) => ({
-        description: item.description,
-        quantity: formatQuantity(item.quantity),
-        unitPrice: formatUnitPrice(item.unit_price),
-        lineTotal: formatMoney(item.line_total),
-      })),
-      currency: invoice.currency,
-      totals,
-    });
+    const buffer = await renderInvoicePdf(invoice);
     await auditService.log({
       action: 'invoice.pdf.download',
       entityType: 'invoice',
@@ -261,6 +230,43 @@ export const invoicesService = {
     return { buffer, fileName: `${invoice.reference}.pdf` };
   },
 };
+
+/** The invoice PDF (pdfkit). Also used when staff send an invoice. */
+export async function renderInvoicePdf(invoice: InvoiceRow): Promise<Buffer> {
+  const businessName = await settingsService.businessName();
+  const totals: [string, string][] = [['Subtotal', formatMoney(invoice.subtotal)]];
+  if (invoice.discount_total.greaterThan(ZERO)) {
+    const label = invoice.promo_codes ? `Discount (${invoice.promo_codes.code})` : 'Discount';
+    totals.push([label, `-${formatMoney(invoice.discount_total)}`]);
+  }
+  totals.push(['Tax', formatMoney(invoice.tax_total)], ['Total', formatMoney(invoice.total)]);
+  if (invoice.amount_paid.greaterThan(ZERO)) {
+    totals.push(['Paid', formatMoney(invoice.amount_paid)]);
+  }
+  totals.push(['Balance due', formatMoney(balanceOf(invoice))]);
+
+  const buffer = await renderPdf({
+    businessName,
+    title: 'Invoice',
+    reference: invoice.reference,
+    details: [
+      ['Issued', pdfDate(invoice.issued_at)],
+      ['Due', invoice.due_at ? formatDate(invoice.due_at) : '-'],
+      ['Project', `${invoice.projects.reference} - ${invoice.projects.title}`],
+      ['Status', invoice.status.replace('_', ' ')],
+    ],
+    billTo: billToLines(invoice.billing_snapshot),
+    items: invoice.invoice_items.map((item) => ({
+      description: item.description,
+      quantity: formatQuantity(item.quantity),
+      unitPrice: formatUnitPrice(item.unit_price),
+      lineTotal: formatMoney(item.line_total),
+    })),
+    currency: invoice.currency,
+    totals,
+  });
+  return buffer;
+}
 
 function totalsSnapshot(invoice: InvoiceRow) {
   return {

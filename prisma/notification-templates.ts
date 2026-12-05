@@ -252,6 +252,33 @@ const CONTENT: Record<EventKey, { subject: string; email: string; inApp: string;
     inApp: 'Payment {{payment_reference}} was not completed: {{reason}}',
     sms: 'Payment {{payment_reference}} ({{amount}} {{currency}}) was not completed. Please try again.',
   },
+  payment_proof_rejected: {
+    subject: 'We could not accept your bank transfer proof',
+    email:
+      p('Hi {{name}},') +
+      p(
+        'We could not accept the proof you sent for payment {{payment_reference}} ({{amount}} {{currency}}, invoice {{invoice_reference}}).',
+      ) +
+      p('Reason: {{reason}}') +
+      p('The payment is still open: please upload a clearer or corrected proof.') +
+      button('payment_link', 'Upload a new proof') +
+      signOff,
+    inApp: 'Your proof for {{payment_reference}} was not accepted: {{reason}}',
+    sms: 'Your bank transfer proof for {{payment_reference}} was not accepted. Please upload a new one.',
+  },
+  invoice_sent: {
+    subject: 'Invoice {{invoice_reference}} for {{project_reference}}',
+    email:
+      p('Hi {{name}},') +
+      p(
+        'Here is invoice {{invoice_reference}} for your project {{project_reference}}, {{project_title}}: {{amount}} {{currency}}, due on {{due_date}}.',
+      ) +
+      button('invoice_link', 'View and pay the invoice') +
+      button('pdf_link', 'Download the PDF') +
+      signOff,
+    inApp: 'Invoice {{invoice_reference}}: {{amount}} {{currency}}, due {{due_date}}.',
+    sms: 'Invoice {{invoice_reference}}: {{amount}} {{currency}}, due {{due_date}}.',
+  },
   payment_proof_submitted: {
     subject: 'Bank transfer proof for {{payment_reference}}',
     email:

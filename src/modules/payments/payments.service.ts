@@ -84,7 +84,7 @@ export function resetStatusChecksForTests(): void {
 /* ------------------------------------------------------------------------- */
 
 /** payments.idempotency_key = SHA-256 of "{userId}:{key}" (keys are per user). */
-function hashIdempotencyKey(userId: string, key: string): string {
+export function hashIdempotencyKey(userId: string, key: string): string {
   return createHash('sha256').update(`${userId}:${key}`).digest('hex');
 }
 
@@ -313,100 +313,36 @@ async function initiateWithProvider(
 export async function applyProviderResult(
   paymentId: string,
   result: StatusResult,
+  by?: StaffConfirmation,
 ): Promise<{ changed: boolean; status: string }> {
   const first = await paymentsRepository.findById(paymentId);
   if (!first) throw new NotFoundError('Payment not found');
   if (result.status === 'pending') return { changed: false, status: first.status };
 
-  const outcome = await paymentsRepository.transaction(async (tx) => {
-    // Same lock order as starting a payment: invoice, then payment.
-    await invoicesRepository.lock(tx, first.invoice_id);
-    await paymentsRepository.lock(tx, paymentId);
-    const payment = await paymentsRepository.findById(paymentId, tx);
-    if (!payment || !(OPEN_PAYMENT_STATUSES as readonly string[]).includes(payment.status)) {
-      if (payment?.status === 'failed' && result.status === 'confirmed') {
-        // TODO: a provider confirmed a payment we had marked failed; staff must check it.
-        logger.warn(
-          { event: 'payment.late_confirmation', payment_id: paymentId },
-          'Provider confirmed a payment that is already failed',
-        );
-      }
-      return null;
-    }
-    const response = safeProviderResponse({ ...storedResponse(payment), ...result.response });
-
-    if (result.status === 'failed') {
-      await paymentsRepository.updateIfOpen(tx, payment.id, {
-        status: 'failed',
-        failure_reason: result.failureReason ?? 'The payment failed',
-        provider_response: response,
-      });
-      await recordStatusHistory(
-        tx,
-        'payment',
-        payment.id,
-        payment.status,
-        'failed',
-        null,
-        result.failureReason,
-      );
-      await auditService.log({
-        action: 'payment.fail',
-        entityType: 'payment',
-        entityId: payment.id,
-        before: { status: payment.status },
-        after: { status: 'failed', failure_reason: result.failureReason },
-        context: SYSTEM_CONTEXT,
-        tx,
-      });
-      return { status: 'failed', notify: false, payment };
-    }
-
-    await paymentsRepository.updateIfOpen(tx, payment.id, {
-      status: 'confirmed',
-      confirmed_at: new Date(),
-      failure_reason: null,
-      provider_response: response,
-    });
-    await recordStatusHistory(tx, 'payment', payment.id, payment.status, 'confirmed', null);
-    const invoice = await paymentsRepository.addToInvoice(tx, payment.invoice_id, payment.amount);
-    if (invoice.from !== invoice.to) {
-      await recordStatusHistory(
-        tx,
-        'invoice',
-        payment.invoice_id,
-        invoice.from,
-        invoice.to,
-        null,
-        `Payment ${payment.reference}`,
-      );
-    }
-    const project = payment.invoices.projects;
-    if (invoice.paid && project.status === 'awaiting_payment') {
-      await changeProjectAndRequests(tx, project.id, 'awaiting_payment', 'queued', {
-        actorId: null,
-        actor: 'system',
-        reason: `Payment ${payment.reference} received`,
-      });
-    }
-    await auditService.log({
-      action: 'payment.confirm',
-      entityType: 'payment',
-      entityId: payment.id,
-      before: { status: payment.status, invoice_status: invoice.from },
-      after: {
-        status: 'confirmed',
-        amount: formatMoney(payment.amount),
-        invoice_status: invoice.to,
-        invoice_amount_paid: formatMoney(invoice.amountPaid),
-      },
-      context: SYSTEM_CONTEXT,
-      tx,
-    });
-    return { status: 'confirmed', notify: true, payment };
-  });
-
+  const outcome = await paymentsRepository.transaction((tx) =>
+    applyResultInTx(tx, first.invoice_id, paymentId, result, by),
+  );
   if (!outcome) return { changed: false, status: (await reload(paymentId)).status };
+  notifyOutcome(outcome);
+  return { changed: true, status: outcome.status };
+}
+
+/**
+ * Who confirmed a payment when it was not the provider: finance staff confirming a bank
+ * transfer, accepting a proof or recording a cash payment. Their id goes into status history,
+ * payments.confirmed_by and the audit row; confirmedAt is when the money was received.
+ */
+export interface StaffConfirmation {
+  userId: string;
+  context: AuditContext;
+  reason?: string;
+  confirmedAt?: Date;
+}
+
+type ResultOutcome = { status: string; notify: boolean; payment: PaymentRow };
+
+/** Sends the receipt (confirmed) or failure message after the transaction committed. */
+export function notifyOutcome(outcome: ResultOutcome): void {
   if (outcome.notify) {
     notificationService.notifyPaymentReceipt({
       paymentId: outcome.payment.id,
@@ -416,7 +352,117 @@ export async function applyProviderResult(
   } else {
     notificationService.notifyPaymentFailed({ paymentId: outcome.payment.id });
   }
-  return { changed: true, status: outcome.status };
+}
+
+/**
+ * The body of applyProviderResult inside the caller's transaction, so staff actions can
+ * confirm a payment and change other rows (the proof) atomically. Returns null when the
+ * payment was no longer open (nothing changed: a second confirm is a no-op).
+ */
+export async function applyResultInTx(
+  tx: Prisma.TransactionClient,
+  invoiceId: string,
+  paymentId: string,
+  result: StatusResult,
+  by?: StaffConfirmation,
+): Promise<ResultOutcome | null> {
+  const actorId = by?.userId ?? null;
+  const context = by?.context ?? SYSTEM_CONTEXT;
+  // Same lock order as starting a payment: invoice, then payment.
+  await invoicesRepository.lock(tx, invoiceId);
+  await paymentsRepository.lock(tx, paymentId);
+  const payment = await paymentsRepository.findById(paymentId, tx);
+  if (!payment || !(OPEN_PAYMENT_STATUSES as readonly string[]).includes(payment.status)) {
+    if (payment?.status === 'failed' && result.status === 'confirmed') {
+      // TODO: a provider confirmed a payment we had marked failed; staff must check it.
+      logger.warn(
+        { event: 'payment.late_confirmation', payment_id: paymentId },
+        'Provider confirmed a payment that is already failed',
+      );
+    }
+    return null;
+  }
+  const response = safeProviderResponse({ ...storedResponse(payment), ...result.response });
+
+  if (result.status === 'failed') {
+    await paymentsRepository.updateIfOpen(tx, payment.id, {
+      status: 'failed',
+      failure_reason: result.failureReason ?? 'The payment failed',
+      provider_response: response,
+    });
+    await recordStatusHistory(
+      tx,
+      'payment',
+      payment.id,
+      payment.status,
+      'failed',
+      actorId,
+      result.failureReason,
+    );
+    await auditService.log({
+      action: 'payment.fail',
+      entityType: 'payment',
+      entityId: payment.id,
+      before: { status: payment.status },
+      after: { status: 'failed', failure_reason: result.failureReason },
+      context,
+      tx,
+    });
+    return { status: 'failed', notify: false, payment };
+  }
+
+  await paymentsRepository.updateIfOpen(tx, payment.id, {
+    status: 'confirmed',
+    confirmed_at: by?.confirmedAt ?? new Date(),
+    ...(by && { confirmed_by: by.userId }),
+    failure_reason: null,
+    provider_response: response,
+  });
+  await recordStatusHistory(
+    tx,
+    'payment',
+    payment.id,
+    payment.status,
+    'confirmed',
+    actorId,
+    by?.reason,
+  );
+  const invoice = await paymentsRepository.addToInvoice(tx, payment.invoice_id, payment.amount);
+  if (invoice.from !== invoice.to) {
+    await recordStatusHistory(
+      tx,
+      'invoice',
+      payment.invoice_id,
+      invoice.from,
+      invoice.to,
+      actorId,
+      `Payment ${payment.reference}`,
+    );
+  }
+  const project = payment.invoices.projects;
+  if (invoice.paid && project.status === 'awaiting_payment') {
+    await changeProjectAndRequests(tx, project.id, 'awaiting_payment', 'queued', {
+      actorId,
+      actor: by ? 'staff' : 'system',
+      reason: `Payment ${payment.reference} received`,
+    });
+  }
+  await auditService.log({
+    action: 'payment.confirm',
+    entityType: 'payment',
+    entityId: payment.id,
+    before: { status: payment.status, invoice_status: invoice.from },
+    after: {
+      status: 'confirmed',
+      amount: formatMoney(payment.amount),
+      invoice_status: invoice.to,
+      invoice_amount_paid: formatMoney(invoice.amountPaid),
+      ...(by && { confirmed_by: by.userId }),
+    },
+    context,
+    tx,
+  });
+  return { status: 'confirmed', notify: true, payment };
 }
 
 /* ------------------------------------------------------------------------- */

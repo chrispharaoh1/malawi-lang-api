@@ -61,12 +61,16 @@ afterAll(async () => {
 
 describe('catalogue', () => {
   it('GET /public/services lists only active services, cached for 5 minutes', async () => {
-    const res = await api.get(`/api/v1/public/services?q=t_&page_size=100`);
+    // Look the test services up by code: test services pile up past one page of "t_".
+    const res = await api.get(`/api/v1/public/services?q=${service.code}`);
     expect(res.status).toBe(200);
     expect(res.headers['cache-control']).toBe('public, max-age=300');
     const codes = (res.body.results as { code: string }[]).map((s) => s.code);
     expect(codes).toContain(service.code);
-    expect(codes).not.toContain(inactive.code);
+    const hidden = await api.get(`/api/v1/public/services?q=${inactive.code}`);
+    expect((hidden.body.results as { code: string }[]).map((s) => s.code)).not.toContain(
+      inactive.code,
+    );
 
     // Look each core service up by q: test services pile up and can push them off page 1.
     for (const code of ['transcription', 'translation', 'subtitling', 'voice_over']) {

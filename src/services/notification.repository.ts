@@ -353,6 +353,22 @@ export const notificationRepository = {
     });
   },
 
+  findInvoice(invoiceId: string) {
+    return prisma.invoices.findUnique({
+      where: { id: invoiceId },
+      select: {
+        id: true,
+        reference: true,
+        client_user_id: true,
+        currency: true,
+        total: true,
+        amount_paid: true,
+        due_at: true,
+        projects: { select: { reference: true, title: true } },
+      },
+    });
+  },
+
   findPayment(paymentId: string) {
     return prisma.payments.findUnique({
       where: { id: paymentId },

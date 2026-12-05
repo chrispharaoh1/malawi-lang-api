@@ -110,6 +110,23 @@ export const settingsService = {
     return /^\d{1,10}(\.\d{1,4})?$/.test(text) ? text : null;
   },
 
+  /**
+   * Amount (in the currency, as a decimal string) above which confirming or recording a
+   * payment needs the staff member's password again. Settings
+   * "finance.approval_threshold_minor" = { "MWK": 500000000, "USD": 300000 } in minor units
+   * (tambala, cents). null for a currency that is not set (no check).
+   */
+  async financeApprovalThreshold(currency: string): Promise<string | null> {
+    const value = await cachedValue('finance.approval_threshold_minor');
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+    const minor = (value as Record<string, unknown>)[currency];
+    if (typeof minor !== 'number' && typeof minor !== 'string') return null;
+    const text = String(minor).trim();
+    if (!/^\d{1,15}$/.test(text)) return null;
+    const padded = text.padStart(3, '0');
+    return `${padded.slice(0, -2).replace(/^0+(?=\d)/, '')}.${padded.slice(-2)}`;
+  },
+
   /** Forget cached settings (tests, or after an admin edits settings). */
   clearCache(): void {
     cache.clear();

@@ -17,6 +17,7 @@
  *    background, catch every error and log it without personal data.
  */
 import { env } from '../config/env.js';
+import { formatDate } from '../common/dates.js';
 import { formatMoney } from '../common/money.js';
 import { enqueue, QUEUES, type QueueName } from '../jobs/queues.js';
 import { logger } from '../lib/logger.js';
@@ -467,6 +468,50 @@ export const notificationService = {
           invoice_link: appLink(`/invoices/${payment.invoices.id}`),
         },
         entity: { type: 'payment', id: payment.id },
+      });
+    });
+  },
+
+  /** Tells the client finance staff did not accept a bank transfer proof. */
+  notifyPaymentProofRejected(input: { paymentId: string; reason: string }) {
+    inBackground('payment_proof_rejected', async () => {
+      const payment = await notificationRepository.findPayment(input.paymentId);
+      if (!payment) return;
+      await notify({
+        userId: payment.client_user_id,
+        eventKey: 'payment_proof_rejected',
+        data: {
+          payment_reference: payment.reference,
+          invoice_reference: payment.invoices.reference,
+          amount: formatMoney(payment.amount),
+          currency: payment.currency,
+          reason: input.reason,
+          payment_link: appLink(`/payments/${payment.id}`),
+        },
+        entity: { type: 'payment', id: payment.id },
+      });
+    });
+  },
+
+  /** Sends an invoice to its client (staff "send"; the PDF link opens GET /invoices/{id}/pdf). */
+  notifyInvoiceSent(input: { invoiceId: string }) {
+    inBackground('invoice_sent', async () => {
+      const invoice = await notificationRepository.findInvoice(input.invoiceId);
+      if (!invoice) return;
+      await notify({
+        userId: invoice.client_user_id,
+        eventKey: 'invoice_sent',
+        data: {
+          invoice_reference: invoice.reference,
+          project_reference: invoice.projects.reference,
+          project_title: invoice.projects.title,
+          amount: formatMoney(invoice.total.minus(invoice.amount_paid)),
+          currency: invoice.currency,
+          due_date: invoice.due_at ? formatDate(invoice.due_at) : '',
+          invoice_link: appLink(`/invoices/${invoice.id}`),
+          pdf_link: appLink(`/invoices/${invoice.id}/pdf`),
+        },
+        entity: { type: 'invoice', id: invoice.id },
       });
     });
   },

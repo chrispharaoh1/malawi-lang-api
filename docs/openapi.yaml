@@ -5621,23 +5621,31 @@ paths:
       - $ref: '#/components/parameters/PageSize'
   /admin/services:
     get:
-      summary: List services
+      summary: "List services"
       tags:
-      - Admin and Staff Portal
-      x-access: pricing:view
+        - "Admin and Staff Portal"
+      x-access: "pricing:view"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "All services, active or not, with their language pairs. Response: { results: [service] }. Service: { id, code, name, description, unit, is_active, sort_order, language_pairs [{ id, source { id, code, name }, target (or null), is_active }], created_at, updated_at }."
       parameters:
-      - $ref: '#/components/parameters/Page'
-      - $ref: '#/components/parameters/PageSize'
+        - name: "active"
+          in: "query"
+          required: false
+          schema:
+            type: "boolean"
+      responses:
+        "200":
+          description: "Services"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
     post:
       summary: Add a service
       tags:
@@ -5660,31 +5668,52 @@ paths:
               type: object
   /admin/services/{serviceId}:
     patch:
-      summary: Edit a service
+      summary: "Edit a service"
       tags:
-      - Admin and Staff Portal
-      x-access: pricing:edit
+        - "Admin and Staff Portal"
+      x-access: "pricing:edit"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Edits a service. code and unit cannot change (requests, quotes and rules depend on them). There is no server-side price cache: the next POST /public/estimates uses this change. Public GET catalogue responses carry Cache-Control (services 300 s, pricing 60 s), so a browser or CDN may show the old values for up to that long. Existing quotes and invoices keep their stored amounts. Audited with before and after values. Service: { id, code, name, description, unit, is_active, sort_order, language_pairs [{ id, source { id, code, name }, target (or null), is_active }], created_at, updated_at }."
       parameters:
-      - name: serviceId
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "serviceId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              type: object
+              type: "object"
+              properties:
+                name:
+                  type: "string"
+                  maxLength: 80
+                description:
+                  type: "string"
+                  nullable: true
+                is_active:
+                  type: "boolean"
+                sort_order:
+                  type: "integer"
+      responses:
+        "200":
+          description: "The service"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400): empty body, unknown field (code, unit)"
+        - "NOT_FOUND (404: service)"
   /admin/services/{serviceId}/options-schema:
     put:
       summary: Define wizard options
@@ -5714,50 +5743,91 @@ paths:
               type: object
   /admin/services/{serviceId}/languages:
     put:
-      summary: Set supported language pairs
+      summary: "Set supported language pairs"
       tags:
-      - Admin and Staff Portal
-      x-access: pricing:edit
+        - "Admin and Staff Portal"
+      x-access: "pricing:edit"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Sets the language pairs the service offers. Listed pairs become active (created when new); every other pair of the service is deactivated, never deleted. target null means a single-language service (e.g. transcription). There is no server-side price cache: the next POST /public/estimates uses this change. Public GET catalogue responses carry Cache-Control (services 300 s, pricing 60 s), so a browser or CDN may show the old values for up to that long. Existing quotes and invoices keep their stored amounts. Audited with before and after values. Returns the service."
       parameters:
-      - name: serviceId
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "serviceId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              type: object
+              type: "object"
+              required:
+                - "pairs"
+              properties:
+                pairs:
+                  type: "array"
+                  minItems: 1
+                  items:
+                    type: "object"
+                    required:
+                      - "source"
+                    properties:
+                      source:
+                        type: "string"
+                        pattern: "^[a-z0-9_]+$"
+                        maxLength: 8
+                      target:
+                        type: "string"
+                        pattern: "^[a-z0-9_]+$"
+                        maxLength: 8
+                        nullable: true
+      responses:
+        "200":
+          description: "The service"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400): duplicate pair, source equal to target"
+        - "NOT_FOUND (404: service)"
+        - "UNKNOWN_LANGUAGE (422, details.languages)"
   /admin/languages:
     get:
-      summary: List languages
+      summary: "List languages"
       tags:
-      - Admin and Staff Portal
-      x-access: pricing:view
+        - "Admin and Staff Portal"
+      x-access: "pricing:view"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "All languages. Response: { results: [{ id, code, name, native_name, is_active, text_direction, sort_order, created_at, updated_at }] }."
       parameters:
-      - $ref: '#/components/parameters/Page'
-      - $ref: '#/components/parameters/PageSize'
+        - name: "active"
+          in: "query"
+          required: false
+          schema:
+            type: "boolean"
+      responses:
+        "200":
+          description: "Languages"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
     post:
       summary: Add a language
       tags:
@@ -5780,311 +5850,689 @@ paths:
               type: object
   /admin/languages/{languageId}:
     patch:
-      summary: Activate, rename or order
+      summary: "Activate, rename or order"
       tags:
-      - Admin and Staff Portal
-      x-access: pricing:edit
+        - "Admin and Staff Portal"
+      x-access: "pricing:edit"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Activates, renames or reorders a language. code cannot change. There is no server-side price cache: the next POST /public/estimates uses this change. Public GET catalogue responses carry Cache-Control (services 300 s, pricing 60 s), so a browser or CDN may show the old values for up to that long. Existing quotes and invoices keep their stored amounts. Audited with before and after values."
       parameters:
-      - name: languageId
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "languageId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              type: object
+              type: "object"
+              properties:
+                name:
+                  type: "string"
+                  maxLength: 60
+                native_name:
+                  type: "string"
+                  maxLength: 60
+                  nullable: true
+                is_active:
+                  type: "boolean"
+                sort_order:
+                  type: "integer"
+                text_direction:
+                  type: "string"
+                  enum:
+                    - "ltr"
+                    - "rtl"
+      responses:
+        "200":
+          description: "The language"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
+        - "NOT_FOUND (404: language)"
   /admin/turnaround-options:
     get:
-      summary: List options
+      summary: "List options"
       tags:
-      - Admin and Staff Portal
-      x-access: pricing:view
+        - "Admin and Staff Portal"
+      x-access: "pricing:view"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Turnaround options. Response: { results: [option] }. Option: { id, service { id, code } (null = all services), code, name, hours, price_multiplier (3 decimals), is_default, is_active, created_at, updated_at }."
       parameters:
-      - $ref: '#/components/parameters/Page'
-      - $ref: '#/components/parameters/PageSize'
-    post:
-      summary: Add an option
-      tags:
-      - Admin and Staff Portal
-      x-access: pricing:edit
-      x-phase: 1
+        - name: "service"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+          description: "Service code"
+        - name: "active"
+          in: "query"
+          required: false
+          schema:
+            type: "boolean"
       responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+        "200":
+          description: "Options"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
+        - "UNKNOWN_SERVICE (422)"
+    post:
+      summary: "Add an option"
+      tags:
+        - "Admin and Staff Portal"
+      x-access: "pricing:edit"
+      x-phase: 1
+      description: "Adds an option for a service (or for all services when service is left out). The price is multiplied by price_multiplier. is_default true clears the default of the other options of the same service. There is no server-side price cache: the next POST /public/estimates uses this change. Public GET catalogue responses carry Cache-Control (services 300 s, pricing 60 s), so a browser or CDN may show the old values for up to that long. Existing quotes and invoices keep their stored amounts. Audited with before and after values. Option: { id, service { id, code } (null = all services), code, name, hours, price_multiplier (3 decimals), is_default, is_active, created_at, updated_at }."
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              type: object
+              type: "object"
+              required:
+                - "code"
+                - "name"
+                - "hours"
+                - "price_multiplier"
+              properties:
+                service:
+                  type: "string"
+                  pattern: "^[a-z0-9_]+$"
+                  maxLength: 30
+                code:
+                  type: "string"
+                  pattern: "^[a-z0-9_]+$"
+                  maxLength: 30
+                name:
+                  type: "string"
+                  maxLength: 60
+                hours:
+                  type: "integer"
+                  minimum: 1
+                price_multiplier:
+                  type: "string"
+                  description: "More than 0, at most 10, 3 decimals"
+                is_default:
+                  type: "boolean"
+                is_active:
+                  type: "boolean"
+      responses:
+        "201":
+          description: "The option"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
+        - "UNKNOWN_SERVICE (422)"
+        - "TURNAROUND_CODE_EXISTS (409)"
   /admin/turnaround-options/{id}:
     patch:
-      summary: Edit an option
+      summary: "Edit an option"
       tags:
-      - Admin and Staff Portal
-      x-access: pricing:edit
+        - "Admin and Staff Portal"
+      x-access: "pricing:edit"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Edits an option (code and service are fixed). There is no server-side price cache: the next POST /public/estimates uses this change. Public GET catalogue responses carry Cache-Control (services 300 s, pricing 60 s), so a browser or CDN may show the old values for up to that long. Existing quotes and invoices keep their stored amounts. Audited with before and after values. Option: { id, service { id, code } (null = all services), code, name, hours, price_multiplier (3 decimals), is_default, is_active, created_at, updated_at }."
       parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              type: object
+              type: "object"
+              properties:
+                name:
+                  type: "string"
+                  maxLength: 60
+                hours:
+                  type: "integer"
+                  minimum: 1
+                price_multiplier:
+                  type: "string"
+                is_default:
+                  type: "boolean"
+                is_active:
+                  type: "boolean"
+      responses:
+        "200":
+          description: "The option"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
+        - "NOT_FOUND (404: option)"
   /admin/price-rules:
     get:
-      summary: List price rules
+      summary: "List price rules"
       tags:
-      - Admin and Staff Portal
-      x-access: pricing:view
+        - "Admin and Staff Portal"
+      x-access: "pricing:view"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
-      description: 'Filters: service, currency, active'
+      description: "Price rules. Paginated: { count, page, page_size, next, previous, results }. Rule: { id, service { id, code, unit }, source_language, target_language ({ id, code, name } or null = any), currency, unit_price (4 decimals), min_charge, effective_from, effective_to (null = open-ended), is_active, created_by, created_at, updated_at }."
       parameters:
-      - $ref: '#/components/parameters/Page'
-      - $ref: '#/components/parameters/PageSize'
-    post:
-      summary: Create a price rule
-      tags:
-      - Admin and Staff Portal
-      x-access: pricing:edit
-      x-phase: 1
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: "service"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+          description: "Service code"
+        - name: "currency"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            enum:
+              - "MWK"
+              - "USD"
+        - name: "active"
+          in: "query"
+          required: false
+          schema:
+            type: "boolean"
+        - name: "sort"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+          description: "One of effective_from, created_at, unit_price; prefix - for descending. Default -effective_from."
       responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+        "200":
+          description: "Page of rules"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
+        - "UNKNOWN_SERVICE (422)"
+    post:
+      summary: "Create a price rule"
+      tags:
+        - "Admin and Staff Portal"
+      x-access: "pricing:edit"
+      x-phase: 1
+      description: "Creates a rule: price per service unit for a service, a language pair (null languages = the service default; a target needs a source) and a currency (MWK or USD). effective_from defaults to today. An active rule may not overlap the dates of another active rule with the same service, source, target and currency (409 PRICE_RULE_OVERLAP, details.overlapping); end the old rule first or start the new one after it. There is no server-side price cache: the next POST /public/estimates uses this change. Public GET catalogue responses carry Cache-Control (services 300 s, pricing 60 s), so a browser or CDN may show the old values for up to that long. Existing quotes and invoices keep their stored amounts. Audited with before and after values. Rule: { id, service { id, code, unit }, source_language, target_language ({ id, code, name } or null = any), currency, unit_price (4 decimals), min_charge, effective_from, effective_to (null = open-ended), is_active, created_by, created_at, updated_at }."
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              type: object
+              type: "object"
+              required:
+                - "service"
+                - "currency"
+                - "unit_price"
+              properties:
+                service:
+                  type: "string"
+                  pattern: "^[a-z0-9_]+$"
+                  maxLength: 30
+                source_language:
+                  type: "string"
+                  pattern: "^[a-z0-9_]+$"
+                  maxLength: 8
+                  nullable: true
+                target_language:
+                  type: "string"
+                  pattern: "^[a-z0-9_]+$"
+                  maxLength: 8
+                  nullable: true
+                currency:
+                  type: "string"
+                  enum:
+                    - "MWK"
+                    - "USD"
+                unit_price:
+                  type: "string"
+                  pattern: "^\\d{1,10}(\\.\\d{1,4})?$"
+                min_charge:
+                  type: "string"
+                  pattern: "^\\d{1,12}(\\.\\d{1,2})?$"
+                  description: "Decimal string, at most 2 decimals"
+                effective_from:
+                  type: "string"
+                  format: "date"
+                effective_to:
+                  type: "string"
+                  format: "date"
+                  nullable: true
+                is_active:
+                  type: "boolean"
+      responses:
+        "201":
+          description: "The rule"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400): negative price, more than 4 decimals, currency not MWK/USD, effective_to before effective_from"
+        - "UNKNOWN_SERVICE (422)"
+        - "UNKNOWN_LANGUAGE (422)"
+        - "PRICE_RULE_OVERLAP (409)"
   /admin/price-rules/{ruleId}:
     patch:
-      summary: Edit a price rule
+      summary: "Edit a price rule"
       tags:
-      - Admin and Staff Portal
-      x-access: pricing:edit
+        - "Admin and Staff Portal"
+      x-access: "pricing:edit"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Edits price, minimum or dates, or (de)activates the rule. Service, languages and currency are fixed (create a new rule instead). Editing a price is allowed: quotes and invoices store their own amounts. The overlap check is repeated. There is no server-side price cache: the next POST /public/estimates uses this change. Public GET catalogue responses carry Cache-Control (services 300 s, pricing 60 s), so a browser or CDN may show the old values for up to that long. Existing quotes and invoices keep their stored amounts. Audited with before and after values. Rule: { id, service { id, code, unit }, source_language, target_language ({ id, code, name } or null = any), currency, unit_price (4 decimals), min_charge, effective_from, effective_to (null = open-ended), is_active, created_by, created_at, updated_at }."
       parameters:
-      - name: ruleId
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "ruleId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       requestBody:
-        content:
-          application/json:
-            schema:
-              type: object
-    delete:
-      summary: Deactivate a rule
-      tags:
-      - Admin and Staff Portal
-      x-access: pricing:edit
-      x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
-      parameters:
-      - name: ruleId
-        in: path
         required: true
-        schema:
-          type: string
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                unit_price:
+                  type: "string"
+                  pattern: "^\\d{1,10}(\\.\\d{1,4})?$"
+                min_charge:
+                  type: "string"
+                  pattern: "^\\d{1,12}(\\.\\d{1,2})?$"
+                  description: "Decimal string, at most 2 decimals"
+                effective_from:
+                  type: "string"
+                  format: "date"
+                effective_to:
+                  type: "string"
+                  format: "date"
+                  nullable: true
+                is_active:
+                  type: "boolean"
+      responses:
+        "200":
+          description: "The rule"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
+        - "NOT_FOUND (404: rule)"
+        - "INVALID_DATE_RANGE (422)"
+        - "PRICE_RULE_OVERLAP (409)"
+    delete:
+      summary: "Deactivate a rule"
+      tags:
+        - "Admin and Staff Portal"
+      x-access: "pricing:edit"
+      x-phase: 1
+      description: "Never deletes a rule (history and old prices stay explainable). The rule becomes inactive and, if it is running, effective_to is set to today. Calling it again changes nothing. Audited as price_rule.deactivate. Response: { deleted: false, deactivated: true, message, rule }. There is no server-side price cache: the next POST /public/estimates uses this change. Public GET catalogue responses carry Cache-Control (services 300 s, pricing 60 s), so a browser or CDN may show the old values for up to that long. Existing quotes and invoices keep their stored amounts. Audited with before and after values."
+      parameters:
+        - name: "ruleId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "200":
+          description: "Deactivated"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
+        - "NOT_FOUND (404: rule)"
   /admin/price-modifiers:
     get:
-      summary: List modifiers
+      summary: "List modifiers"
       tags:
-      - Admin and Staff Portal
-      x-access: pricing:view
+        - "Admin and Staff Portal"
+      x-access: "pricing:view"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Modifiers (surcharges and discounts applied by condition). Response: { results: [modifier] }. Modifier: { id, code, name, service (null = all), modifier_type (percent, fixed, fixed_per_unit), value, value_currency (MWK for fixed types, null for percent), condition, is_active, created_at, updated_at }. fixed and fixed_per_unit values are MWK and converted with the exchange rate for USD prices."
       parameters:
-      - $ref: '#/components/parameters/Page'
-      - $ref: '#/components/parameters/PageSize'
-    post:
-      summary: Create a modifier
-      tags:
-      - Admin and Staff Portal
-      x-access: pricing:edit
-      x-phase: 1
+        - name: "service"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+          description: "Service code"
+        - name: "active"
+          in: "query"
+          required: false
+          schema:
+            type: "boolean"
       responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+        "200":
+          description: "Modifiers"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
+        - "UNKNOWN_SERVICE (422)"
+    post:
+      summary: "Create a modifier"
+      tags:
+        - "Admin and Staff Portal"
+      x-access: "pricing:edit"
+      x-phase: 1
+      description: "Creates a modifier. percent: value -100 to 100 (of the base price); fixed and fixed_per_unit: 0 or more, in MWK. There is no server-side price cache: the next POST /public/estimates uses this change. Public GET catalogue responses carry Cache-Control (services 300 s, pricing 60 s), so a browser or CDN may show the old values for up to that long. Existing quotes and invoices keep their stored amounts. Audited with before and after values. Modifier: { id, code, name, service (null = all), modifier_type (percent, fixed, fixed_per_unit), value, value_currency (MWK for fixed types, null for percent), condition, is_active, created_at, updated_at }. fixed and fixed_per_unit values are MWK and converted with the exchange rate for USD prices."
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              type: object
+              type: "object"
+              required:
+                - "code"
+                - "name"
+                - "modifier_type"
+                - "value"
+              properties:
+                code:
+                  type: "string"
+                  pattern: "^[a-z0-9_]+$"
+                  maxLength: 50
+                service:
+                  type: "string"
+                  pattern: "^[a-z0-9_]+$"
+                  maxLength: 30
+                  nullable: true
+                modifier_type:
+                  type: "string"
+                  enum:
+                    - "percent"
+                    - "fixed"
+                    - "fixed_per_unit"
+                name:
+                  type: "string"
+                  maxLength: 100
+                value:
+                  type: "string"
+                  description: "percent: -100 to 100; fixed types: 0 or more (MWK)"
+                condition:
+                  type: "object"
+                  description: "Keys in lower snake_case, e.g. { \"speakers_gt\": 2 }"
+                is_active:
+                  type: "boolean"
+      responses:
+        "201":
+          description: "The modifier"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
+        - "UNKNOWN_SERVICE (422)"
+        - "MODIFIER_CODE_EXISTS (409)"
   /admin/price-modifiers/{id}:
     patch:
-      summary: Edit a modifier
+      summary: "Edit a modifier"
       tags:
-      - Admin and Staff Portal
-      x-access: pricing:edit
+        - "Admin and Staff Portal"
+      x-access: "pricing:edit"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Edits a modifier (code, type and service are fixed). The value is checked against the modifier's type. There is no server-side price cache: the next POST /public/estimates uses this change. Public GET catalogue responses carry Cache-Control (services 300 s, pricing 60 s), so a browser or CDN may show the old values for up to that long. Existing quotes and invoices keep their stored amounts. Audited with before and after values. Modifier: { id, code, name, service (null = all), modifier_type (percent, fixed, fixed_per_unit), value, value_currency (MWK for fixed types, null for percent), condition, is_active, created_at, updated_at }. fixed and fixed_per_unit values are MWK and converted with the exchange rate for USD prices."
       parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              type: object
+              type: "object"
+              properties:
+                name:
+                  type: "string"
+                  maxLength: 100
+                value:
+                  type: "string"
+                  description: "percent: -100 to 100; fixed types: 0 or more (MWK)"
+                condition:
+                  type: "object"
+                  description: "Keys in lower snake_case, e.g. { \"speakers_gt\": 2 }"
+                is_active:
+                  type: "boolean"
+      responses:
+        "200":
+          description: "The modifier"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
+        - "NOT_FOUND (404: modifier)"
+        - "INVALID_MODIFIER_VALUE (422)"
   /admin/pricing/test:
     post:
-      summary: Calculate a price for sample inputs
+      summary: "Calculate a price for sample inputs"
       tags:
-      - Admin and Staff Portal
-      x-access: pricing:view
+        - "Admin and Staff Portal"
+      x-access: "pricing:view"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Runs the public estimate for sample inputs: the same request body as POST /public/estimates (same schema) and the same calculation function, so the response is identical to what a client would see now. Writes nothing."
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              type: object
+              type: "object"
+              description: "As POST /public/estimates: service, source_language, target_language, quantity, currency, turnaround, options"
+      responses:
+        "200":
+          description: "The estimate, as POST /public/estimates"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
+        - "Pricing errors exactly as POST /public/estimates (422)"
   /admin/exchange-rates:
     get:
-      summary: Rate history
+      summary: "Rate history"
       tags:
-      - Admin and Staff Portal
-      x-access: pricing:view
+        - "Admin and Staff Portal"
+      x-access: "pricing:view"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Rate history, newest first. currency matches either side. Paginated: { count, page, page_size, next, previous, results }. Rate: { id, base_currency, quote_currency, rate (6 decimals; 1 base = rate quote), effective_from, set_by }."
       parameters:
-      - $ref: '#/components/parameters/Page'
-      - $ref: '#/components/parameters/PageSize'
-    post:
-      summary: Set a new rate
-      tags:
-      - Admin and Staff Portal
-      x-access: pricing:edit
-      x-phase: 1
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: "currency"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            enum:
+              - "MWK"
+              - "USD"
+        - name: "sort"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+          description: "One of effective_from; prefix - for descending. Default -effective_from."
       responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+        "200":
+          description: "Page of rates"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
+    post:
+      summary: "Set a new rate"
+      tags:
+        - "Admin and Staff Portal"
+      x-access: "pricing:edit"
+      x-phase: 1
+      description: "Adds a rate. Rates are append-only: rows are never edited or deleted, so old prices stay explainable. New prices use the latest rate with effective_from not after now; quotes and invoices keep their amounts. effective_from defaults to now and may not be in the past. Audited as exchange_rate.create. Rate: { id, base_currency, quote_currency, rate (6 decimals; 1 base = rate quote), effective_from, set_by }."
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              type: object
+              type: "object"
+              required:
+                - "base_currency"
+                - "quote_currency"
+                - "rate"
+              properties:
+                base_currency:
+                  type: "string"
+                  enum:
+                    - "MWK"
+                    - "USD"
+                quote_currency:
+                  type: "string"
+                  enum:
+                    - "MWK"
+                    - "USD"
+                rate:
+                  type: "string"
+                  description: "More than 0, up to 6 decimals"
+                effective_from:
+                  type: "string"
+                  format: "date-time"
+      responses:
+        "201":
+          description: "The rate"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400): same currencies, rate 0 or negative"
+        - "RATE_IN_PAST (422)"
   /admin/tax-rates:
     get:
       summary: List tax rates
@@ -6285,111 +6733,248 @@ paths:
               type: object
   /admin/finance/summary:
     get:
-      summary: Revenue, outstanding, proofs and payouts due
+      summary: "Revenue, outstanding, proofs and payouts due"
       tags:
-      - Admin and Staff Portal
-      x-access: finance:view
+        - "Admin and Staff Portal"
+      x-access: "finance:view"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Totals per currency (MWK and USD are never added together) for the invoices and payments in your scope. Period: from and to (YYYY-MM-DD, inclusive, Malawi time), default this calendar month. invoiced: invoices issued in the period (not draft or void); collected: payments confirmed in the period; outstanding: unpaid invoices now (issued, partially_paid, overdue; balance); overdue: status overdue, or unpaid with due_at before today; proofs_waiting: pending proofs now. Response: { period { from, to }, by_currency [{ currency, invoiced, collected, outstanding, overdue, proofs_waiting }] each { amount, count }, payouts_due: null } (payouts are Phase 2)."
       parameters:
-      - $ref: '#/components/parameters/Page'
-      - $ref: '#/components/parameters/PageSize'
+        - name: "from"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            format: "date"
+        - name: "to"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            format: "date"
+      responses:
+        "200":
+          description: "Summary"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400): bad date or from after to"
   /admin/invoices:
     get:
-      summary: List invoices
+      summary: "List invoices"
       tags:
-      - Admin and Staff Portal
-      x-access: finance:view
+        - "Admin and Staff Portal"
+      x-access: "finance:view"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Invoices in your scope (scope own: projects assigned to you). Paginated: { count, page, page_size, next, previous, results }."
       parameters:
-      - $ref: '#/components/parameters/Page'
-      - $ref: '#/components/parameters/PageSize'
-    post:
-      summary: Create an invoice manually
-      tags:
-      - Admin and Staff Portal
-      x-access: finance:view
-      x-phase: 1
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - $ref: "#/components/parameters/Search"
+        - name: "status"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            enum:
+              - "draft"
+              - "issued"
+              - "partially_paid"
+              - "paid"
+              - "overdue"
+              - "void"
+        - name: "currency"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            enum:
+              - "MWK"
+              - "USD"
+        - name: "project"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "client"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "sort"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+          description: "One of created_at, issued_at, due_at, total; prefix - for descending. Default -created_at."
       responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+        "200":
+          description: "Page of invoices"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
+    post:
+      summary: "Create an invoice manually"
+      tags:
+        - "Admin and Staff Portal"
+      x-access: "finance:confirm_payment"
+      x-phase: 1
+      description: "Creates a draft invoice; the client does not see it until it is sent. Either from an accepted quote (quote_id: amounts, discount, tax and items copied; a quote whose invoice is not void cannot be invoiced again) or from line items (currency + items; line totals and tax computed by the server with the default tax rate effective today; no client totals accepted). The project must be awaiting_payment or later and not cancelled or completed. Status history null -> draft; audited as invoice.create. Invoice: { id, reference, project { id, reference, title }, quote_id, status (draft, issued, partially_paid, paid, overdue, void), currency, subtotal, discount_total, tax_total, total, amount_paid, balance, promo_code, issued_at, due_at, paid_at, created_at, tax_rate_percent, promo, bill_to, items [{ id, service_request_id, description, quantity, unit_price, line_total }], payments [...], client { id, full_name, email }, quote { id, reference }, pdf_file_id }. Amounts are decimal strings."
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              type: object
+              type: "object"
+              required:
+                - "project_id"
+              properties:
+                project_id:
+                  type: "string"
+                  format: "uuid"
+                quote_id:
+                  type: "string"
+                  format: "uuid"
+                currency:
+                  type: "string"
+                  enum:
+                    - "MWK"
+                    - "USD"
+                items:
+                  type: "array"
+                  minItems: 1
+                  maxItems: 100
+                  items:
+                    type: "object"
+                    required:
+                      - "description"
+                      - "quantity"
+                      - "unit_price"
+                    properties:
+                      service_request_id:
+                        type: "string"
+                        format: "uuid"
+                      description:
+                        type: "string"
+                        maxLength: 255
+                      quantity:
+                        type: "string"
+                        description: "Up to 3 decimals, more than 0"
+                      unit_price:
+                        type: "string"
+                        description: "Up to 4 decimals, 0 or more"
+      responses:
+        "201":
+          description: "The draft invoice"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400): neither or both of quote_id and items, currency missing with items or given with a quote"
+        - "NOT_FOUND (404: project or quote in your scope)"
+        - "PROJECT_NOT_INVOICEABLE (409)"
+        - "QUOTE_NOT_ACCEPTED (409)"
+        - "QUOTE_ALREADY_INVOICED (409)"
+        - "REQUEST_NOT_IN_PROJECT (422)"
   /admin/invoices/{invoiceId}:
     get:
-      summary: Invoice detail
+      summary: "Invoice detail"
       tags:
-      - Admin and Staff Portal
-      x-access: finance:view
+        - "Admin and Staff Portal"
+      x-access: "finance:view"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "One invoice in your scope. Invoice: { id, reference, project { id, reference, title }, quote_id, status (draft, issued, partially_paid, paid, overdue, void), currency, subtotal, discount_total, tax_total, total, amount_paid, balance, promo_code, issued_at, due_at, paid_at, created_at, tax_rate_percent, promo, bill_to, items [{ id, service_request_id, description, quantity, unit_price, line_total }], payments [...], client { id, full_name, email }, quote { id, reference }, pdf_file_id }. Amounts are decimal strings."
       parameters:
-      - name: invoiceId
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "invoiceId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "200":
+          description: "The invoice"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
+        - "NOT_FOUND (404: invoice)"
   /admin/invoices/{invoiceId}/send:
     post:
-      summary: Email or message the invoice
+      summary: "Email or message the invoice"
       tags:
-      - Admin and Staff Portal
-      x-access: finance:view
+        - "Admin and Staff Portal"
+      x-access: "finance:confirm_payment"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Sends the invoice to the client. A draft is issued first (issued_at now, due_at today + the invoices.due_days setting, status history draft -> issued). The PDF is rendered to check it builds (its size and SHA-256 go into the audit row invoice.send; it is not stored), and the client gets the invoice_sent notification (email and in-app) with links to the invoice and its PDF (GET /invoices/{id}/pdf). Sending an issued, partially paid or overdue invoice again only notifies again. Response: { invoice, sent: true, pdf_bytes }."
       parameters:
-      - name: invoiceId
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "invoiceId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              type: object
+              type: "object"
+              properties: {}
+      responses:
+        "200":
+          description: "Sent"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
+        - "NOT_FOUND (404: invoice)"
+        - "INVOICE_NOT_SENDABLE (409: paid or void)"
+        - "CONFLICT (409: changed meanwhile)"
   /admin/invoices/{invoiceId}/remind:
     post:
       summary: Send a payment reminder
@@ -6419,226 +7004,461 @@ paths:
               type: object
   /admin/invoices/{invoiceId}/void:
     post:
-      summary: Void an invoice
+      summary: "Void an invoice"
       tags:
-      - Admin and Staff Portal
-      x-access: finance:refund
+        - "Admin and Staff Portal"
+      x-access: "finance:refund"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Voids an invoice with nothing paid (draft, issued or overdue, amount_paid 0, no confirmed or refunded payment). Open payments on it are closed as failed. The reason goes into status history and the audit row invoice.void. The project and its requests do not move: a project awaiting_payment stays there and needs a replacement invoice (POST /admin/invoices with the same quote_id or with items), which is paid in the normal way. Response: { invoice, project_status, note }."
       parameters:
-      - name: invoiceId
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "invoiceId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              type: object
+              type: "object"
+              required:
+                - "reason"
+              properties:
+                reason:
+                  type: "string"
+                  minLength: 3
+                  maxLength: 1000
+      responses:
+        "200":
+          description: "Voided"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400): reason missing or shorter than 3"
+        - "NOT_FOUND (404: invoice)"
+        - "INVOICE_NOT_VOIDABLE (409: paid, partially paid or already void)"
+        - "PROOF_PENDING (409: review the waiting payment proof first)"
+        - "CONFLICT (409)"
   /admin/invoices/{invoiceId}/record-payment:
     post:
-      summary: Record a cash or offline payment
+      summary: "Record a cash or offline payment"
       tags:
-      - Admin and Staff Portal
-      x-access: finance:confirm_payment
+        - "Admin and Staff Portal"
+      x-access: "finance:confirm_payment"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Records money received outside the website (cash or a bank transfer seen on the statement). Needs the Idempotency-Key header: the same key and body return the same payment (200, replayed true); the same key with a different body is 422. reference (receipt number or bank reference) is trimmed, inner spaces collapsed and upper-cased, then stored in the unique provider_reference: the same reference again gives 409. The amount may not exceed the balance (part payments are allowed). received_at may not be in the future and becomes confirmed_at. A pending payment is created and confirmed in the same transaction. Confirms through the same code as an online payment (one transaction: invoice and payment locked, amount added to the invoice, status history with you as the actor, confirmed_by and confirmed_at set); when the invoice is fully paid the project and its requests move awaiting_payment -> queued exactly as for an online payment, and the client gets the payment receipt. Audited as payment.record and payment.confirm. Above the setting finance.approval_threshold_minor (minor units per currency, e.g. {\"MWK\": 500000000, \"USD\": 300000}) the body must include current_password: this re-confirms the acting staff member's own password; it is not a second approver. Missing or wrong gives 403 REAUTH_REQUIRED. Without the setting (or for a currency not in it) there is no check. Response 201: { payment, replayed: false }. Payment: { id, reference, invoice { id, reference, status, total, amount_paid, balance }, project { id, reference, title, status }, client, method, provider, provider_reference, amount, currency, status (initiated, pending, confirmed, failed, rejected, refunded), provider_response, proofs [{ id, status, file_id, reject_reason, reviewed_by, reviewed_at, created_at }], initiated_at, confirmed_at, confirmed_by { id, full_name }, failure_reason, created_at }."
       parameters:
-      - name: invoiceId
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "invoiceId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              type: object
+              type: "object"
+              required:
+                - "amount"
+                - "method"
+                - "reference"
+                - "received_at"
+              properties:
+                amount:
+                  type: "string"
+                  pattern: "^\\d{1,12}(\\.\\d{1,2})?$"
+                  description: "Decimal string, at most 2 decimals"
+                method:
+                  type: "string"
+                  enum:
+                    - "cash"
+                    - "bank_transfer"
+                reference:
+                  type: "string"
+                  minLength: 1
+                  maxLength: 120
+                received_at:
+                  type: "string"
+                  format: "date-time"
+                  description: "With a time zone offset"
+                current_password:
+                  type: "string"
+                  maxLength: 200
+                  description: "Needed only above finance.approval_threshold_minor: the acting staff member's own password (re-authentication, not a second approver). Removed from the body before anything is logged."
+      responses:
+        "201":
+          description: "Recorded (200 when replayed)"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "IDEMPOTENCY_KEY_REQUIRED (400)"
+        - "VALIDATION_ERROR (400)"
+        - "REAUTH_REQUIRED (403: above the threshold, current_password missing or wrong)"
+        - "NOT_FOUND (404: invoice)"
+        - "INVOICE_NOT_PAYABLE (409: draft, paid or void)"
+        - "DUPLICATE_PAYMENT_REFERENCE (409)"
+        - "AMOUNT_EXCEEDS_BALANCE (422, details.balance)"
+        - "RECEIVED_IN_FUTURE (422)"
+        - "IDEMPOTENCY_KEY_REUSED (422)"
   /admin/payments:
     get:
-      summary: List payments
+      summary: "List payments"
       tags:
-      - Admin and Staff Portal
-      x-access: finance:view
+        - "Admin and Staff Portal"
+      x-access: "finance:view"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Payments in your scope. Paginated: { count, page, page_size, next, previous, results }."
       parameters:
-      - $ref: '#/components/parameters/Page'
-      - $ref: '#/components/parameters/PageSize'
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - $ref: "#/components/parameters/Search"
+        - name: "status"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            enum:
+              - "initiated"
+              - "pending"
+              - "confirmed"
+              - "failed"
+              - "rejected"
+              - "refunded"
+        - name: "method"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            enum:
+              - "airtel_money"
+              - "tnm_mpamba"
+              - "card"
+              - "bank_transfer"
+              - "paypal"
+              - "wallet"
+              - "cash"
+        - name: "currency"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            enum:
+              - "MWK"
+              - "USD"
+        - name: "invoice"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "sort"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+          description: "One of created_at, confirmed_at, amount; prefix - for descending. Default -created_at."
+      responses:
+        "200":
+          description: "Page of payments"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
   /admin/payments/{paymentId}:
     get:
-      summary: Payment detail with gateway response
+      summary: "Payment detail with gateway response"
       tags:
-      - Admin and Staff Portal
-      x-access: finance:view
+        - "Admin and Staff Portal"
+      x-access: "finance:view"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "One payment with the provider response and its proofs. Payment: { id, reference, invoice { id, reference, status, total, amount_paid, balance }, project { id, reference, title, status }, client, method, provider, provider_reference, amount, currency, status (initiated, pending, confirmed, failed, rejected, refunded), provider_response, proofs [{ id, status, file_id, reject_reason, reviewed_by, reviewed_at, created_at }], initiated_at, confirmed_at, confirmed_by { id, full_name }, failure_reason, created_at }."
       parameters:
-      - name: paymentId
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "paymentId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "200":
+          description: "The payment"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
+        - "NOT_FOUND (404: payment)"
   /admin/payments/{paymentId}/confirm:
     post:
-      summary: Confirm a manual payment
+      summary: "Confirm a manual payment"
       tags:
-      - Admin and Staff Portal
-      x-access: finance:confirm_payment
+        - "Admin and Staff Portal"
+      x-access: "finance:confirm_payment"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Confirms a pending bank transfer (staff confirm only manual payments; mobile money and card are confirmed by the provider). Pending proofs of the payment are accepted with it. Confirms through the same code as an online payment (one transaction: invoice and payment locked, amount added to the invoice, status history with you as the actor, confirmed_by and confirmed_at set); when the invoice is fully paid the project and its requests move awaiting_payment -> queued exactly as for an online payment, and the client gets the payment receipt. Confirming a confirmed payment changes nothing (200, changed false). Audited as payment.confirm. Above the setting finance.approval_threshold_minor (minor units per currency, e.g. {\"MWK\": 500000000, \"USD\": 300000}) the body must include current_password: this re-confirms the acting staff member's own password; it is not a second approver. Missing or wrong gives 403 REAUTH_REQUIRED. Without the setting (or for a currency not in it) there is no check. Response: { payment, changed }."
       parameters:
-      - name: paymentId
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "paymentId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              type: object
+              type: "object"
+              properties:
+                note:
+                  type: "string"
+                  maxLength: 1000
+                current_password:
+                  type: "string"
+                  maxLength: 200
+                  description: "Needed only above finance.approval_threshold_minor: the acting staff member's own password (re-authentication, not a second approver). Removed from the body before anything is logged."
+      responses:
+        "200":
+          description: "Confirmed"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
+        - "REAUTH_REQUIRED (403: above the threshold, current_password missing or wrong)"
+        - "NOT_FOUND (404: payment)"
+        - "PAYMENT_NOT_MANUAL (409)"
+        - "PAYMENT_NOT_OPEN (409: failed, rejected or refunded)"
   /admin/payments/{paymentId}/reject:
     post:
-      summary: Reject a payment with a reason
+      summary: "Reject a payment with a reason"
       tags:
-      - Admin and Staff Portal
-      x-access: finance:confirm_payment
+        - "Admin and Staff Portal"
+      x-access: "finance:confirm_payment"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Rejects a pending bank transfer: status rejected, failure_reason set, pending proofs rejected with the same reason, status history and audit row payment.reject. The client gets the payment_failed notification and can pay again; the invoice is unchanged. Response: { payment }."
       parameters:
-      - name: paymentId
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "paymentId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              type: object
+              type: "object"
+              required:
+                - "reason"
+              properties:
+                reason:
+                  type: "string"
+                  minLength: 3
+                  maxLength: 1000
+      responses:
+        "200":
+          description: "Rejected"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
+        - "NOT_FOUND (404: payment)"
+        - "PAYMENT_NOT_MANUAL (409)"
+        - "PAYMENT_NOT_OPEN (409)"
   /admin/payment-proofs:
     get:
-      summary: Proofs waiting for review
+      summary: "Proofs waiting for review"
       tags:
-      - Admin and Staff Portal
-      x-access: finance:view
+        - "Admin and Staff Portal"
+      x-access: "finance:view"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Proofs of payment uploaded by clients, oldest first. status defaults to pending (the review queue). Paginated: { count, page, page_size, next, previous, results }. Proof: { id, status (pending, accepted, rejected), file_id, reject_reason, submitted_by, reviewed_by, reviewed_at, created_at, payment { id, reference, method, amount, currency, status }, invoice { id, reference, status, balance }, project { id, reference, title, status } }."
       parameters:
-      - $ref: '#/components/parameters/Page'
-      - $ref: '#/components/parameters/PageSize'
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: "status"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            enum:
+              - "pending"
+              - "accepted"
+              - "rejected"
+            default: "pending"
+        - name: "sort"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+          description: "One of created_at; prefix - for descending. Default created_at."
+      responses:
+        "200":
+          description: "Page of proofs"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
   /admin/payment-proofs/{proofId}/accept:
     post:
-      summary: Accept a proof and confirm the payment
+      summary: "Accept a proof and confirm the payment"
       tags:
-      - Admin and Staff Portal
-      x-access: finance:confirm_payment
+        - "Admin and Staff Portal"
+      x-access: "finance:confirm_payment"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Accepts the proof and confirms its payment in one transaction (reviewed_by and reviewed_at set). Confirms through the same code as an online payment (one transaction: invoice and payment locked, amount added to the invoice, status history with you as the actor, confirmed_by and confirmed_at set); when the invoice is fully paid the project and its requests move awaiting_payment -> queued exactly as for an online payment, and the client gets the payment receipt. Accepting an accepted proof changes nothing (200, changed false). Audited as payment.proof.accept. Above the setting finance.approval_threshold_minor (minor units per currency, e.g. {\"MWK\": 500000000, \"USD\": 300000}) the body must include current_password: this re-confirms the acting staff member's own password; it is not a second approver. Missing or wrong gives 403 REAUTH_REQUIRED. Without the setting (or for a currency not in it) there is no check. Response: { proof, changed }."
       parameters:
-      - name: proofId
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "proofId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              type: object
+              type: "object"
+              properties:
+                current_password:
+                  type: "string"
+                  maxLength: 200
+                  description: "Needed only above finance.approval_threshold_minor: the acting staff member's own password (re-authentication, not a second approver). Removed from the body before anything is logged."
+      responses:
+        "200":
+          description: "Accepted"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
+        - "REAUTH_REQUIRED (403: above the threshold, current_password missing or wrong)"
+        - "NOT_FOUND (404: proof)"
+        - "PROOF_ALREADY_REVIEWED (409: rejected)"
   /admin/payment-proofs/{proofId}/reject:
     post:
-      summary: Reject a proof
+      summary: "Reject a proof"
       tags:
-      - Admin and Staff Portal
-      x-access: finance:confirm_payment
+        - "Admin and Staff Portal"
+      x-access: "finance:confirm_payment"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Rejects a pending proof with a reason. The payment stays pending, so the client can upload a better proof. The client gets the payment_proof_rejected notification with the reason. Audited as payment.proof.reject. Response: { proof }."
       parameters:
-      - name: proofId
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "proofId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              type: object
+              type: "object"
+              required:
+                - "reason"
+              properties:
+                reason:
+                  type: "string"
+                  minLength: 3
+                  maxLength: 1000
+      responses:
+        "200":
+          description: "Rejected"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
+        - "NOT_FOUND (404: proof)"
+        - "PROOF_ALREADY_REVIEWED (409)"
   /admin/refunds:
     get:
       summary: List refunds
