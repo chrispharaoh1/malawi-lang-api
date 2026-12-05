@@ -12,8 +12,11 @@ interface Schemas {
  * A ZodError goes to the error handler, which returns 400 VALIDATION_ERROR.
  * Body schemas should be .strict() so undocumented fields are rejected.
  */
+/** The schemas a validate() middleware checks (read by the route coverage test). */
+export const VALIDATES = Symbol.for('validate.schemas');
+
 export function validate(schemas: Schemas): RequestHandler {
-  return (req, _res, next) => {
+  const handler: RequestHandler = (req, _res, next) => {
     if (schemas.params) req.params = schemas.params.parse(req.params) as typeof req.params;
     if (schemas.query) {
       // Express 5 exposes req.query as a getter; redefine it with the parsed value.
@@ -28,4 +31,6 @@ export function validate(schemas: Schemas): RequestHandler {
     if (schemas.body) req.body = schemas.body.parse(req.body ?? {});
     next();
   };
+  Object.defineProperty(handler, VALIDATES, { value: schemas });
+  return handler;
 }

@@ -201,7 +201,7 @@ export const adminCmsService = {
     };
     const { rows, total } = await repo.listPages({
       where,
-      orderBy: [...orderByArgs(query.sort), { id: 'asc' }],
+      orderBy: orderByArgs(query.sort),
       ...pageArgs(query),
     });
     const versions = await repo.latestVersions(

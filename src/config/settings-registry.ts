@@ -17,7 +17,8 @@ import { DEFAULT_PIPELINES, pipelineSchema } from './pipelines.js';
  * Keys ending in ".<service_code>" are patterns: one row per service.
  */
 
-export type SettingType = 'string' | 'integer' | 'number' | 'decimal' | 'object' | 'array';
+export type SettingType =
+  'string' | 'integer' | 'number' | 'decimal' | 'boolean' | 'object' | 'array';
 
 export interface SettingDefinition {
   key: string;
@@ -102,7 +103,8 @@ const DEFINITIONS: SettingDefinition[] = [
     key: 'files.retention_source_days',
     group: 'files',
     type: 'integer',
-    description: 'Days to keep source media after completion (not enforced yet)',
+    description:
+      'Days to keep source media after the project is completed (file-retention job; dry run until files.retention_delete_enabled)',
     schema: days(3650),
     default: 90,
   },
@@ -110,9 +112,21 @@ const DEFINITIONS: SettingDefinition[] = [
     key: 'files.retention_deliverable_days',
     group: 'files',
     type: 'integer',
-    description: 'Days to keep deliverables (not enforced yet)',
+    description:
+      'Days to keep deliverables after approval (file-retention job; dry run until files.retention_delete_enabled)',
     schema: days(3650),
     default: 365,
+  },
+  {
+    key: 'files.retention_delete_enabled',
+    group: 'files',
+    type: 'boolean',
+    description:
+      'false (default): the file-retention job only reports what it would remove. true: it removes those files from storage. Files of disputed or unpaid projects are never removed.',
+    schema: z.boolean(),
+    default: false,
+    requiresReauth: true,
+    alertSuperAdmins: true,
   },
   {
     key: 'revisions.free_window_days',

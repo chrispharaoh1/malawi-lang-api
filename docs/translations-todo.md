@@ -346,3 +346,28 @@ CMS adds no fixed public text. Voice artist names, accents and sample titles are
   was given" / "Send at least one field to change" / "An id is listed twice" / "A key is listed
   twice" / "Listed twice" / "Use a number of 0 or more with at most 2 decimals" / "Use a code" /
   "Use a short code" / "Use a short code such as payments" / "Use a short tag"
+
+## Prompt 16: webhooks, hardening and Phase 1 close-out
+
+Notification templates (prisma/notification-templates.ts; English only, `ny` rows still to add):
+
+- `payment_amount_mismatch` (staff with finance:confirm_payment), email, in-app and SMS:
+  subject "Check payment {{payment_reference}}: amount does not match"; email "{{provider}}
+  reported {{reported_amount}} for payment {{payment_reference}} (invoice
+  {{invoice_reference}}), but {{expected_amount}} was expected. The payment was NOT confirmed." /
+  "Check the payment with the provider before confirming it by hand." / button "Open the
+  payment"; in-app "Payment {{payment_reference}}: {{provider}} reported {{reported_amount}},
+  expected {{expected_amount}}. Not confirmed; please check."; SMS "Payment
+  {{payment_reference}}: amount does not match. Not confirmed; please check."
+- `task_overdue` (assignee and the staff member who assigned the task), email and in-app:
+  subject "Task {{task_reference}} is overdue"; email "Task {{task_reference}} ({{task_type}}) for
+  {{request_reference}}, {{service_name}}, assigned to {{assignee_name}}, was due on {{due_at}}
+  and is not submitted yet." / button "Open the task"; in-app "Task {{task_reference}}
+  ({{request_reference}}) was due on {{due_at}} and is overdue."
+
+API messages (error `message` texts):
+
+- Webhooks (read by payment providers; translating them is optional): "The webhook signature
+  is missing" / "The webhook signature is not valid" / "The webhook is older than 5 minutes; it
+  may be a replay" / "Unknown payment provider"
+- "The request body is nested too deeply"

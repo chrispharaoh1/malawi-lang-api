@@ -233,9 +233,13 @@ export const workService = {
           : []),
       ],
     };
-    const orderBy = orderByArgs(query.sort).map((o) =>
-      'due_at' in o ? { due_at: { sort: o.due_at, nulls: 'last' as const } } : o,
-    ) as Prisma.tasksOrderByWithRelationInput[];
+    // Tasks without a deadline last.
+    const orderBy = orderByArgs<Prisma.tasksOrderByWithRelationInput>(query.sort).map(
+      (o): Prisma.tasksOrderByWithRelationInput =>
+        o.due_at === 'asc' || o.due_at === 'desc'
+          ? { due_at: { sort: o.due_at, nulls: 'last' } }
+          : o,
+    );
     const { rows, count } = await repo.list({ where, orderBy, ...pageArgs(query) });
     return buildPage(rows.map(toWorkTask), count, query, url);
   },

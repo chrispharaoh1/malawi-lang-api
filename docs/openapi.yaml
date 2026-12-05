@@ -14803,21 +14803,82 @@ paths:
       x-phase: 1
       responses:
         '200':
-          description: Success
+          description: >-
+            Accepted. Returned for every event that passed the signature check, including
+            duplicates (outcome duplicate), unknown references (ignored) and amount or currency
+            mismatches (amount_mismatch: the payment is NOT confirmed and finance staff are
+            alerted). Internal errors are never exposed (outcome error; the event is kept as
+            failed).
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [received, event_id, outcome]
+                properties:
+                  received:
+                    type: boolean
+                    enum: [true]
+                  event_id:
+                    type: string
+                  outcome:
+                    type: string
+                    enum: [processed, duplicate, ignored, amount_mismatch, error]
         '400':
-          $ref: '#/components/responses/Error'
+          description: Malformed event (VALIDATION_ERROR), after a valid signature.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '401':
+          description: >-
+            WEBHOOK_SIGNATURE_MISSING, WEBHOOK_SIGNATURE_INVALID or WEBHOOK_TIMESTAMP_EXPIRED
+            (older than 5 minutes). Logged without the body.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Unknown provider, or a provider not available in this mode.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
           $ref: '#/components/responses/Error'
-        '403':
+        '429':
           $ref: '#/components/responses/Error'
-      description: Stored in webhook_events first
+      description: >-
+        Stored in webhook_events first (unique per provider and event id, so a repeat is
+        answered 200 with outcome duplicate). The raw body (any content type, at most 64 KB) is
+        verified before it is parsed: HMAC SHA-256, compared in constant time; timestamps more
+        than 5 minutes old or ahead are refused. Accepted events go through the same payment
+        update as polling, so a payment changes state once. Stored payloads have phone numbers
+        masked.
+
+        Phase 1 providers: simulator (PAYMENT_PROVIDER_MODE=sandbox with
+        PAYMENT_SIMULATOR_WEBHOOK_SECRET set; otherwise 404). Header
+        X-Simulator-Signature: t=<unix seconds>,v1=<hex HMAC SHA-256 of "<t>.<raw body>">.
+        Body: { event_id, type?, data: { reference? (PAY-...), provider_reference?, status
+        (pending, confirmed, failed), amount (decimal string), currency, failure_reason?,
+        payer_phone? } } with at least one reference. airtel_money, tnm_mpamba and card answer
+        404 until their adapters are built from the providers' documentation.
       parameters:
       - name: provider
         in: path
         required: true
         schema:
           type: string
+          pattern: ^[a-z_]{2,40}$
+          examples: [simulator]
+      - name: X-Simulator-Signature
+        in: header
+        required: false
+        description: Simulator only. t=<unix seconds>,v1=<hex HMAC SHA-256 of "<t>.<raw body>">.
+        schema:
+          type: string
       requestBody:
+        required: true
         content:
           application/json:
             schema:
@@ -14932,18 +14993,24 @@ paths:
       - Webhooks and Operations
       x-access: Public (network restricted)
       x-phase: 1
+      description: >-
+        Checks the database, Redis (when configured), the job queue (pg-boss, started in the
+        API process) and file storage, each with a 3 second limit. A dependency that is not
+        configured does not make the API unready. Also served at the root (/health/ready).
+        Never cached; no error details.
       responses:
         '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
-      parameters:
-      - $ref: '#/components/parameters/Page'
-      - $ref: '#/components/parameters/PageSize'
+          description: Ready.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Readiness'
+        '503':
+          description: Not ready (same body, status not_ready).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Readiness'
       security: []
   /version:
     get:
@@ -14952,18 +15019,30 @@ paths:
       - Webhooks and Operations
       x-access: Public
       x-phase: 1
+      description: >-
+        version: APP_VERSION when the deployment sets it, else package.json; commit: GIT_COMMIT,
+        else null. Also served at the root (/version).
       responses:
         '200':
           description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
-      parameters:
-      - $ref: '#/components/parameters/Page'
-      - $ref: '#/components/parameters/PageSize'
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [name, version, commit, api_version]
+                properties:
+                  name:
+                    type: string
+                  version:
+                    type: string
+                  commit:
+                    type:
+                    - string
+                    - 'null'
+                  api_version:
+                    type: string
+                    enum: [v1]
       security: []
   /partner/services:
     get:
@@ -15360,6 +15439,30 @@ components:
       schema:
         type: string
   schemas:
+    Readiness:
+      type: object
+      additionalProperties: false
+      required: [status, checks]
+      properties:
+        status:
+          type: string
+          enum: [ready, not_ready]
+        checks:
+          type: object
+          additionalProperties: false
+          required: [database, redis, queue, storage]
+          properties:
+            database:
+              $ref: '#/components/schemas/DependencyStatus'
+            redis:
+              $ref: '#/components/schemas/DependencyStatus'
+            queue:
+              $ref: '#/components/schemas/DependencyStatus'
+            storage:
+              $ref: '#/components/schemas/DependencyStatus'
+    DependencyStatus:
+      type: string
+      enum: [up, down, not_configured]
     Error:
       type: object
       properties:

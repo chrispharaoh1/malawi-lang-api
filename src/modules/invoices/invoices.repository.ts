@@ -93,9 +93,70 @@ export interface NewInvoice {
   }[];
 }
 
+/** Rolls back attachPdf when another copy was linked first. */
+class PdfAlreadyStored extends Error {}
+
 export const invoicesRepository = {
   transaction<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
     return prisma.$transaction(fn, { timeout: 15_000 });
+  },
+
+  /** The invoice for rendering its PDF (no scope: background jobs and the issue step). */
+  findForPdf(invoiceId: string) {
+    return prisma.invoices.findUnique({ where: { id: invoiceId }, select: invoiceSelect });
+  },
+
+  /** The stored (frozen) PDF of an issued invoice, or null while there is none. */
+  async storedPdf(invoiceId: string): Promise<{ fileId: string; storageKey: string } | null> {
+    const row = await prisma.invoices.findUnique({
+      where: { id: invoiceId },
+      select: { files: { select: { id: true, storage_key: true, deleted_at: true } } },
+    });
+    const file = row?.files;
+    return file && !file.deleted_at ? { fileId: file.id, storageKey: file.storage_key } : null;
+  },
+
+  /**
+   * Records the stored PDF and links it to the invoice, only if the invoice has none yet
+   * (two renders at once: the first wins). The file has no project, so it never appears in a
+   * project's file list. false when another copy was linked first (nothing is written).
+   */
+  async attachPdf(input: {
+    invoiceId: string;
+    fileId: string;
+    storageKey: string;
+    fileName: string;
+    sizeBytes: number;
+    checksum: string;
+  }): Promise<boolean> {
+    try {
+      await prisma.$transaction(async (tx) => {
+        await tx.files.create({
+          data: {
+            id: input.fileId,
+            project_id: null,
+            uploaded_by: null,
+            kind: 'asset',
+            original_name: input.fileName,
+            storage_key: input.storageKey,
+            mime_type: 'application/pdf',
+            size_bytes: BigInt(input.sizeBytes),
+            checksum_sha256: input.checksum,
+            upload_status: 'complete',
+            scan_status: 'clean',
+          },
+        });
+        const linked = await tx.invoices.updateMany({
+          where: { id: input.invoiceId, pdf_file_id: null },
+          data: { pdf_file_id: input.fileId },
+        });
+        if (linked.count === 0) throw new PdfAlreadyStored();
+      });
+      return true;
+    } catch (err) {
+      if (err instanceof PdfAlreadyStored) return false;
+      throw err;
+    }
   },
 
   async listPage(input: {

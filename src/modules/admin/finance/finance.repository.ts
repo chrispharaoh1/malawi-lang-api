@@ -167,10 +167,22 @@ export const financeRepository = {
   },
 
   /** draft -> issued with its dates; false when it was no longer a draft. */
-  async issue(tx: Tx, invoiceId: string, issuedAt: Date, dueAt: Date): Promise<boolean> {
+  async issue(
+    tx: Tx,
+    invoiceId: string,
+    issuedAt: Date,
+    dueAt: Date,
+    billingSnapshot: Prisma.InputJsonObject,
+  ): Promise<boolean> {
     const result = await tx.invoices.updateMany({
       where: { id: invoiceId, status: 'draft' },
-      data: { status: 'issued', issued_at: issuedAt, due_at: dueAt, updated_at: issuedAt },
+      data: {
+        status: 'issued',
+        issued_at: issuedAt,
+        due_at: dueAt,
+        billing_snapshot: billingSnapshot,
+        updated_at: issuedAt,
+      },
     });
     return result.count === 1;
   },
@@ -248,6 +260,11 @@ export const financeRepository = {
       data: { status, failure_reason: reason, updated_at: new Date() },
     });
     return result.count;
+  },
+
+  /** SELECT ... FOR UPDATE: holds the invoice row until the transaction ends. */
+  async lockInvoice(tx: Tx, invoiceId: string): Promise<void> {
+    await tx.$queryRaw`SELECT id FROM invoices WHERE id = ${invoiceId}::uuid FOR UPDATE`;
   },
 
   async lockPayment(tx: Tx, paymentId: string): Promise<void> {

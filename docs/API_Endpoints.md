@@ -767,7 +767,7 @@ Inbound callbacks from payment, SMS, WhatsApp and email providers, plus operatio
 
 | Method | Path | Description | Access | Phase |
 |---|---|---|---|---|
-| POST | `/webhooks/payments/{provider}` | Payment status from mobile money and card gateways (Stored in webhook_events first) | Provider signature | 1 |
+| POST | `/webhooks/payments/{provider}` | Payment status from mobile money and card gateways (Stored in webhook_events first; raw body up to 64 KB, HMAC SHA-256 signature checked in constant time, timestamps older than 5 minutes refused, event ids de-duplicated; 200 {received, event_id, outcome} for every accepted event, 401 bad or missing signature, 400 malformed event, 404 unknown or unavailable provider; an amount or currency mismatch never confirms and alerts finance staff. Phase 1: the simulator (sandbox only, X-Simulator-Signature: t=<unix>,v1=<hex HMAC of "t.body">); Airtel Money, TNM Mpamba and card adapters await provider documentation) | Provider signature | 1 |
 | POST | `/webhooks/sms/{provider}` | SMS delivery reports | Provider signature | 2 |
 | POST | `/webhooks/whatsapp` | WhatsApp delivery reports and inbound messages | Provider signature | 2 |
 | POST | `/webhooks/email/{provider}` | Bounces and complaints | Provider signature | 2 |

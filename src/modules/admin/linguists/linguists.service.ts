@@ -119,7 +119,7 @@ export const adminLinguistsService = {
           : []),
       ],
     };
-    const orderBy = orderByArgs(query.sort) as Prisma.usersOrderByWithRelationInput[];
+    const orderBy = orderByArgs<Prisma.usersOrderByWithRelationInput>(query.sort);
     const { rows, count } = await repo.list({ where, orderBy, ...pageArgs(query) });
     const open = await repo.openTaskCounts(rows.map((r) => r.id));
     return buildPage(

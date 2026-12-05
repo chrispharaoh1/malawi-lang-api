@@ -117,6 +117,9 @@ export const storageKeys = {
   public: (fileId: string, name: string) => `public/${fileId}/${safeFileName(name)}`,
   /** Website media uploaded by staff (CMS, voice samples): the only prefix ever served publicly. */
   site: (fileId: string, name: string) => `site/${fileId}/${safeFileName(name)}`,
+  /** Frozen invoice PDFs (never public, never in a project file list). */
+  invoice: (invoiceId: string, fileId: string, name: string) =>
+    `invoices/${invoiceId}/${fileId}/${safeFileName(name)}`,
   avatar: (userId: string, fileId: string, name: string) =>
     `avatars/${userId}/${fileId}/${safeFileName(name)}`,
 };

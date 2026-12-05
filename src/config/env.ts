@@ -19,7 +19,8 @@ const optionalBoolean = z.preprocess(
     .optional(),
 );
 
-const envSchema = z
+/** Exported for tests (src/config/env.test.ts). */
+export const envSchema = z
   .object({
     // Required now
     NODE_ENV: z.enum(['development', 'test', 'production']),
@@ -32,6 +33,8 @@ const envSchema = z
       z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).optional(),
     ),
     CORS_ORIGINS: z.preprocess(emptyToUndefined, z.string().default('http://localhost:3000')),
+    /** Reverse proxies in front of the API (hops), so req.ip is the client: 0 when exposed directly. */
+    TRUST_PROXY: z.preprocess(emptyToUndefined, z.coerce.number().int().min(0).max(5).default(1)),
 
     // Redis (jobs, cache)
     REDIS_URL: optionalUrl,
@@ -116,12 +119,23 @@ const envSchema = z
       emptyToUndefined,
       z.coerce.number().int().min(0).max(3600).default(8),
     ),
+    /**
+     * Simulator only: HMAC secret for signed test webhooks (POST /webhooks/payments/simulator).
+     * Unset: the simulator webhook answers 404 (the simulator is then polled only).
+     */
+    PAYMENT_SIMULATOR_WEBHOOK_SECRET: optionalString,
 
     // Background jobs (pg-boss, stored in PostgreSQL). Default: on in development, off elsewhere.
     RUN_WORKER_IN_API: optionalBoolean,
 
     // Media tools: full path to ffmpeg when it is not on the PATH (waveforms).
     FFMPEG_PATH: optionalString,
+    /** Full path to ffprobe. Unset: next to FFMPEG_PATH, else "ffprobe" on the PATH. */
+    FFPROBE_PATH: optionalString,
+
+    // Build information for GET /version (set at build or deploy time; never read from git).
+    APP_VERSION: optionalString,
+    GIT_COMMIT: optionalString,
 
     // Mail
     SMTP_HOST: optionalString,
@@ -185,7 +199,63 @@ const envSchema = z
           'the payment simulator fakes confirmations; set PAYMENT_PROVIDER_MODE=live in production',
       });
     }
+    if (env.PAYMENT_SIMULATOR_WEBHOOK_SECRET && env.PAYMENT_SIMULATOR_WEBHOOK_SECRET.length < 32) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['PAYMENT_SIMULATOR_WEBHOOK_SECRET'],
+        message: 'must be at least 32 characters',
+      });
+    }
+    if (env.NODE_ENV === 'production') {
+      // Refuse to boot with copied example values or guessable secrets (names only are printed).
+      const secrets = [
+        'JWT_ACCESS_SECRET',
+        'JWT_REFRESH_SECRET',
+        'STORAGE_SIGNING_SECRET',
+      ] as const;
+      for (const key of secrets) {
+        const value = env[key];
+        if (value && weakSecret(value)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [key],
+            message: 'looks like a default or weak value; use a random secret of 32+ characters',
+          });
+        }
+      }
+      if (env.JWT_ACCESS_SECRET === env.JWT_REFRESH_SECRET) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['JWT_REFRESH_SECRET'],
+          message: 'must differ from JWT_ACCESS_SECRET',
+        });
+      }
+      const origins = env.CORS_ORIGINS.split(',').map((o) => o.trim());
+      if (origins.some((o) => o === '*' || /localhost|127\.0\.0\.1/.test(o))) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['CORS_ORIGINS'],
+          message: 'list the real website origins in production (no * or localhost)',
+        });
+      }
+    }
   });
+
+/**
+ * A secret copied from an example or easy to guess: placeholder words, or too few different
+ * characters (e.g. "aaaa..." or "1234...").
+ */
+export function weakSecret(value: string): boolean {
+  if (value.length < 32) return true;
+  if (
+    /change[-_ ]?me|replace|example|placeholder|your[-_ ]|secret[-_ ]?here|test|dev|xxxx/i.test(
+      value,
+    )
+  ) {
+    return true;
+  }
+  return new Set(value).size < 12;
+}
 
 export type Env = z.infer<typeof envSchema>;
 

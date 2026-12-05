@@ -13,6 +13,8 @@ export const readinessResponseSchema = z.object({
   checks: z.object({
     database: dependencyStatusSchema,
     redis: dependencyStatusSchema,
+    queue: dependencyStatusSchema,
+    storage: dependencyStatusSchema,
   }),
 });
 export type ReadinessResponse = z.infer<typeof readinessResponseSchema>;
@@ -20,6 +22,8 @@ export type ReadinessResponse = z.infer<typeof readinessResponseSchema>;
 export const versionResponseSchema = z.object({
   name: z.string(),
   version: z.string(),
+  /** Git commit of the build (GIT_COMMIT), or null when not set. */
+  commit: z.string().nullable(),
   api_version: z.literal('v1'),
 });
 export type VersionResponse = z.infer<typeof versionResponseSchema>;

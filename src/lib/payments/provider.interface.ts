@@ -34,25 +34,12 @@ export interface StatusResult {
   response: Record<string, unknown>;
 }
 
-/** A verified webhook call (later step). */
-export interface WebhookResult {
-  providerReference: string;
-  result: StatusResult;
-}
-
 export interface PaymentProvider {
   /** Stored in payments.provider (varchar 40). */
   readonly name: string;
   initiate(input: InitiateInput): Promise<InitiateResult>;
   getStatus(providerReference: string): Promise<StatusResult>;
-  /**
-   * Checks a webhook's signature and reads it. Stub for now: the webhook endpoint
-   * (POST /webhooks/payments/{provider}) comes in a later step.
-   */
-  verifyWebhook(
-    headers: Record<string, string | undefined>,
-    rawBody: Buffer,
-  ): Promise<WebhookResult | null>;
+  // Webhooks: see webhook.interface.ts (one PaymentWebhookAdapter per provider).
   /** TODO(phase-2): refunds. */
   refund(providerReference: string, amount: Decimal): Promise<never>;
 }

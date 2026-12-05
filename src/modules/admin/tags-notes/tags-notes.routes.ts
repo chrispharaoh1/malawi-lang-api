@@ -1,7 +1,8 @@
 import { Router, type RequestHandler } from 'express';
-import { NotFoundError } from '../../../common/errors.js';
+import { AppError, NotFoundError } from '../../../common/errors.js';
 import { requirePermission } from '../../../middleware/require-permission.js';
 import { validate } from '../../../middleware/validate.js';
+import { effectiveScope } from '../../../services/permission.service.js';
 import { tagsNotesController as c } from './tags-notes.controller.js';
 import {
   attachTagBody,
@@ -24,13 +25,27 @@ export const tagsNotesRouter = Router();
 /**
  * The permission depends on the entity type (tags-notes.schema.ts): requests:view/edit for
  * projects and requests, clients:view/edit for clients, support:view/reply for tickets and
- * enquiries. An entity type outside the list is 404.
+ * enquiries. Runs BEFORE any validation, so people without access learn nothing from 400s.
+ * An entity type outside the list is 404 for staff who could use some type, else 403.
  */
 function requireEntityPermission(action: 'read' | 'write'): RequestHandler {
   return (req, res, next) => {
     const { entityType } = req.params as { entityType: string };
-    if (!isEntityType(entityType)) throw new NotFoundError('Not found');
-    return requirePermission(ENTITY_TYPES[entityType][action])(req, res, next);
+    if (isEntityType(entityType)) {
+      return requirePermission(ENTITY_TYPES[entityType][action])(req, res, next);
+    }
+    const possible = [...new Set(Object.values(ENTITY_TYPES).map((t) => t[action]))];
+    if (!possible.some((code) => req.user && effectiveScope(req.user, code))) {
+      throw new AppError(
+        403,
+        'PERMISSION_DENIED',
+        'You do not have access to these notes and tags',
+        {
+          permission: possible,
+        },
+      );
+    }
+    throw new NotFoundError('Not found');
   };
 }
 
@@ -48,28 +63,28 @@ tagsNotesRouter.post(
 );
 tagsNotesRouter.post(
   '/:entityType/:entityId/tags',
-  validate({ params: entityParams }),
   requireEntityPermission('write'),
+  validate({ params: entityParams }),
   validate({ body: attachTagBody }),
   c.attachTag,
 );
 tagsNotesRouter.delete(
   '/:entityType/:entityId/tags/:tagId',
-  validate({ params: entityTagParams }),
   requireEntityPermission('write'),
+  validate({ params: entityTagParams }),
   c.detachTag,
 );
 tagsNotesRouter.get(
   '/:entityType/:entityId/notes',
-  validate({ params: entityParams }),
   requireEntityPermission('read'),
+  validate({ params: entityParams }),
   validate({ query: listNotesQuery }),
   c.listNotes,
 );
 tagsNotesRouter.post(
   '/:entityType/:entityId/notes',
-  validate({ params: entityParams }),
   requireEntityPermission('write'),
+  validate({ params: entityParams }),
   validate({ body: createNoteBody }),
   c.createNote,
 );

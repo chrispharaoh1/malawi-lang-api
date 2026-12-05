@@ -15,6 +15,7 @@ import { changeProjectAndRequests, recordStatusHistory } from '../../services/st
 import { rateBehind } from '../invoices/invoice-math.js';
 import { formatQuantity, formatUnitPrice } from '../invoices/invoices.mapper.js';
 import { invoicesRepository } from '../invoices/invoices.repository.js';
+import { freezeInvoicePdf, issuerSnapshot } from '../invoices/invoices.service.js';
 import { projectsRepository } from '../projects/projects.repository.js';
 import { isPastValidity, toQuoteResponse } from './quotes.mapper.js';
 import { quotesRepository, type QuoteRow } from './quotes.repository.js';
@@ -121,6 +122,7 @@ export const quotesService = {
     }
 
     const dueDays = await settingsService.invoiceDueDays();
+    const issuer = await issuerSnapshot();
     const invoice = await quotesRepository.transaction(async (tx) => {
       if ((await quotesRepository.markAccepted(tx, quote.id, user.id, body.terms_version)) === 0) {
         throw new AppError(409, 'QUOTE_NOT_OPEN', 'This quote was already answered');
@@ -153,7 +155,7 @@ export const quotesService = {
         discountTotal: quote.discount_total,
         taxTotal: quote.tax_total,
         total: quote.total,
-        billingSnapshot: billingSnapshot(party, rate.toFixed(2)),
+        billingSnapshot: { ...billingSnapshot(party, rate.toFixed(2)), issuer },
         issuedAt: new Date(),
         dueAt: new Date(today.getTime() + dueDays * 86_400_000),
         items: quote.quote_items.map((item) => ({
@@ -189,6 +191,8 @@ export const quotesService = {
       return created;
     });
 
+    // The issued invoice's PDF is rendered and stored now (retried by a job if it fails).
+    await freezeInvoicePdf(invoice.id);
     notificationService.notifyQuoteOutcome({ quoteId: quote.id, outcome: 'accepted' });
     return {
       quote: toQuoteResponse(await loadQuote(user, quote.id)),

@@ -8,6 +8,8 @@ export default defineConfig({
   test: {
     include: ['src/**/*.test.ts', 'tests/**/*.test.ts'],
     environment: 'node',
+    // Fails a test when Prisma rejects a query that was only logged (see the file).
+    setupFiles: ['./tests/setup/prisma-guard.ts'],
     // Test files share one database; run them one at a time so they do not interfere.
     fileParallelism: false,
     // One forked worker at a time. On Windows, starting many workers at once can fail with
@@ -36,6 +38,7 @@ export default defineConfig({
       PUBLIC_UPLOAD_MAX_MB: '1',
       PAYMENT_PROVIDER_MODE: 'sandbox',
       PAYMENT_SIMULATOR_CONFIRM_SECONDS: '0',
+      PAYMENT_SIMULATOR_WEBHOOK_SECRET: 'test-simulator-webhook-secret-of-32-characters-plus',
     },
   },
 });

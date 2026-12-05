@@ -162,18 +162,19 @@ async function checkReferences(body: CreateArtistBody | PatchArtistBody, artistI
 function fields(
   body: CreateArtistBody | PatchArtistBody,
 ): Prisma.voice_artistsUncheckedUpdateInput {
-  return {
-    ...(body.display_name !== undefined && { display_name: body.display_name }),
-    ...(body.gender !== undefined && { gender: body.gender }),
-    ...(body.age_range !== undefined && { age_range: body.age_range }),
-    ...(body.accent !== undefined && { accent: body.accent }),
-    ...(body.languages !== undefined && { languages: [...new Set(body.languages)] }),
-    ...(body.tone_tags !== undefined && { tone_tags: [...new Set(body.tone_tags)] }),
-    ...(body.bio !== undefined && { bio: body.bio }),
-    ...(body.photo_file_id !== undefined && { photo_file_id: body.photo_file_id }),
-    ...(body.user_id !== undefined && { user_id: body.user_id }),
-    ...(body.sort_order !== undefined && { sort_order: body.sort_order }),
-  };
+  // Assignments (not conditional spreads), so tsc checks every column name.
+  const data: Prisma.voice_artistsUncheckedUpdateInput = {};
+  if (body.display_name !== undefined) data.display_name = body.display_name;
+  if (body.gender !== undefined) data.gender = body.gender;
+  if (body.age_range !== undefined) data.age_range = body.age_range;
+  if (body.accent !== undefined) data.accent = body.accent;
+  if (body.languages !== undefined) data.languages = [...new Set(body.languages)];
+  if (body.tone_tags !== undefined) data.tone_tags = [...new Set(body.tone_tags)];
+  if (body.bio !== undefined) data.bio = body.bio;
+  if (body.photo_file_id !== undefined) data.photo_file_id = body.photo_file_id;
+  if (body.user_id !== undefined) data.user_id = body.user_id;
+  if (body.sort_order !== undefined) data.sort_order = body.sort_order;
+  return data;
 }
 
 /** Duration in seconds with ffprobe, or null when it cannot be measured. */
@@ -208,7 +209,7 @@ export const adminVoiceArtistsService = {
     };
     const { rows, total } = await repo.list({
       where,
-      orderBy: [...orderByArgs(query.sort), { id: 'asc' }],
+      orderBy: orderByArgs(query.sort),
       ...pageArgs(query),
     });
     return buildPage(await Promise.all(rows.map(toArtist)), total, query, url);

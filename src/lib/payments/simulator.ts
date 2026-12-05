@@ -8,7 +8,6 @@ import type {
   InitiateResult,
   PaymentProvider,
   StatusResult,
-  WebhookResult,
 } from './provider.interface.js';
 
 /*
@@ -87,11 +86,6 @@ export const simulatorProvider: PaymentProvider = {
         ? { status: 'failed', failureReason: FAIL_REASON, response: { simulator: true } }
         : { status: 'confirmed', failureReason: null, response: { simulator: true } },
     );
-  },
-
-  verifyWebhook(): Promise<WebhookResult | null> {
-    // TODO: webhooks come in a later step; the simulator is polled instead.
-    return Promise.resolve(null);
   },
 
   refund(): Promise<never> {

@@ -1,4 +1,5 @@
 import { isIP } from 'node:net';
+import { LOGIN_LOCKOUT } from '../../config/rate-limits.js';
 import {
   AppError,
   ConflictError,
@@ -31,8 +32,9 @@ import type {
 import { googleService } from './google.service.js';
 import { tokenService } from './token.service.js';
 
-export const MAX_FAILED_LOGINS = 10;
-export const LOCK_MINUTES = 15;
+/** From src/config/rate-limits.ts. */
+export const MAX_FAILED_LOGINS = LOGIN_LOCKOUT.maxFailures;
+export const LOCK_MINUTES = LOGIN_LOCKOUT.lockMinutes;
 const VERIFY_EMAIL_HOURS = 24;
 const RESET_PASSWORD_HOURS = 1;
 

@@ -13,7 +13,11 @@ import { settingsService } from '../../../services/settings.service.js';
 import { recordStatusHistory } from '../../../services/status-machine.js';
 import { rateBehind, totalsFor } from '../../invoices/invoice-math.js';
 import { balanceOf, toInvoiceResponse } from '../../invoices/invoices.mapper.js';
-import { renderInvoicePdf } from '../../invoices/invoices.service.js';
+import {
+  freezeInvoicePdf,
+  issuerSnapshot,
+  renderInvoicePdf,
+} from '../../invoices/invoices.service.js';
 import {
   applyResultInTx,
   hashIdempotencyKey,
@@ -495,12 +499,17 @@ export const financeService = {
       });
     }
     const dueDays = await settingsService.invoiceDueDays();
+    const issuer = await issuerSnapshot();
     const pdf = await repo.transaction(async (tx) => {
       const issued = row.status === 'draft';
       if (issued) {
         const now = new Date();
         const dueAt = new Date(businessToday(now).getTime() + dueDays * DAY_MS);
-        if (!(await repo.issue(tx, row.id, now, dueAt))) {
+        const snapshot = {
+          ...(row.billing_snapshot as Prisma.JsonObject),
+          issuer,
+        } satisfies Prisma.InputJsonObject;
+        if (!(await repo.issue(tx, row.id, now, dueAt, snapshot))) {
           throw new AppError(409, 'CONFLICT', 'The invoice was changed by someone else; reload it');
         }
         await recordStatusHistory(
@@ -532,8 +541,10 @@ export const financeService = {
         context,
         tx,
       });
-      return { bytes: buffer.length };
+      return { bytes: buffer.length, buffer, issued };
     });
+    // First send: this render becomes the invoice's stored PDF (later sends keep that copy).
+    await freezeInvoicePdf(row.id, pdf.issued ? pdf.buffer : undefined);
     notificationService.notifyInvoiceSent({ invoiceId: row.id });
     return { invoice: await reloadInvoice(row.id), sent: true, pdf_bytes: pdf.bytes };
   },
@@ -553,7 +564,7 @@ export const financeService = {
   ) {
     const row = await loadInvoice(user, scope, invoiceId);
     await repo.transaction(async (tx) => {
-      await tx.$queryRaw`SELECT id FROM invoices WHERE id = ${row.id}::uuid FOR UPDATE`;
+      await repo.lockInvoice(tx, row.id);
       const current = (await repo.findInvoice(row.id, {}, tx))!;
       const payments = await repo.invoicePayments(tx, row.id);
       if (
@@ -679,7 +690,7 @@ export const financeService = {
     let outcome: Awaited<ReturnType<typeof applyResultInTx>>;
     try {
       outcome = await repo.transaction(async (tx) => {
-        await tx.$queryRaw`SELECT id FROM invoices WHERE id = ${invoice.id}::uuid FOR UPDATE`;
+        await repo.lockInvoice(tx, invoice.id);
         const current = (await repo.findInvoice(invoice.id, {}, tx))!;
         if (!UNPAID_INVOICE_STATUSES.includes(current.status)) {
           throw new AppError(
@@ -871,7 +882,7 @@ export const financeService = {
     }
     if (!isOpen(row.status)) throw notOpen(row, 'rejected');
     await repo.transaction(async (tx) => {
-      await tx.$queryRaw`SELECT id FROM invoices WHERE id = ${row.invoice_id}::uuid FOR UPDATE`;
+      await repo.lockInvoice(tx, row.invoice_id);
       await repo.lockPayment(tx, row.id);
       if (!(await repo.closePayment(tx, row.id, 'rejected', body.reason))) {
         throw notOpen((await repo.findPayment(row.id, {}, tx))!, 'rejected');

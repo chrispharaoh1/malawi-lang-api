@@ -451,6 +451,74 @@ export const notificationService = {
     });
   },
 
+  /** Alerts finance staff: a provider reported a different amount; nothing was confirmed. */
+  notifyPaymentAmountMismatch(input: {
+    paymentId: string;
+    provider: string;
+    expected: string;
+    reported: string;
+  }) {
+    inBackground('payment_amount_mismatch', async () => {
+      const payment = await notificationRepository.findPayment(input.paymentId);
+      if (!payment) return;
+      await notifyStaff({
+        permission: staffAlert('payment_amount_mismatch'),
+        eventKey: 'payment_amount_mismatch',
+        data: {
+          payment_reference: payment.reference,
+          invoice_reference: payment.invoices.reference,
+          provider: input.provider,
+          expected_amount: input.expected,
+          reported_amount: input.reported,
+          payment_link: appLink(`/admin/payments/${payment.id}`),
+        },
+        entity: { type: 'payment', id: payment.id },
+      });
+    });
+  },
+
+  /**
+   * Overdue task (housekeeping job): the assignee and whoever assigned it. Awaited by the job,
+   * so a failure is counted there. Returns how many people were notified.
+   */
+  async notifyTaskOverdue(input: {
+    taskId: string;
+    assigneeId: string;
+    assignedById: string | null;
+  }): Promise<number> {
+    const task = await notificationRepository.findTaskForMessage(input.taskId);
+    if (!task?.due_at) return 0;
+    const [assigneeType, assigneeName] = await Promise.all([
+      notificationRepository.userType(input.assigneeId),
+      notificationRepository.userName(input.assigneeId),
+    ]);
+    const data = {
+      ...taskMessageData(task),
+      due_at: formatDateTime(task.due_at),
+      assignee_name: assigneeName ?? 'the assignee',
+    };
+    const entity = { type: 'task', id: task.id };
+    await notify({
+      userId: input.assigneeId,
+      eventKey: 'task_overdue',
+      data: {
+        ...data,
+        task_link: appLink(
+          assigneeType === 'linguist' ? `/workspace/tasks/${task.id}` : `/admin/tasks/${task.id}`,
+        ),
+      },
+      entity,
+    });
+    if (!input.assignedById || input.assignedById === input.assigneeId) return 1;
+    await notify({
+      userId: input.assignedById,
+      eventKey: 'task_overdue',
+      data: { ...data, task_link: appLink(`/admin/tasks/${task.id}`) },
+      entity,
+    });
+    return 2;
+  },
+
   /** Tells the client a payment did not go through. */
   notifyPaymentFailed(input: { paymentId: string }) {
     inBackground('payment_failed', async () => {

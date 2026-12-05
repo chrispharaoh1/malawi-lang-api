@@ -125,11 +125,14 @@ async function portfolioDetail(id: string) {
 }
 
 /** Checks references and builds the column values for a create or edit. */
+/** Plain column values: valid for both create and update, and checked by name by tsc. */
+type PortfolioFields = Partial<Prisma.portfolio_itemsUncheckedCreateInput>;
+
 async function portfolioData(
   body: CreatePortfolioBody | PatchPortfolioBody,
   current: PortfolioRow | null,
-): Promise<Prisma.portfolio_itemsUncheckedUpdateInput> {
-  const data: Prisma.portfolio_itemsUncheckedUpdateInput = {};
+): Promise<PortfolioFields> {
+  const data: PortfolioFields = {};
   if (body.service !== undefined) {
     if (body.service === null) data.service_id = null;
     else {
@@ -181,8 +184,8 @@ async function portfolioData(
     'is_featured',
     'sort_order',
     'consent_status',
-  ] as const) {
-    if (body[key] !== undefined) (data as Record<string, unknown>)[key] = body[key];
+  ] as const satisfies readonly (keyof PortfolioFields)[]) {
+    if (body[key] !== undefined) Object.assign(data, { [key]: body[key] });
   }
   if (body.body !== undefined) data.body = body.body;
   return data;
@@ -350,7 +353,7 @@ export const adminCmsItemsService = {
     };
     const { rows, total } = await repo.listPortfolio({
       where,
-      orderBy: [...orderByArgs(query.sort), { id: 'asc' }],
+      orderBy: orderByArgs(query.sort),
       ...pageArgs(query),
     });
     const versions = await repo.latestVersions(
@@ -370,7 +373,7 @@ export const adminCmsItemsService = {
     try {
       id = await repo.transaction(async (tx) => {
         const row = await repo.createPortfolio(tx, {
-          ...(data as Prisma.portfolio_itemsUncheckedCreateInput),
+          ...data,
           slug: body.slug,
           title: body.title,
           status: 'draft',
@@ -537,7 +540,7 @@ export const adminCmsItemsService = {
     };
     const { rows, total } = await repo.listPartners({
       where,
-      orderBy: [...orderByArgs(query.sort), { id: 'asc' }],
+      orderBy: orderByArgs(query.sort),
       ...pageArgs(query),
     });
     return buildPage(await toPartners(rows), total, query, url);
@@ -630,7 +633,7 @@ export const adminCmsItemsService = {
     };
     const { rows, total } = await repo.listTestimonials({
       where,
-      orderBy: [...orderByArgs(query.sort), { id: 'asc' }],
+      orderBy: orderByArgs(query.sort),
       ...pageArgs(query),
     });
     return buildPage(await toTestimonials(rows), total, query, url);
@@ -767,7 +770,7 @@ export const adminCmsItemsService = {
     };
     const { rows, total } = await repo.listTeam({
       where,
-      orderBy: [...orderByArgs(query.sort), { id: 'asc' }],
+      orderBy: orderByArgs(query.sort),
       ...pageArgs(query),
     });
     return buildPage(await toTeam(rows), total, query, url);
@@ -840,7 +843,7 @@ export const adminCmsItemsService = {
     };
     const { rows, total } = await repo.listFaqs({
       where,
-      orderBy: [...orderByArgs(query.sort), { id: 'asc' }],
+      orderBy: orderByArgs(query.sort),
       ...pageArgs(query),
     });
     return buildPage(rows.map(toFaq), total, query, url);
