@@ -188,6 +188,12 @@ export const NOTIFICATION_EVENTS = {
     title: 'Reply on a support ticket',
     variables: ['ticket_reference', 'subject', 'client_name', 'ticket_link'],
   },
+  /** To every active super admin when a setting marked alertSuperAdmins changes. */
+  critical_setting_changed: {
+    audience: 'staff',
+    title: 'An important setting was changed',
+    variables: ['setting_key', 'setting_description', 'changed_by', 'changed_at', 'settings_link'],
+  },
   quote_sent: {
     audience: 'client',
     title: 'Your quote is ready',

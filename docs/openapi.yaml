@@ -8714,253 +8714,575 @@ paths:
               type: object
   /admin/support/tickets:
     get:
-      summary: List tickets
+      summary: "List tickets"
       tags:
-      - Admin and Staff Portal
-      x-access: support:view
+        - "Admin and Staff Portal"
+      x-access: "support:view"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
-      description: 'Filters: status, assignee, priority'
+      description: "Support tickets, newest first. Scope own (and team, for now) limits it to tickets assigned to you. q searches reference, subject, client name and email. from and to are calendar days in Malawi time (inclusive). Paginated: { count, page, page_size, next, previous, results }. Ticket: { id, reference, subject, category (technical, billing, delivery, account, other), priority (low, normal, high, urgent), status (open, in_progress, waiting, resolved, closed), client { id, full_name, email }, organisation, assignee { id, full_name } or null, project { id, reference, title } or null, conversation_id, first_responded_at, resolved_at, created_at, updated_at }."
       parameters:
-      - $ref: '#/components/parameters/Page'
-      - $ref: '#/components/parameters/PageSize'
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: "q"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+          description: "Search text"
+        - name: "status"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            enum:
+              - "open"
+              - "in_progress"
+              - "waiting"
+              - "resolved"
+              - "closed"
+        - name: "priority"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            enum:
+              - "low"
+              - "normal"
+              - "high"
+              - "urgent"
+        - name: "category"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            enum:
+              - "technical"
+              - "billing"
+              - "delivery"
+              - "account"
+              - "other"
+        - name: "assignee"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+          description: "A staff user id, me or none"
+        - name: "from"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            format: "date"
+        - name: "to"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            format: "date"
+        - name: "sort"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+          description: "One of created_at, updated_at, priority, status; prefix - for descending. Default -created_at."
+      responses:
+        "200":
+          description: "Page of tickets"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400): unknown filter value, from after to"
   /admin/support/tickets/{ticketId}:
     get:
-      summary: Ticket with thread and linked project
+      summary: "Ticket with thread and linked project"
       tags:
-      - Admin and Staff Portal
-      x-access: support:view
+        - "Admin and Staff Portal"
+      x-access: "support:view"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "One ticket with client, assignee, linked project and the whole thread. Scope own (and team, for now) limits it to tickets assigned to you. Ticket: { id, reference, subject, category (technical, billing, delivery, account, other), priority (low, normal, high, urgent), status (open, in_progress, waiting, resolved, closed), client { id, full_name, email }, organisation, assignee { id, full_name } or null, project { id, reference, title } or null, conversation_id, first_responded_at, resolved_at, created_at, updated_at }. Plus messages [message] (the whole thread, internal notes included and flagged). Message: { id, conversation_id, sender { id, full_name, user_type }, body, message_type (user, system, internal), internal (true for staff-only notes), reply_to_id, files [...], created_at }."
       parameters:
-      - name: ticketId
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "ticketId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "200":
+          description: "The ticket"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
+        - "NOT_FOUND (404: no such ticket in your scope)"
     patch:
-      summary: Change status or priority
+      summary: "Change status or priority"
       tags:
-      - Admin and Staff Portal
-      x-access: support:reply
+        - "Admin and Staff Portal"
+      x-access: "support:reply"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Changes status (open, in_progress, waiting, closed), priority or category; at least one. Resolving goes through /resolve. A status change is written to status history with the reason; leaving resolved clears resolved_at. Audited as ticket.update. Ticket: { id, reference, subject, category (technical, billing, delivery, account, other), priority (low, normal, high, urgent), status (open, in_progress, waiting, resolved, closed), client { id, full_name, email }, organisation, assignee { id, full_name } or null, project { id, reference, title } or null, conversation_id, first_responded_at, resolved_at, created_at, updated_at }."
       parameters:
-      - name: ticketId
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "ticketId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              type: object
+              type: "object"
+              properties:
+                status:
+                  type: "string"
+                  enum:
+                    - "open"
+                    - "in_progress"
+                    - "waiting"
+                    - "closed"
+                priority:
+                  type: "string"
+                  enum:
+                    - "low"
+                    - "normal"
+                    - "high"
+                    - "urgent"
+                category:
+                  type: "string"
+                  enum:
+                    - "technical"
+                    - "billing"
+                    - "delivery"
+                    - "account"
+                    - "other"
+                reason:
+                  type: "string"
+                  maxLength: 500
+      responses:
+        "200":
+          description: "The ticket"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400): empty body, status resolved"
+        - "NOT_FOUND (404: ticket)"
+        - "TICKET_CLOSED (409: the ticket is closed)"
   /admin/support/tickets/{ticketId}/reply:
     post:
-      summary: Reply to the client
+      summary: "Reply to the client"
       tags:
-      - Admin and Staff Portal
-      x-access: support:reply
+        - "Admin and Staff Portal"
+      x-access: "support:reply"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Replies to the client in the ticket thread (same code as client messages). The client is notified (new_message: in-app every time, email at most once per conversation every 15 minutes). The first public staff reply sets first_responded_at and moves an open ticket to in_progress (status history kept). No attachments on tickets yet. Rate limit 30 messages a minute per user. Audited as ticket.reply. Response: { ticket, message }."
       parameters:
-      - name: ticketId
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "ticketId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              type: object
+              type: "object"
+              required:
+                - "body"
+              properties:
+                body:
+                  type: "string"
+                  minLength: 1
+                  maxLength: 5000
+      responses:
+        "201":
+          description: "The reply"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400): empty body, unknown field (file_ids is not accepted)"
+        - "NOT_FOUND (404: ticket)"
+        - "TICKET_CLOSED (409: the ticket is closed)"
+        - "RATE_LIMITED (429)"
   /admin/support/tickets/{ticketId}/note:
     post:
-      summary: Add an internal note
+      summary: "Add an internal note"
       tags:
-      - Admin and Staff Portal
-      x-access: support:reply
+        - "Admin and Staff Portal"
+      x-access: "support:reply"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Adds an internal note to the thread (message_type internal). Staff only: never shown in client endpoints, previews or unread counts, and no notification is sent. Audited as ticket.note. Response: { ticket, message }."
       parameters:
-      - name: ticketId
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "ticketId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              type: object
+              type: "object"
+              required:
+                - "body"
+              properties:
+                body:
+                  type: "string"
+                  minLength: 1
+                  maxLength: 5000
+      responses:
+        "201":
+          description: "The note"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
+        - "NOT_FOUND (404: ticket)"
+        - "TICKET_CLOSED (409: the ticket is closed)"
   /admin/support/tickets/{ticketId}/assign:
     post:
-      summary: Assign a ticket
+      summary: "Assign a ticket"
       tags:
-      - Admin and Staff Portal
-      x-access: support:assign
+        - "Admin and Staff Portal"
+      x-access: "support:assign"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Assigns the ticket to an active staff member holding support:view (null unassigns). The assignee joins the ticket conversation so client replies reach them. Audited as ticket.assign. Response: { ticket, changed }."
       parameters:
-      - name: ticketId
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "ticketId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              type: object
+              type: "object"
+              required:
+                - "assignee_id"
+              properties:
+                assignee_id:
+                  type: "string"
+                  format: "uuid"
+                  nullable: true
+      responses:
+        "200":
+          description: "The ticket"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
+        - "NOT_FOUND (404: ticket)"
+        - "INVALID_ASSIGNEE (422: not active staff with support:view)"
+        - "TICKET_CLOSED (409: the ticket is closed)"
   /admin/support/tickets/{ticketId}/resolve:
     post:
-      summary: Mark resolved
+      summary: "Mark resolved"
       tags:
-      - Admin and Staff Portal
-      x-access: support:reply
+        - "Admin and Staff Portal"
+      x-access: "support:reply"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Marks the ticket resolved and sets resolved_at. An optional closing message is posted as a normal reply first (the client is notified). Already resolved: { changed: false }. A later client reply reopens it (open, resolved_at cleared). Audited as ticket.resolve. Response: { ticket, message or null, changed }."
       parameters:
-      - name: ticketId
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "ticketId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              type: object
+              type: "object"
+              properties:
+                message:
+                  type: "string"
+                  minLength: 1
+                  maxLength: 5000
+      responses:
+        "200":
+          description: "Resolved"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
+        - "NOT_FOUND (404: ticket)"
+        - "TICKET_CLOSED (409: the ticket is closed)"
   /admin/enquiries:
     get:
-      summary: Website enquiries and leads
+      summary: "Website enquiries and leads"
       tags:
-      - Admin and Staff Portal
-      x-access: support:view
+        - "Admin and Staff Portal"
+      x-access: "support:view"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Website enquiries and leads, newest first. Scope own: assigned to you. q searches name, email, phone and subject. Paginated: { count, page, page_size, next, previous, results }. Enquiry: { id, enquiry_type (contact, quote, voice_audition, casting, join_team), status (new, contacted, converted, closed, spam), name, email, phone, organisation, subject, message, message_format (\"text\": untrusted public input, show as plain text, never as HTML), service_interest, source, utm, attachments [{ id, original_name, mime_type, size_bytes }], assignee, converted_project { id, reference, title } or null, created_at, updated_at }."
       parameters:
-      - $ref: '#/components/parameters/Page'
-      - $ref: '#/components/parameters/PageSize'
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: "q"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+          description: "Search text"
+        - name: "status"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            enum:
+              - "new"
+              - "contacted"
+              - "converted"
+              - "closed"
+              - "spam"
+        - name: "enquiry_type"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            enum:
+              - "contact"
+              - "quote"
+              - "voice_audition"
+              - "casting"
+              - "join_team"
+        - name: "assignee"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+          description: "A staff user id, me or none"
+        - name: "from"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            format: "date"
+        - name: "to"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            format: "date"
+        - name: "sort"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+          description: "One of created_at, status; prefix - for descending. Default -created_at."
+      responses:
+        "200":
+          description: "Page of enquiries"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
   /admin/enquiries/{enquiryId}:
     patch:
-      summary: Update status or assignee
+      summary: "Update status or assignee"
       tags:
-      - Admin and Staff Portal
-      x-access: support:reply
+        - "Admin and Staff Portal"
+      x-access: "support:reply"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Changes status (new, contacted, closed, spam; converted only through /convert) or assignee, or adds an internal note (internal_notes). At least one field. Audited as enquiry.update. Enquiry: { id, enquiry_type (contact, quote, voice_audition, casting, join_team), status (new, contacted, converted, closed, spam), name, email, phone, organisation, subject, message, message_format (\"text\": untrusted public input, show as plain text, never as HTML), service_interest, source, utm, attachments [{ id, original_name, mime_type, size_bytes }], assignee, converted_project { id, reference, title } or null, created_at, updated_at }."
       parameters:
-      - name: enquiryId
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "enquiryId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              type: object
+              type: "object"
+              properties:
+                status:
+                  type: "string"
+                  enum:
+                    - "new"
+                    - "contacted"
+                    - "closed"
+                    - "spam"
+                assigned_to:
+                  type: "string"
+                  format: "uuid"
+                  nullable: true
+                note:
+                  type: "string"
+                  minLength: 1
+                  maxLength: 2000
+      responses:
+        "200":
+          description: "The enquiry"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
+        - "NOT_FOUND (404: enquiry)"
+        - "INVALID_ASSIGNEE (422)"
+        - "ENQUIRY_CONVERTED (409: already converted)"
   /admin/enquiries/{enquiryId}/convert:
     post:
-      summary: Convert to a client and project
+      summary: "Convert to a client and project"
       tags:
-      - Admin and Staff Portal
-      x-access: requests:create
+        - "Admin and Staff Portal"
+      x-access: "requests:create"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Converts a contact or quote enquiry, in one transaction: links the existing client whose email (any case) or phone (E.164) matches; otherwise creates an invited client and sends the invitation after commit. Then creates a draft project (title from the body, else the subject), adds the enquiry text as a project note, and sets the enquiry to converted. Never creates a second account for the same person. Audited as client.create (when new), project.create and enquiry.convert. Response: { enquiry, client { id, full_name, email, phone, status, created }, project { id, reference, title, status }, invitation (when a client was created) }."
       parameters:
-      - name: enquiryId
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "enquiryId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              type: object
+              type: "object"
+              properties:
+                title:
+                  type: "string"
+                  minLength: 1
+                  maxLength: 200
+                currency:
+                  type: "string"
+                  enum:
+                    - "MWK"
+                    - "USD"
+                language:
+                  type: "string"
+                  enum:
+                    - "en"
+                    - "ny"
+                  default: "en"
+      responses:
+        "201":
+          description: "Converted"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
+        - "NOT_FOUND (404: enquiry)"
+        - "ENQUIRY_ALREADY_CONVERTED (409)"
+        - "ENQUIRY_NOT_CONVERTIBLE (409: not a contact or quote enquiry)"
+        - "ENQUIRY_NO_CONTACT (409: no email or phone)"
+        - "NOT_A_CLIENT (409: the contact belongs to staff or a linguist)"
+        - "CONTACT_MATCHES_TWO_USERS (409: email and phone match different accounts)"
+        - "CLIENT_NOT_ACTIVE (409: the matching client is suspended or closed)"
+        - "CONFLICT (409: created at the same moment by someone else; retry)"
   /admin/newsletter/subscribers:
     get:
       summary: Subscribers
@@ -8982,51 +9304,133 @@ paths:
       - $ref: '#/components/parameters/PageSize'
   /admin/conversations:
     get:
-      summary: All project conversations
+      summary: "All project conversations"
       tags:
-      - Admin and Staff Portal
-      x-access: support:view
+        - "Admin and Staff Portal"
+      x-access: "support:view"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Project and support conversations in your scope (own: your projects and tickets assigned to you), most recent activity first. Each: { id, conversation_type, subject, project, ticket, last_message (internal notes excluded for clients), last_message_at, needs_reply (the last public message came from the client), is_participant, unread_count (yours; null if you are not a participant), assignee }. Paginated: { count, page, page_size, next, previous, results }."
       parameters:
-      - $ref: '#/components/parameters/Page'
-      - $ref: '#/components/parameters/PageSize'
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: "q"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+          description: "Search text"
+        - name: "type"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            enum:
+              - "project"
+              - "support"
+        - name: "project"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "assignee"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+          description: "A staff user id, me or none"
+        - name: "needs_reply"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            enum:
+              - "true"
+              - "false"
+        - name: "unread"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            enum:
+              - "true"
+              - "false"
+      responses:
+        "200":
+          description: "Page of conversations"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
   /admin/conversations/{conversationId}/messages:
     post:
-      summary: Message the client or add an internal note
+      summary: "Message the client or add an internal note"
       tags:
-      - Admin and Staff Portal
-      x-access: support:reply
+        - "Admin and Staff Portal"
+      x-access: "support:reply"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
-      description: internal flag
+      description: "Sends a message as staff (you become a participant), or with internal true a staff-only note (no notification, not unread for the client). On a support conversation it is a ticket reply or note (first response, status, audit as ticket.reply / ticket.note). file_ids must be your own finished uploads in that project; support conversations take none. Audited as conversation.message or conversation.note. Message: { id, conversation_id, sender { id, full_name, user_type }, body, message_type (user, system, internal), internal (true for staff-only notes), reply_to_id, files [...], created_at }."
       parameters:
-      - name: conversationId
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "conversationId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              type: object
+              type: "object"
+              required:
+                - "body"
+              properties:
+                body:
+                  type: "string"
+                  minLength: 1
+                  maxLength: 5000
+                file_ids:
+                  type: "array"
+                  maxItems: 10
+                  items:
+                    type: "string"
+                    format: "uuid"
+                reply_to_id:
+                  type: "string"
+                  format: "uuid"
+                  nullable: true
+                internal:
+                  type: "boolean"
+                  default: false
+      responses:
+        "201":
+          description: "The message"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400): file not yours or not in the project"
+        - "NOT_FOUND (404: conversation in your scope)"
+        - "TICKET_CLOSED (409: the ticket is closed)"
+        - "RATE_LIMITED (429)"
   /admin/notification-templates:
     get:
       summary: List templates
@@ -9607,46 +10011,96 @@ paths:
           type: string
   /admin/audit-logs:
     get:
-      summary: Search the audit log
+      summary: "Search the audit log"
       tags:
-      - Admin and Staff Portal
-      x-access: audit:view
+        - "Admin and Staff Portal"
+      x-access: "audit:view"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
-      description: 'Filters: user, action, entity, date'
+      description: "The audit log, newest first (occurred_at). Read only: there is no route to change or delete an entry. Scope own: your own actions. action matches a prefix (e.g. setting. or setting.update). There is no request id filter (no such column). Paginated: { count, page, page_size, next, previous, results }. Entry: { id (string; bigint), action, entity_type, entity_id, actor { id, full_name, email } or null (system), ip_address, user_agent, occurred_at }."
       parameters:
-      - $ref: '#/components/parameters/Page'
-      - $ref: '#/components/parameters/PageSize'
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: "actor"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "action"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            pattern: "^[a-z0-9_.]+$"
+            maxLength: 80
+        - name: "entity_type"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            maxLength: 50
+        - name: "entity_id"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "from"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            format: "date"
+        - name: "to"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            format: "date"
+      responses:
+        "200":
+          description: "Page of entries"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400): unknown parameter, from after to"
   /admin/audit-logs/{logId}:
     get:
-      summary: One entry with before and after values
+      summary: "One entry with before and after values"
       tags:
-      - Admin and Staff Portal
-      x-access: audit:view
+        - "Admin and Staff Portal"
+      x-access: "audit:view"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "One entry with before and after values. Values were redacted when written and are redacted again here: keys such as password, token, secret, hash, api_key, and values that look like JWTs, bearer tokens, private keys or provider keys show as [REDACTED]. Entry: { id (string; bigint), action, entity_type, entity_id, actor { id, full_name, email } or null (system), ip_address, user_agent, occurred_at }. Plus before, after."
       parameters:
-      - name: logId
-        in: path
-        required: true
-        schema:
-          type: string
+        - in: "path"
+          required: true
+          name: "logId"
+          schema:
+            type: "string"
+            pattern: "^[1-9][0-9]{0,17}$"
+      responses:
+        "200":
+          description: "The entry"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
+        - "NOT_FOUND (404: no such entry in your scope)"
   /admin/audit-logs/export:
     get:
       summary: Export as CSV
@@ -9668,123 +10122,192 @@ paths:
       - $ref: '#/components/parameters/PageSize'
   /admin/settings:
     get:
-      summary: All settings by category
+      summary: "All settings by category"
       tags:
-      - Admin and Staff Portal
-      x-access: settings:view
+        - "Admin and Staff Portal"
+      x-access: "settings:view"
       x-phase: 1
+      description: "Every setting the API knows (from the settings registry), by group. Per-service keys (tasks.pipeline.<service_code>, pay.default_rate.<service_code>) appear for each service that has a row, and once as a pattern. Integration rows are under GET /admin/integrations. Response: { groups [{ group, settings [setting] }], patterns [{ key, group, type, description }] }. Setting: { key, group, type, description, value (the default when not set), default, is_set, sensitive, requires_reauth, alerts_super_admins, updated_at, updated_by { id, full_name } }."
       responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
-      parameters:
-      - $ref: '#/components/parameters/Page'
-      - $ref: '#/components/parameters/PageSize'
+        "200":
+          description: "Settings"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
   /admin/settings/{key}:
     put:
-      summary: Change a setting
+      summary: "Change a setting"
       tags:
-      - Admin and Staff Portal
-      x-access: settings:edit
+        - "Admin and Staff Portal"
+      x-access: "settings:edit"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Sets a registered key. The value is checked against the key's schema. payments.bank_details needs current_password, is audited in full (before and after) and every active super admin is told in-app and by email (critical_setting_changed). Keys marked sensitive (none yet) would also need current_password and be masked. Clears the settings cache (other API processes within 60 s). Audited as setting.update (entity setting). Setting: { key, group, type, description, value (the default when not set), default, is_set, sensitive, requires_reauth, alerts_super_admins, updated_at, updated_by { id, full_name } }."
       parameters:
-      - name: key
-        in: path
-        required: true
-        schema:
-          type: string
+        - in: "path"
+          required: true
+          name: "key"
+          schema:
+            type: "string"
+            pattern: "^[a-z0-9_.]+$"
+            minLength: 3
+            maxLength: 80
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              type: object
+              type: "object"
+              required:
+                - "value"
+              properties:
+                value:
+                  description: "Any JSON value except null, checked against the key"
+                current_password:
+                  type: "string"
+                  maxLength: 200
+                  description: "The acting staff member's own password, when the change needs re-authentication. Removed from the body before anything is logged."
+      responses:
+        "200":
+          description: "The setting"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "UNKNOWN_SETTING (400)"
+        - "VALIDATION_ERROR (400): value does not fit the key (details.issues with value.* paths)"
+        - "REAUTH_REQUIRED (403: current_password missing or wrong)"
+        - "UNKNOWN_SERVICE (422: per-service key for a service that does not exist)"
   /admin/integrations:
     get:
-      summary: Integration status
+      summary: "Integration status"
       tags:
-      - Admin and Staff Portal
-      x-access: settings:view
+        - "Admin and Staff Portal"
+      x-access: "settings:view"
       x-phase: 1
+      description: "Status of payment, sms, whatsapp, email and storage. Secrets live only in environment variables; see \"Integrations\" in API_Endpoints.md for the variables per provider. Response: { results [integration] }. Integration: { provider, enabled, mode (stored choice: sandbox or live), config (non-secret), environment { adapter, mode (what the API actually uses), live_available, reason, variables [{ name, secret, set }], summary }, last_test { ok, message, tested_at, tested_by } or null, updated_at }. Secret values are never returned: only whether each variable is set."
       responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
-      parameters:
-      - $ref: '#/components/parameters/Page'
-      - $ref: '#/components/parameters/PageSize'
+        "200":
+          description: "Integrations"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
   /admin/integrations/{provider}:
     put:
-      summary: Configure an integration
+      summary: "Configure an integration"
       tags:
-      - Admin and Staff Portal
-      x-access: settings:edit
+        - "Admin and Staff Portal"
+      x-access: "settings:edit"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Stores non-secret choices in the setting integrations.<provider>: enabled, mode, config (payment {}, sms { sender_name }, whatsapp { business_name }, email { from_name, reply_to }, storage {}). Secrets are never accepted. mode live needs a super admin and current_password, and the environment able to run the provider live; otherwise 409 PROVIDER_NOT_CONFIGURED with details.missing (unset variables) and details.reason. In Phase 1 the adapters still choose from the environment. Audited as integration.update. Integration: { provider, enabled, mode (stored choice: sandbox or live), config (non-secret), environment { adapter, mode (what the API actually uses), live_available, reason, variables [{ name, secret, set }], summary }, last_test { ok, message, tested_at, tested_by } or null, updated_at }. Secret values are never returned: only whether each variable is set."
       parameters:
-      - name: provider
-        in: path
-        required: true
-        schema:
-          type: string
+        - in: "path"
+          required: true
+          name: "provider"
+          schema:
+            type: "string"
+            enum:
+              - "payment"
+              - "sms"
+              - "whatsapp"
+              - "email"
+              - "storage"
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              type: object
+              type: "object"
+              properties:
+                enabled:
+                  type: "boolean"
+                mode:
+                  type: "string"
+                  enum:
+                    - "sandbox"
+                    - "live"
+                config:
+                  type: "object"
+                current_password:
+                  type: "string"
+                  maxLength: 200
+                  description: "The acting staff member's own password, when the change needs re-authentication. Removed from the body before anything is logged."
+      responses:
+        "200":
+          description: "The integration"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400): empty body, unknown provider, unknown config field"
+        - "REAUTH_REQUIRED (403: mode live without the right current_password)"
+        - "FORBIDDEN (403: mode live needs a super admin)"
+        - "PROVIDER_NOT_CONFIGURED (409)"
   /admin/integrations/{provider}/test:
     post:
-      summary: Test connection
+      summary: "Test connection"
       tags:
-      - Admin and Staff Portal
-      x-access: settings:edit
+        - "Admin and Staff Portal"
+      x-access: "settings:edit"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Tests the connection without touching anyone else: email sends a test message to your own address; sms and whatsapp to your own phone; payment checks the adapter (simulator in sandbox) and never creates a payment; storage writes, reads and deletes a probe object. A provider failure is still 200 with ok false and the message. The result is stored as last_test and audited as integration.test. Response: { provider, ok, message, tested_at, tested_by }."
       parameters:
-      - name: provider
-        in: path
-        required: true
-        schema:
-          type: string
+        - in: "path"
+          required: true
+          name: "provider"
+          schema:
+            type: "string"
+            enum:
+              - "payment"
+              - "sms"
+              - "whatsapp"
+              - "email"
+              - "storage"
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              type: object
+              type: "object"
+              properties: {}
+      responses:
+        "200":
+          description: "Test result"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400): any body field"
+        - "NO_EMAIL (409: you have no email)"
+        - "NO_PHONE (409: you have no phone)"
   /admin/maintenance-mode:
     post:
       summary: Switch maintenance mode on or off

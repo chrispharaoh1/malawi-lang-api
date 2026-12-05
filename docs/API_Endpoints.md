@@ -516,21 +516,23 @@ Staff can read with finance:view. Creating, sending and recording money, and con
 
 ### Support inbox, enquiries and conversations
 
+Scope "own" (and "team", which is own for now) means tickets and enquiries assigned to you, and conversations of your projects or of tickets assigned to you. A ticket's thread is its support conversation. Staff messages go through the same messaging code as client messages: participants, unread counts, the `new_message` notification (email at most once per conversation every 15 minutes) and the closed-ticket rule (409 TICKET_CLOSED) behave the same. **Internal notes** (`message_type` internal) are staff only: never in client endpoints, previews, unread counts or notifications, and they send no notification. The first public staff reply sets `first_responded_at` and moves an open ticket to in_progress; `resolved_at` is set by resolve and cleared when a client reply reopens the ticket. Support conversations take no attachments yet; on project conversations staff may attach only their own finished uploads of that project. Enquiry text is untrusted public input: returned as plain text (`message_format: "text"`), never interpreted as HTML. Every write is audited.
+
 | Method | Path | Description | Access | Phase |
 |---|---|---|---|---|
-| GET | `/admin/support/tickets` | List tickets (Filters: status, assignee, priority) | support:view | 1 |
-| GET | `/admin/support/tickets/{ticketId}` | Ticket with thread and linked project | support:view | 1 |
-| POST | `/admin/support/tickets/{ticketId}/reply` | Reply to the client | support:reply | 1 |
-| POST | `/admin/support/tickets/{ticketId}/note` | Add an internal note | support:reply | 1 |
-| PATCH | `/admin/support/tickets/{ticketId}` | Change status or priority | support:reply | 1 |
-| POST | `/admin/support/tickets/{ticketId}/assign` | Assign a ticket | support:assign | 1 |
-| POST | `/admin/support/tickets/{ticketId}/resolve` | Mark resolved | support:reply | 1 |
-| GET | `/admin/enquiries` | Website enquiries and leads | support:view | 1 |
-| PATCH | `/admin/enquiries/{enquiryId}` | Update status or assignee | support:reply | 1 |
-| POST | `/admin/enquiries/{enquiryId}/convert` | Convert to a client and project | requests:create | 1 |
+| GET | `/admin/support/tickets` | List tickets (Filters: status, priority, category, assignee = id, me or none, from, to, q on reference, subject, client name or email; sort created_at, updated_at, priority, status) | support:view | 1 |
+| GET | `/admin/support/tickets/{ticketId}` | Ticket with client, assignee, linked project and the whole thread, internal notes included and flagged `internal` | support:view | 1 |
+| POST | `/admin/support/tickets/{ticketId}/reply` | Reply to the client (Body: body); notifies the client (new_message, throttled); first reply sets first_responded_at; 409 TICKET_CLOSED | support:reply | 1 |
+| POST | `/admin/support/tickets/{ticketId}/note` | Add an internal note (Body: body); staff only, no notification | support:reply | 1 |
+| PATCH | `/admin/support/tickets/{ticketId}` | Change status (open, in_progress, waiting, closed), priority or category (Body: status, priority, category, reason); status history kept; 409 TICKET_CLOSED | support:reply | 1 |
+| POST | `/admin/support/tickets/{ticketId}/assign` | Assign a ticket (Body: assignee_id or null) to active staff with support:view (422 INVALID_ASSIGNEE); the assignee joins the conversation | support:assign | 1 |
+| POST | `/admin/support/tickets/{ticketId}/resolve` | Mark resolved (Body: optional closing message, posted as a reply); a client reply reopens it | support:reply | 1 |
+| GET | `/admin/enquiries` | Website enquiries and leads (Filters: status, enquiry_type, assignee, from, to, q on name, email, phone, subject); text returned as plain text | support:view | 1 |
+| PATCH | `/admin/enquiries/{enquiryId}` | Update status or assignee, or add an internal note (Body: status new/contacted/closed/spam, assigned_to, note); 409 ENQUIRY_CONVERTED | support:reply | 1 |
+| POST | `/admin/enquiries/{enquiryId}/convert` | Convert to a client and project (Body: title, currency, language): links the existing client with the same email (any case) or phone, else creates an invited client and sends the invitation; creates a draft project; 409 ENQUIRY_ALREADY_CONVERTED, ENQUIRY_NOT_CONVERTIBLE, NOT_A_CLIENT, CONTACT_MATCHES_TWO_USERS | requests:create | 1 |
 | GET | `/admin/newsletter/subscribers` | Subscribers | support:view | 2 |
-| GET | `/admin/conversations` | All project conversations | support:view | 1 |
-| POST | `/admin/conversations/{conversationId}/messages` | Message the client or add an internal note (internal flag) | support:reply | 1 |
+| GET | `/admin/conversations` | All project and support conversations in scope (Filters: type, project, assignee, needs_reply, unread, q); each with last message, needs_reply and your unread count | support:view | 1 |
+| POST | `/admin/conversations/{conversationId}/messages` | Message the client or add an internal note (Body: body, file_ids, reply_to_id, internal); on a support conversation it counts as a ticket reply | support:reply | 1 |
 
 ### Notifications and templates
 
@@ -576,16 +578,30 @@ Staff can read with finance:view. Creating, sending and recording money, and con
 
 ### Audit, settings, compliance and utilities
 
+**Audit log** is read only forever: no route changes or deletes an entry. Values were redacted when written and are redacted again on read (keys such as password, token, secret, hash, api_key; values that look like JWTs, bearer tokens, private keys or provider keys). There is no request id column, so there is no request id filter.
+
+**Settings** come from a registry (`src/config/settings-registry.ts`): each key has a type, a schema, a default, a description and a group. Unknown keys are 400 UNKNOWN_SETTING; values are checked against the key's schema (400 VALIDATION_ERROR). A change is audited with before and after values and clears the settings cache (other API processes see it within 60 s). `payments.bank_details` needs `current_password` and every active super admin is told (in-app and email, template `critical_setting_changed`); its value is shown and audited in full so a change can be checked. Keys marked `sensitive` (none yet) would be masked in responses and audit and need the password.
+
+**Integrations: secrets live only in environment variables.** The database keeps only non-secret choices (`enabled`, `mode`, `config`, last test) in the setting `integrations.<provider>`; responses list which variables are set, never their values. In Phase 1 the adapters still choose themselves from the environment; the stored mode is shown next to the effective one. Switching to live needs a super admin and `current_password`, and is refused with **409 PROVIDER_NOT_CONFIGURED** (details.missing lists unset variables) when the environment or the code cannot run the provider live.
+
+| Provider | Environment variables (secrets in bold) | Live possible today |
+|---|---|---|
+| payment | PAYMENT_PROVIDER_MODE (sandbox uses the simulator) | No: no live adapter yet |
+| email | SMTP_HOST, SMTP_PORT, **SMTP_USER**, **SMTP_PASSWORD**, SMTP_SECURE, MAIL_FROM | Yes, when SMTP_HOST is set |
+| sms | SMS_PROVIDER, **SMS_API_KEY**, SMS_SENDER_ID | No: no live adapter yet (Phase 2) |
+| whatsapp | WHATSAPP_API_URL, **WHATSAPP_ACCESS_TOKEN**, WHATSAPP_PHONE_NUMBER_ID | No: no live adapter yet (Phase 2) |
+| storage | STORAGE_DRIVER, S3_ENDPOINT, S3_REGION, S3_BUCKET, **S3_ACCESS_KEY**, **S3_SECRET_KEY** (local driver: **STORAGE_SIGNING_SECRET**) | Yes, when STORAGE_DRIVER=s3 |
+
 | Method | Path | Description | Access | Phase |
 |---|---|---|---|---|
-| GET | `/admin/audit-logs` | Search the audit log (Filters: user, action, entity, date) | audit:view | 1 |
-| GET | `/admin/audit-logs/{logId}` | One entry with before and after values | audit:view | 1 |
+| GET | `/admin/audit-logs` | Search the audit log, newest first (Filters: actor, action prefix, entity_type, entity_id, from, to in Malawi time); scope own shows your own actions | audit:view | 1 |
+| GET | `/admin/audit-logs/{logId}` | One entry with before and after values, secrets redacted again on read | audit:view | 1 |
 | GET | `/admin/audit-logs/export` | Export as CSV | audit:view | 2 |
-| GET | `/admin/settings` | All settings by category | settings:view | 1 |
-| PUT | `/admin/settings/{key}` | Change a setting | settings:edit | 1 |
-| GET | `/admin/integrations` | Integration status | settings:view | 1 |
-| PUT | `/admin/integrations/{provider}` | Configure an integration | settings:edit | 1 |
-| POST | `/admin/integrations/{provider}/test` | Test connection | settings:edit | 1 |
+| GET | `/admin/settings` | All registered settings by group, with value or default, who changed it last, and per-service patterns | settings:view | 1 |
+| PUT | `/admin/settings/{key}` | Change a setting (Body: value, current_password when the key needs it); 400 UNKNOWN_SETTING, VALIDATION_ERROR; 403 REAUTH_REQUIRED; 422 UNKNOWN_SERVICE | settings:edit | 1 |
+| GET | `/admin/integrations` | Integration status for payment, sms, whatsapp, email and storage: stored choice, effective adapter and mode, which variables are set (never values), last test | settings:view | 1 |
+| PUT | `/admin/integrations/{provider}` | Configure an integration (Body: enabled, mode, non-secret config); live needs a super admin and current_password; 409 PROVIDER_NOT_CONFIGURED | settings:edit | 1 |
+| POST | `/admin/integrations/{provider}/test` | Test connection safely: email or message only to you, never a payment; result stored and audited (200 with ok false when it fails; 409 NO_EMAIL or NO_PHONE) | settings:edit | 1 |
 | POST | `/admin/maintenance-mode` | Switch maintenance mode on or off | settings:edit | 2 |
 | GET | `/admin/legal-documents` | List legal document versions | settings:view | 2 |
 | POST | `/admin/legal-documents` | Add a new version | settings:edit | 2 |

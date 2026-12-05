@@ -351,6 +351,19 @@ const CONTENT: Record<EventKey, { subject: string; email: string; inApp: string;
       button('ticket_link', 'Open the ticket'),
     inApp: '{{client_name}} replied on ticket {{ticket_reference}}.',
   },
+  critical_setting_changed: {
+    subject: 'Setting changed: {{setting_key}}',
+    email:
+      p('Hi {{name}},') +
+      p(
+        '{{changed_by}} changed the setting <strong>{{setting_key}}</strong> ({{setting_description}}) on {{changed_at}}.',
+      ) +
+      p(
+        'If you did not expect this change, check it now: the before and after values are in the audit log.',
+      ) +
+      button('settings_link', 'Open the audit log'),
+    inApp: '{{changed_by}} changed {{setting_key}}. Check the audit log if you did not expect it.',
+  },
 };
 
 export function templatesToSeed(): SeedTemplate[] {

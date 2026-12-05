@@ -800,6 +800,43 @@ export const notificationService = {
     });
   },
 
+  /**
+   * Tells every active super admin (in-app and email) that an important setting changed
+   * (settings registry: alertSuperAdmins). The values are not in the message; they are in the
+   * audit log entry the link opens.
+   */
+  notifyCriticalSettingChanged(input: {
+    key: string;
+    description: string;
+    changedById: string;
+    /** settings.id, to link to its audit entries. */
+    settingId: string;
+    changedAt: Date;
+  }) {
+    inBackground('critical_setting_changed', async () => {
+      const [ids, changedBy] = await Promise.all([
+        notificationRepository.activeSuperAdmins(),
+        notificationRepository.userName(input.changedById),
+      ]);
+      for (const userId of ids) {
+        await notify({
+          userId,
+          eventKey: 'critical_setting_changed',
+          data: {
+            setting_key: input.key,
+            setting_description: input.description,
+            changed_by: changedBy ?? 'A staff member',
+            changed_at: formatDateTime(input.changedAt),
+            settings_link: appLink(
+              `/admin/audit-logs?entity_type=setting&entity_id=${input.settingId}`,
+            ),
+          },
+          entity: null,
+        });
+      }
+    });
+  },
+
   /** TODO(phase-2): SMS delivery. Phone-only users cannot receive a reset link yet. */
   sendPasswordResetSms(input: { userId: string }) {
     logger.info(

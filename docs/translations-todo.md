@@ -275,3 +275,34 @@ the client as written; it is not translated.
 - "A new rate cannot start in the past (history is kept as it was)"
 - "The invoice was changed by someone else; reload it"
 - "The project is still awaiting payment: create and send a replacement invoice." (void)
+
+## Prompt 14: support inbox, enquiries, audit, settings and integrations
+
+**New notification template** (staff only, sent to every active super admin when
+`payments.bank_details` changes; email and in-app, no SMS):
+
+`critical_setting_changed`
+- Subject: "Setting changed: {{setting_key}}"
+- Email: "Hi {{name}}," / "{{changed_by}} changed the setting {{setting_key}}
+  ({{setting_description}}) on {{changed_at}}." / "If you did not expect this change, check it
+  now: the before and after values are in the audit log." / button "Open the audit log"
+- In-app: "{{changed_by}} changed {{setting_key}}. Check the audit log if you did not expect it."
+
+Staff replies to tickets and conversations reuse `new_message` (already listed). Setting
+descriptions in the settings registry are staff-facing and stay English for now.
+
+**New API messages** (staff-facing, English for now):
+- "This ticket is closed"
+- "Assign the ticket to active staff with support:view" / "Assign the enquiry to active staff
+  with support:view"
+- "A converted enquiry keeps the status converted" / "This enquiry was already converted"
+- "Only contact and quote enquiries become a client and a project"
+- "The enquiry has no email address or phone number"
+- "This email or phone belongs to a staff or linguist account"
+- "The email and the phone belong to different accounts; link the enquiry by hand"
+- "The matching client account is not active"
+- "\"{key}\" is not a setting this API knows" / "The value is not valid for {key}" /
+  "There is no service \"{code}\""
+- "Your account has no email address to test with" / "Your account has no phone number to test
+  with"
+- PROVIDER_NOT_CONFIGURED: the provider cannot run live with the current environment
