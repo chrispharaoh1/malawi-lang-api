@@ -669,6 +669,46 @@ export const notificationService = {
     });
   },
 
+  /** Tells staff who review quality that a linguist submitted a task. */
+  notifyTaskSubmitted(input: { taskId: string; linguistId: string }) {
+    inBackground('task_submitted', async () => {
+      const task = await notificationRepository.findTaskForMessage(input.taskId);
+      if (!task) return;
+      const linguistName = await notificationRepository.userName(input.linguistId);
+      await notifyStaff({
+        permission: staffAlert('task_submitted'),
+        eventKey: 'task_submitted',
+        data: {
+          ...taskMessageData(task),
+          linguist_name: linguistName ?? 'A linguist',
+          task_link: appLink(`/admin/tasks/${task.id}`),
+        },
+        entity: { type: 'task', id: task.id },
+      });
+    });
+  },
+
+  /** Tells the client work has started on a request (first task started). */
+  notifyWorkStarted(input: { requestId: string }) {
+    inBackground('work_started', async () => {
+      const request = await notificationRepository.findRequestForClient(input.requestId);
+      if (!request) return;
+      const project = request.projects;
+      await notify({
+        userId: project.client_user_id,
+        eventKey: 'work_started',
+        data: {
+          project_reference: project.reference,
+          project_title: project.title,
+          request_reference: request.reference,
+          service_name: request.services.name,
+          project_link: appLink(`/projects/${project.id}`),
+        },
+        entity: { type: 'service_request', id: request.id },
+      });
+    });
+  },
+
   /** Tells an officer a request was assigned to them. */
   notifyRequestAssigned(input: { requestId: string; officerId: string; assignedById: string }) {
     inBackground('request_assigned', async () => {

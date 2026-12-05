@@ -192,3 +192,22 @@ POST /admin/clients and POST /admin/users/invite; they are already listed above 
 translated. Clients created by staff with language "ny" get the invitation in Chichewa once
 it exists. Note: `task_type` is filled in English by the API (e.g. "transcribe", "qa review"),
 and `due_at` as "2026-12-31 17:00" or "no deadline".
+
+### Added with the linguist workspace and transcript editor (prompt 12a)
+
+Same rules as above (keep the `{{variables}}` in English).
+
+| Code | Channels | Extra variables |
+|---|---|---|
+| work_started (client) | email, in_app | project_reference, project_title, request_reference, service_name, project_link |
+| task_submitted (staff with quality:review) | email, in_app | task_reference, task_type, request_reference, service_name, linguist_name, task_link |
+
+API messages a linguist sees in the workspace are English for now (like the rest of the
+error messages), e.g. "Earlier steps of this order must be approved before you can start".
+
+**Chichewa fillers to confirm.** A "clean" transcript export removes hesitation sounds. The
+list is in `src/config/transcripts.ts` (`CLEAN_FILLERS`); today it has the English ones
+(um, umm, uh, uhm, er, erm, ah, hmm, mm, eh) and "eee". Please ask a Chichewa transcriber
+which Chichewa fillers should also be removed (for example "eee", "aaa", "mmm", "ehee", "kodi"
+when used as a filler?) and whether any of these are real words that must be kept.
+The unclear marker stays `[unclear]` in both languages.

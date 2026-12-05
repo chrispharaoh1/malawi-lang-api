@@ -15,7 +15,10 @@ import { newClient, pricedService, type Client } from '../../../../tests/helpers
 import { auditCount, type SignedInUser } from '../../../../tests/helpers/staff.js';
 import { app } from '../../../app.js';
 import { prisma } from '../../../lib/prisma.js';
-import { notificationService } from '../../../services/notification.service.js';
+import {
+  notificationService,
+  notificationsSettled,
+} from '../../../services/notification.service.js';
 
 const api = request(app);
 
@@ -216,6 +219,8 @@ describe('listing clients', () => {
       'aggregate',
     ] as const;
     async function callsFor(pageSize: number) {
+      // Sign-up emails of the clients above run in the background: let them finish first.
+      await notificationsSettled();
       const spies = models.flatMap((model) =>
         methods.map((m) => vi.spyOn(model as unknown as Record<string, () => unknown>, m)),
       );

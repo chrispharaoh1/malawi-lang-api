@@ -625,7 +625,7 @@ export const adminTasksService = {
     reason: string | null,
     context: AuditContext,
   ) {
-    if (!canTransitionTask(row.status, to, 'staff')) {
+    if (!canTransitionTask(row.status, to, 'staff', row.task_type)) {
       throw new AppError(
         409,
         'INVALID_STATUS_TRANSITION',

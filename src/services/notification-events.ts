@@ -193,6 +193,29 @@ export const NOTIFICATION_EVENTS = {
     title: 'A task was reassigned',
     variables: ['task_reference', 'task_type', 'request_reference', 'service_name'],
   },
+  task_submitted: {
+    audience: 'staff',
+    title: 'Task submitted for review',
+    variables: [
+      'task_reference',
+      'task_type',
+      'request_reference',
+      'service_name',
+      'linguist_name',
+      'task_link',
+    ],
+  },
+  work_started: {
+    audience: 'client',
+    title: 'Work has started on your order',
+    variables: [
+      'project_reference',
+      'project_title',
+      'request_reference',
+      'service_name',
+      'project_link',
+    ],
+  },
   request_assigned: {
     audience: 'staff',
     title: 'Request assigned to you',
@@ -231,4 +254,5 @@ export const STAFF_ALERT_PERMISSIONS = {
   revision_requested: 'tasks:assign',
   ticket_created: 'support:view',
   ticket_reply: 'support:view',
+  task_submitted: 'quality:review',
 } as const satisfies Partial<Record<EventKey, string>>;
