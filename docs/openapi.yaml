@@ -9370,65 +9370,105 @@ paths:
       - $ref: '#/components/parameters/PageSize'
   /work/dashboard:
     get:
-      summary: Open tasks, due today, earnings, quality score
+      summary: "Open tasks, due today, earnings, quality score"
       tags:
-      - Linguist Workspace
-      x-access: Linguist
+        - "Linguist Workspace"
+      x-access: "Linguist"
       x-phase: 1
+      description: "Counts of open work (queued, in_progress, returned), due today (Malawi time), overdue, awaiting review and returned; the next 5 tasks by due date; earnings placeholder (0.00, available false, until payouts exist); quality_score (null until a task has been reviewed)."
       responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
-      parameters:
-      - $ref: '#/components/parameters/Page'
-      - $ref: '#/components/parameters/PageSize'
+        "200":
+          description: "Dashboard"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "LINGUIST_ONLY (403: not a linguist, and not staff with a linguist profile)"
+        - "UNAUTHORIZED (401)"
   /work/tasks:
     get:
-      summary: My tasks
+      summary: "My tasks"
       tags:
-      - Linguist Workspace
-      x-access: Linguist
+        - "Linguist Workspace"
+      x-access: "Linguist"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
-      description: 'Filters: status, service, due'
+      description: "Tasks assigned to me (staff-only steps and cancelled tasks are never shown). Filters: status (comma list), service (code), due (today, overdue, week), q (task or request reference, project title). Sort: due_at (default, empty last) or created_at, prefix - for descending."
       parameters:
-      - $ref: '#/components/parameters/Page'
-      - $ref: '#/components/parameters/PageSize'
+        - name: "status"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+          description: "queued,in_progress,submitted,returned,approved"
+        - name: "service"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        - name: "due"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            enum:
+              - "today"
+              - "overdue"
+              - "week"
+        - name: "q"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        - name: "sort"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+          description: "due_at | -due_at | created_at | -created_at"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+      responses:
+        "200":
+          description: "Page of tasks { count, next, previous, results }"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "LINGUIST_ONLY (403: not a linguist, and not staff with a linguist profile)"
+        - "UNAUTHORIZED (401)"
+        - "VALIDATION_ERROR (400)"
   /work/tasks/{taskId}:
     get:
-      summary: Task with brief, files and deadline
+      summary: "Task with brief, files and deadline"
       tags:
-      - Linguist Workspace
-      x-access: Linguist
+        - "Linguist Workspace"
+      x-access: "Linguist"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Task with brief (instructions, client notes, order options), files (metadata; links from /files), deadline, readiness { ready, waiting_for: earlier steps not yet approved } and has_transcript."
       parameters:
-      - name: taskId
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "taskId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "200":
+          description: "Task"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "LINGUIST_ONLY (403: not a linguist, and not staff with a linguist profile)"
+        - "UNAUTHORIZED (401)"
+        - "NOT_FOUND (404: not your task)"
   /work/tasks/{taskId}/accept:
     post:
       summary: Accept a task offered to me
@@ -9485,31 +9525,45 @@ paths:
               type: object
   /work/tasks/{taskId}/start:
     post:
-      summary: Start work
+      summary: "Start work"
       tags:
-      - Linguist Workspace
-      x-access: Linguist
+        - "Linguist Workspace"
+      x-access: "Linguist"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Starts a queued or returned task when every earlier step is approved. The first start of an order moves the request (and the project, if queued) to in_progress as a system change and tells the client (event work_started). A returned task keeps its first started_at. Writes status_history and audit task.start. Body: none (empty object)."
       parameters:
-      - name: taskId
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "taskId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              type: object
+              type: "object"
+              properties: {}
+      responses:
+        "200":
+          description: "The task, now in_progress"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "LINGUIST_ONLY (403: not a linguist, and not staff with a linguist profile)"
+        - "UNAUTHORIZED (401)"
+        - "NOT_FOUND (404)"
+        - "INVALID_STATUS_TRANSITION (409)"
+        - "TASK_NOT_READY (409, details.waiting_for)"
+        - "REQUEST_NOT_ACTIVE (409: order on hold, cancelled or delivered)"
+        - "CONFLICT (409: changed meanwhile)"
   /work/tasks/{taskId}/time:
     post:
       summary: Record time spent
@@ -9539,76 +9593,105 @@ paths:
               type: object
   /work/tasks/{taskId}/submit:
     post:
-      summary: Submit for review
+      summary: "Submit for review"
       tags:
-      - Linguist Workspace
-      x-access: Linguist
+        - "Linguist Workspace"
+      x-access: "Linguist"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
-      description: Runs automatic checks first
+      description: "Submits an in_progress task for review. Transcribe tasks run the automatic checks first: blocking errors (NO_TRANSCRIPT, NO_SEGMENTS, EMPTY_TEXT, OVERLAP over 50 ms, BEYOND_MEDIA_END, UNCLEAR_WITHOUT_MARKER without [unclear], MISSING_SPEAKER when there is more than one speaker) give 422 with details { errors, warnings }; warnings (LOW_COVERAGE under 90% of the media) are returned with the submitted task. Staff holding quality:review are notified (event task_submitted)."
       parameters:
-      - name: taskId
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "taskId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              type: object
+              type: "object"
+              properties: {}
+      responses:
+        "200":
+          description: "The task, now submitted, with warnings [{ code, message }]"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "LINGUIST_ONLY (403: not a linguist, and not staff with a linguist profile)"
+        - "UNAUTHORIZED (401)"
+        - "NOT_FOUND (404)"
+        - "INVALID_STATUS_TRANSITION (409)"
+        - "SUBMIT_CHECKS_FAILED (422, details.errors and details.warnings)"
   /work/tasks/{taskId}/files:
     get:
-      summary: Files for the task
+      summary: "Files for the task"
       tags:
-      - Linguist Workspace
-      x-access: Linguist
+        - "Linguist Workspace"
+      x-access: "Linguist"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "The order's media with a short-lived signed download link (same access rules as clients; each link is written to the audit log as file.download). Never a public link."
       parameters:
-      - name: taskId
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "taskId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "200":
+          description: "{ results: [{ id, name, mime_type, size_bytes, duration_seconds, download: { url, expires_in, expires_at, file_name } }] }"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "LINGUIST_ONLY (403: not a linguist, and not staff with a linguist profile)"
+        - "UNAUTHORIZED (401)"
+        - "NOT_FOUND (404)"
+        - "FILE_NOT_READY (409)"
+        - "FILE_INFECTED (409)"
   /work/tasks/{taskId}/brief:
     get:
-      summary: Instructions, glossary and style guide together
+      summary: "Instructions, glossary and style guide together"
       tags:
-      - Linguist Workspace
-      x-access: Linguist
+        - "Linguist Workspace"
+      x-access: "Linguist"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Instructions, client notes and options, active glossaries (with terms) for the order's source language (global or the client's organisation) and active style guides (global, for the service, or for the organisation). Empty arrays when there are none."
       parameters:
-      - name: taskId
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "taskId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "200":
+          description: "Brief"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "LINGUIST_ONLY (403: not a linguist, and not staff with a linguist profile)"
+        - "UNAUTHORIZED (401)"
+        - "NOT_FOUND (404)"
   /work/calendar:
     get:
       summary: Deadlines in calendar form
@@ -9630,43 +9713,61 @@ paths:
       - $ref: '#/components/parameters/PageSize'
   /work/profile:
     get:
-      summary: My linguist profile
+      summary: "My linguist profile"
       tags:
-      - Linguist Workspace
-      x-access: Linguist
+        - "Linguist Workspace"
+      x-access: "Linguist"
       x-phase: 1
+      description: "My linguist profile: name and contacts, bio, tier, availability, quality_score and on_time_rate (null before any reviewed task), tasks_completed, nda_signed, skills. No rates."
       responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
-      parameters:
-      - $ref: '#/components/parameters/Page'
-      - $ref: '#/components/parameters/PageSize'
+        "200":
+          description: "Profile"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "LINGUIST_ONLY (403: not a linguist, and not staff with a linguist profile)"
+        - "UNAUTHORIZED (401)"
+        - "NOT_FOUND (404: no linguist profile yet)"
     patch:
-      summary: Update bio and details
+      summary: "Update bio and details"
       tags:
-      - Linguist Workspace
-      x-access: Linguist
+        - "Linguist Workspace"
+      x-access: "Linguist"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Changes the bio only. Name, phone and language: PATCH /me. Skills, tier and rates are set by staff; availability is Phase 2 (PUT /work/availability). Audited as linguist.profile_update."
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              type: object
+              type: "object"
+              required:
+                - "bio"
+              properties:
+                bio:
+                  type: "string"
+                  maxLength: 2000
+                  nullable: true
+      responses:
+        "200":
+          description: "Profile"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "LINGUIST_ONLY (403: not a linguist, and not staff with a linguist profile)"
+        - "UNAUTHORIZED (401)"
+        - "VALIDATION_ERROR (400)"
+        - "NOT_FOUND (404)"
   /work/availability:
     put:
       summary: Set availability
@@ -9897,138 +9998,285 @@ paths:
           type: string
   /work/tasks/{taskId}/transcript:
     get:
-      summary: Transcript with segments and speakers
+      summary: "Transcript with segments and speakers"
       tags:
-      - Linguist Workspace
-      x-access: Linguist
+        - "Linguist Workspace"
+      x-access: "Linguist"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "For transcribe and proofread tasks of transcription and subtitling orders. Creates the draft transcript (version 1, origin human, style verbatim if the order asked for it, else clean) the first time. Transcript state: { transcript (with base_version), editable, speakers, segments ordered by seq }. editable is true while the task is in_progress or returned."
       parameters:
-      - name: taskId
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "taskId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "200":
+          description: "Transcript state: { transcript (with base_version), editable, speakers, segments ordered by seq }."
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "LINGUIST_ONLY (403: not a linguist, and not staff with a linguist profile)"
+        - "UNAUTHORIZED (401)"
+        - "NOT_FOUND (404)"
+        - "TRANSCRIPT_NOT_AVAILABLE (409)"
+        - "NO_SOURCE_FILE (409)"
+        - "NO_SOURCE_LANGUAGE (409)"
   /work/transcripts/{transcriptId}/segments:
     put:
-      summary: Save many segments at once (auto-save)
+      summary: "Save many segments at once (auto-save)"
       tags:
-      - Linguist Workspace
-      x-access: Linguist
+        - "Linguist Workspace"
+      x-access: "Linguist"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
-      description: Optimistic version check
+      description: "Auto-save: the whole segment list in order, in one transaction. Segments with an id are updated, without one are added, existing segments left out are deleted; seq is stored as 1..n (when seq is given on every segment it sets the order and must be unique). base_version is the transcript's updated_at from the last GET or save: the row is locked and compared to the millisecond; a different value gives 409 VERSION_CONFLICT with details.current (the server state). Checks: start_ms < end_ms, text up to 5000 characters, at most 2000 segments, no overlap over 50 ms, speakers and segment ids of this transcript. Recomputes word_count and average_confidence; edited_by is set on changed segments. Response: Transcript state: { transcript (with base_version), editable, speakers, segments ordered by seq }. plus saved { updated, inserted, deleted }."
       parameters:
-      - name: transcriptId
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "transcriptId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              type: object
+              type: "object"
+              required:
+                - "base_version"
+                - "segments"
+              properties:
+                base_version:
+                  type: "string"
+                  format: "date-time"
+                segments:
+                  type: "array"
+                  maxItems: 2000
+                  items:
+                    type: "object"
+                    properties:
+                      id:
+                        type: "string"
+                        format: "uuid"
+                      seq:
+                        type: "integer"
+                        minimum: 1
+                      start_ms:
+                        type: "integer"
+                        minimum: 0
+                        maximum: 86400000
+                      end_ms:
+                        type: "integer"
+                        minimum: 0
+                        maximum: 86400000
+                      text:
+                        type: "string"
+                        maxLength: 5000
+                      speaker_id:
+                        type: "string"
+                        format: "uuid"
+                        nullable: true
+                      is_unclear:
+                        type: "boolean"
+      responses:
+        "200":
+          description: "Saved state"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "LINGUIST_ONLY (403: not a linguist, and not staff with a linguist profile)"
+        - "UNAUTHORIZED (401)"
+        - "VALIDATION_ERROR (400)"
+        - "NOT_FOUND (404: not a transcript of a task assigned to you)"
+        - "TASK_NOT_EDITABLE (409: your task on it is not in_progress or returned)"
+        - "VERSION_CONFLICT (409, details.current)"
+        - "INVALID_SEGMENTS (422, details.issues: OVERLAP, UNKNOWN_SPEAKER, UNKNOWN_SEGMENT)"
     post:
-      summary: Insert a segment
+      summary: "Insert a segment"
       tags:
-      - Linguist Workspace
-      x-access: Linguist
+        - "Linguist Workspace"
+      x-access: "Linguist"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Inserts a segment at position seq (default: last); later segments move down one so seq stays 1..n. Returns { segment, transcript } (transcript.base_version is the new value)."
       parameters:
-      - name: transcriptId
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "transcriptId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              type: object
+              type: "object"
+              properties:
+                seq:
+                  type: "integer"
+                  minimum: 1
+                start_ms:
+                  type: "integer"
+                  minimum: 0
+                  maximum: 86400000
+                end_ms:
+                  type: "integer"
+                  minimum: 0
+                  maximum: 86400000
+                text:
+                  type: "string"
+                  maxLength: 5000
+                speaker_id:
+                  type: "string"
+                  format: "uuid"
+                  nullable: true
+                is_unclear:
+                  type: "boolean"
+      responses:
+        "201":
+          description: "Created"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "LINGUIST_ONLY (403: not a linguist, and not staff with a linguist profile)"
+        - "UNAUTHORIZED (401)"
+        - "VALIDATION_ERROR (400)"
+        - "NOT_FOUND (404: not a transcript of a task assigned to you)"
+        - "TASK_NOT_EDITABLE (409: your task on it is not in_progress or returned)"
+        - "INVALID_SEGMENTS (422)"
   /work/transcripts/{transcriptId}/segments/{segmentId}:
     patch:
-      summary: Edit text, time or speaker
+      summary: "Edit text, time or speaker"
       tags:
-      - Linguist Workspace
-      x-access: Linguist
+        - "Linguist Workspace"
+      x-access: "Linguist"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Edits text, times, speaker or the unclear flag (at least one). Overlap with the neighbours is checked. Returns { segment, transcript }."
       parameters:
-      - name: transcriptId
-        in: path
-        required: true
-        schema:
-          type: string
-      - name: segmentId
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "transcriptId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "segmentId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              type: object
-    delete:
-      summary: Delete a segment
-      tags:
-      - Linguist Workspace
-      x-access: Linguist
-      x-phase: 1
+              type: "object"
+              properties:
+                start_ms:
+                  type: "integer"
+                  minimum: 0
+                  maximum: 86400000
+                end_ms:
+                  type: "integer"
+                  minimum: 0
+                  maximum: 86400000
+                text:
+                  type: "string"
+                  maxLength: 5000
+                speaker_id:
+                  type: "string"
+                  format: "uuid"
+                  nullable: true
+                is_unclear:
+                  type: "boolean"
       responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+        "200":
+          description: "Updated"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "LINGUIST_ONLY (403: not a linguist, and not staff with a linguist profile)"
+        - "UNAUTHORIZED (401)"
+        - "VALIDATION_ERROR (400)"
+        - "NOT_FOUND (404: not a transcript of a task assigned to you)"
+        - "NOT_FOUND (404: segment)"
+        - "TASK_NOT_EDITABLE (409: your task on it is not in_progress or returned)"
+        - "INVALID_SEGMENTS (422)"
+    delete:
+      summary: "Delete a segment"
+      tags:
+        - "Linguist Workspace"
+      x-access: "Linguist"
+      x-phase: 1
+      description: "Deletes a segment; later segments move up one so seq stays 1..n. Returns { deleted, transcript }."
       parameters:
-      - name: transcriptId
-        in: path
-        required: true
-        schema:
-          type: string
-      - name: segmentId
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "transcriptId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "segmentId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "200":
+          description: "Deleted"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "LINGUIST_ONLY (403: not a linguist, and not staff with a linguist profile)"
+        - "UNAUTHORIZED (401)"
+        - "NOT_FOUND (404: not a transcript of a task assigned to you)"
+        - "NOT_FOUND (404: segment)"
+        - "TASK_NOT_EDITABLE (409: your task on it is not in_progress or returned)"
   /work/transcripts/{transcriptId}/segments/{segmentId}/split:
     post:
       summary: Split a segment at a time
@@ -10090,106 +10338,209 @@ paths:
               type: object
   /work/transcripts/{transcriptId}/speakers:
     get:
-      summary: List speakers
+      summary: "List speakers"
       tags:
-      - Linguist Workspace
-      x-access: Linguist
+        - "Linguist Workspace"
+      x-access: "Linguist"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "The transcript's speakers in the order they were added."
       parameters:
-      - name: transcriptId
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "transcriptId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "200":
+          description: "{ results: [speaker] }"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "LINGUIST_ONLY (403: not a linguist, and not staff with a linguist profile)"
+        - "UNAUTHORIZED (401)"
+        - "NOT_FOUND (404: not a transcript of a task assigned to you)"
     post:
-      summary: Add a speaker
+      summary: "Add a speaker"
       tags:
-      - Linguist Workspace
-      x-access: Linguist
+        - "Linguist Workspace"
+      x-access: "Linguist"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Adds a speaker. Labels are unique per transcript (any case). Speakers cannot be deleted in Phase 1."
       parameters:
-      - name: transcriptId
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "transcriptId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              type: object
+              type: "object"
+              required:
+                - "label"
+              properties:
+                label:
+                  type: "string"
+                  maxLength: 40
+                name:
+                  type: "string"
+                  maxLength: 100
+                  nullable: true
+                gender:
+                  type: "string"
+                  enum:
+                    - "female"
+                    - "male"
+                    - "other"
+                    - "unknown"
+                  nullable: true
+                age_range:
+                  type: "string"
+                  enum:
+                    - "child"
+                    - "youth"
+                    - "adult"
+                    - "older"
+                    - "unknown"
+                  nullable: true
+      responses:
+        "201":
+          description: "Created"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "LINGUIST_ONLY (403: not a linguist, and not staff with a linguist profile)"
+        - "UNAUTHORIZED (401)"
+        - "VALIDATION_ERROR (400)"
+        - "NOT_FOUND (404: not a transcript of a task assigned to you)"
+        - "TASK_NOT_EDITABLE (409: your task on it is not in_progress or returned)"
+        - "SPEAKER_LABEL_EXISTS (409)"
   /work/transcripts/{transcriptId}/speakers/{speakerId}:
     patch:
-      summary: Rename a speaker
+      summary: "Rename a speaker"
       tags:
-      - Linguist Workspace
-      x-access: Linguist
+        - "Linguist Workspace"
+      x-access: "Linguist"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Renames or describes a speaker (label, name, gender, age_range; at least one)."
       parameters:
-      - name: transcriptId
-        in: path
-        required: true
-        schema:
-          type: string
-      - name: speakerId
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "transcriptId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "speakerId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              type: object
+              type: "object"
+              properties:
+                label:
+                  type: "string"
+                  maxLength: 40
+                name:
+                  type: "string"
+                  maxLength: 100
+                  nullable: true
+                gender:
+                  type: "string"
+                  enum:
+                    - "female"
+                    - "male"
+                    - "other"
+                    - "unknown"
+                  nullable: true
+                age_range:
+                  type: "string"
+                  enum:
+                    - "child"
+                    - "youth"
+                    - "adult"
+                    - "older"
+                    - "unknown"
+                  nullable: true
+      responses:
+        "200":
+          description: "Updated"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "LINGUIST_ONLY (403: not a linguist, and not staff with a linguist profile)"
+        - "UNAUTHORIZED (401)"
+        - "VALIDATION_ERROR (400)"
+        - "NOT_FOUND (404: not a transcript of a task assigned to you)"
+        - "NOT_FOUND (404: speaker)"
+        - "TASK_NOT_EDITABLE (409: your task on it is not in_progress or returned)"
+        - "SPEAKER_LABEL_EXISTS (409)"
   /work/transcripts/{transcriptId}/waveform:
     get:
-      summary: Waveform peaks for display
+      summary: "Waveform peaks for display"
       tags:
-      - Linguist Workspace
-      x-access: Linguist
+        - "Linguist Workspace"
+      x-access: "Linguist"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Waveform peaks of the media: { file_id, peaks_per_second (25), duration_ms, peaks (0 to 1), cached }. Made with ffmpeg (FFMPEG_PATH or the PATH) and cached in storage at waveforms/{file_id}.json. Without ffmpeg: 503 WAVEFORM_UNAVAILABLE (editing still works)."
       parameters:
-      - name: transcriptId
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "transcriptId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "200":
+          description: "Peaks"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "LINGUIST_ONLY (403: not a linguist, and not staff with a linguist profile)"
+        - "UNAUTHORIZED (401)"
+        - "NOT_FOUND (404: not a transcript of a task assigned to you)"
+        - "FILE_NOT_READY (409)"
+        - "MEDIA_NOT_DECODABLE (422)"
+        - "WAVEFORM_UNAVAILABLE (503)"
   /work/transcripts/{transcriptId}/find-replace:
     post:
       summary: Find and replace text
@@ -10219,26 +10570,58 @@ paths:
               type: object
   /work/transcripts/{transcriptId}/export:
     get:
-      summary: Export as DOCX, TXT, SRT or CSV
+      summary: "Export as DOCX, TXT, SRT or CSV"
       tags:
-      - Linguist Workspace
-      x-access: Linguist
+        - "Linguist Workspace"
+      x-access: "Linguist"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Downloads the transcript as txt, srt, csv (UTF-8 with BOM; cells starting with = + - @ are prefixed with ') or docx. style clean (default when the transcript is clean) removes fillers and [unclear] markers; verbatim keeps everything. Each export is written to the audit log (transcript.export)."
       parameters:
-      - name: transcriptId
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "transcriptId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "format"
+          in: "query"
+          required: true
+          schema:
+            type: "string"
+            enum:
+              - "txt"
+              - "srt"
+              - "csv"
+              - "docx"
+        - name: "style"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            enum:
+              - "clean"
+              - "verbatim"
+      responses:
+        "200":
+          description: "The file (Content-Disposition: attachment)"
+          content:
+            "text/plain": {}
+            "application/x-subrip": {}
+            "text/csv": {}
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document": {}
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "LINGUIST_ONLY (403: not a linguist, and not staff with a linguist profile)"
+        - "UNAUTHORIZED (401)"
+        - "VALIDATION_ERROR (400)"
+        - "NOT_FOUND (404: not a transcript of a task assigned to you)"
   /work/transcripts/{transcriptId}/ai-draft:
     post:
       summary: Request a machine draft

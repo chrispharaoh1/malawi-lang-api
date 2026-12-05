@@ -169,6 +169,30 @@ const CONTENT: Record<EventKey, { subject: string; email: string; inApp: string;
     inApp:
       'Task {{task_reference}} ({{task_type}}) was reassigned. You no longer need to work on it.',
   },
+  task_submitted: {
+    subject: 'Task {{task_reference}} submitted for review',
+    email:
+      p('Hi {{name}},') +
+      p(
+        '{{linguist_name}} submitted task {{task_reference}} ({{task_type}}) for {{request_reference}}, {{service_name}}. It is ready for review.',
+      ) +
+      button('task_link', 'Review the task') +
+      signOff,
+    inApp:
+      '{{linguist_name}} submitted {{task_reference}} ({{task_type}}, {{request_reference}}) for review.',
+  },
+  work_started: {
+    subject: 'Work has started on {{project_reference}}',
+    email:
+      p('Hi {{name}},') +
+      p(
+        'Good news: our team has started work on {{request_reference}} ({{service_name}}) in your project {{project_reference}}, {{project_title}}.',
+      ) +
+      p('We will let you know as soon as it is ready.') +
+      button('project_link', 'View your project') +
+      signOff,
+    inApp: 'Work has started on {{request_reference}} ({{service_name}}) in {{project_reference}}.',
+  },
   request_assigned: {
     subject: '{{request_reference}} assigned to you',
     email:

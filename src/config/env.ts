@@ -114,6 +114,9 @@ const envSchema = z
     // Background jobs (pg-boss, stored in PostgreSQL). Default: on in development, off elsewhere.
     RUN_WORKER_IN_API: optionalBoolean,
 
+    // Media tools: full path to ffmpeg when it is not on the PATH (waveforms).
+    FFMPEG_PATH: optionalString,
+
     // Mail
     SMTP_HOST: optionalString,
     SMTP_PORT: optionalPort,

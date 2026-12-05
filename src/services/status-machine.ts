@@ -1,5 +1,6 @@
 import type { Prisma, projects, service_requests } from '@prisma/client';
 import { AppError, ConflictError, NotFoundError } from '../common/errors.js';
+import { isStaffTaskType } from '../config/pipelines.js';
 import { statusMachineRepository } from './status-machine.repository.js';
 
 /*
@@ -152,11 +153,16 @@ export const TASK_TRANSITIONS: readonly {
   from: TaskStatus;
   to: TaskStatus;
   actors: readonly TaskActor[];
+  /** Only for staff-only task types (intake_check, qa_review, deliver). */
+  staffTypesOnly?: true;
 }[] = [
   // Staff (POST /admin/tasks/{id}/status and DELETE /admin/tasks/{id}).
   { from: 'queued', to: 'cancelled', actors: ['staff'] },
   { from: 'submitted', to: 'approved', actors: ['staff'] },
   { from: 'submitted', to: 'returned', actors: ['staff'] },
+  // Staff finish their own staff-only steps directly (there is no submit for them).
+  { from: 'queued', to: 'approved', actors: ['staff'], staffTypesOnly: true },
+  { from: 'in_progress', to: 'approved', actors: ['staff'], staffTypesOnly: true },
   // The linguist (linguist workspace step).
   { from: 'queued', to: 'in_progress', actors: ['linguist'] },
   { from: 'in_progress', to: 'submitted', actors: ['linguist'] },
@@ -166,8 +172,20 @@ export const TASK_TRANSITIONS: readonly {
   { from: 'submitted', to: 'queued', actors: ['system'] },
 ];
 
-export function canTransitionTask(from: string, to: string, actor: TaskActor): boolean {
-  return TASK_TRANSITIONS.some((t) => t.from === from && t.to === to && t.actors.includes(actor));
+/** `taskType` is needed for the staff-only moves; without it they are not allowed. */
+export function canTransitionTask(
+  from: string,
+  to: string,
+  actor: TaskActor,
+  taskType?: string,
+): boolean {
+  return TASK_TRANSITIONS.some(
+    (t) =>
+      t.from === from &&
+      t.to === to &&
+      t.actors.includes(actor) &&
+      (!t.staffTypesOnly || (taskType !== undefined && isStaffTaskType(taskType))),
+  );
 }
 
 /**

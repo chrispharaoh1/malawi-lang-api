@@ -225,6 +225,21 @@ export const notificationRepository = {
     });
   },
 
+  /** A request with its project and client (work started message). */
+  findRequestForClient(requestId: string) {
+    return prisma.service_requests.findUnique({
+      where: { id: requestId },
+      select: {
+        id: true,
+        reference: true,
+        services: { select: { name: true } },
+        projects: {
+          select: { id: true, reference: true, title: true, client_user_id: true },
+        },
+      },
+    });
+  },
+
   /** users.user_type, to choose between the staff and linguist links. */
   async userType(userId: string): Promise<string | null> {
     const user = await prisma.users.findUnique({
