@@ -4,7 +4,7 @@ import { todayIso } from '../../common/dates.js';
 import { formatMoney } from '../../common/money.js';
 import { buildPage, orderByArgs, pageArgs } from '../../common/pagination.js';
 import type { AuthUser } from '../../common/types.js';
-import { TRANSCRIPT_SERVICES, TRANSCRIPT_TASK_TYPES } from '../../config/transcripts.js';
+import { usesTranscriptEditor } from '../../config/transcripts.js';
 import { auditService, type AuditContext } from '../../services/audit.service.js';
 import { notificationService } from '../../services/notification.service.js';
 import {
@@ -15,6 +15,8 @@ import {
 } from '../../services/status-machine.js';
 import { filesService } from '../files/files.service.js';
 import { formatQuantity, formatUnitPrice } from '../invoices/invoices.mapper.js';
+import { checkTrack } from './subtitle-checks.js';
+import { hasSubtitles, subtitlesService } from './subtitles.service.js';
 import { submitChecks } from './transcript-checks.js';
 import { transcriptsService } from './transcripts.service.js';
 import {
@@ -163,9 +165,7 @@ function invalidMove(row: { status: string }, to: string): AppError {
 export const hasTranscript = (row: {
   task_type: string;
   service_requests: { services: { code: string } };
-}) =>
-  TRANSCRIPT_TASK_TYPES.includes(row.task_type) &&
-  TRANSCRIPT_SERVICES.includes(row.service_requests.services.code);
+}) => usesTranscriptEditor(row.task_type, row.service_requests.services.code);
 /** The automatic transcript checks run when a transcribe task is submitted. */
 const usesTranscript = (row: WorkTaskRow) => row.task_type === 'transcribe' && hasTranscript(row);
 
@@ -256,6 +256,7 @@ export const workService = {
       deadline: { task_due_at: row.due_at, request_due_at: request.due_at },
       readiness: readiness(row, siblings),
       has_transcript: hasTranscript(row),
+      has_subtitles: hasSubtitles(row),
     };
   },
 
@@ -334,7 +335,8 @@ export const workService = {
   },
 
   /**
-   * Submits for review after the automatic checks (transcribe tasks): blocking errors give
+   * Submits for review after the automatic checks (transcript checks for transcribe tasks,
+   * subtitle checks for subtitle_timing tasks): blocking errors give
    * 422 SUBMIT_CHECKS_FAILED with errors and warnings; warnings alone do not stop it.
    */
   async submit(user: AuthUser, taskId: string, context: AuditContext) {
@@ -342,8 +344,24 @@ export const workService = {
     if (!canTransitionTask(row.status, 'submitted', 'linguist')) {
       throw invalidMove(row, 'submitted');
     }
-    let warnings: ReturnType<typeof submitChecks>['warnings'] = [];
-    if (usesTranscript(row)) {
+    let warnings: { code: string; message: string }[] = [];
+    if (row.task_type === 'subtitle_timing' && hasSubtitles(row)) {
+      // Subtitle timing: the subtitle quality checks instead of the transcript ones.
+      const cues = await subtitlesService.checkInput(row.service_requests.id);
+      const result = cues?.length
+        ? checkTrack(cues)
+        : {
+            errors: [{ code: 'NO_SUBTITLES', message: 'Open the subtitles and add cues first' }],
+            warnings: [],
+          };
+      if (result.errors.length) {
+        throw new AppError(422, 'SUBMIT_CHECKS_FAILED', 'The automatic checks found problems', {
+          errors: result.errors,
+          warnings: result.warnings,
+        });
+      }
+      warnings = result.warnings;
+    } else if (usesTranscript(row)) {
       const input = await transcriptsService.checkInput(
         row.service_requests.id,
         row.service_requests.file_id,

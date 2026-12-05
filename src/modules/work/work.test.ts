@@ -375,6 +375,7 @@ describe('dashboard, list, detail, files, brief and profile', () => {
       files: [{ id: today.fileId, name: 'interview.mp3', duration_seconds: 600 }],
       deadline: { task_due_at: endOfToday.toISOString() },
       has_transcript: true,
+      has_subtitles: false,
     });
   });
 

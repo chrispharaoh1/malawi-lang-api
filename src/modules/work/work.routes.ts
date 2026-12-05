@@ -2,6 +2,16 @@ import { Router } from 'express';
 import { authenticate } from '../../middleware/authenticate.js';
 import { validate } from '../../middleware/validate.js';
 import { requireLinguist } from './require-linguist.js';
+import { subtitlesController as st } from './subtitles.controller.js';
+import {
+  bulkCuesBody,
+  checkTrackBody,
+  cueParams,
+  insertCueBody,
+  patchCueBody,
+  subtitleExportQuery,
+  trackIdParams,
+} from './subtitles.schema.js';
 import { transcriptsController as t } from './transcripts.controller.js';
 import {
   bulkSaveBody,
@@ -18,7 +28,8 @@ import { workController as c } from './work.controller.js';
 import { emptyBody, listWorkTasksQuery, patchProfileBody, taskIdParams } from './work.schema.js';
 
 /**
- * API_Endpoints.md "Linguist Workspace": Tasks, profile and earnings, and Transcript editor
+ * API_Endpoints.md "Linguist Workspace": Tasks, profile and earnings, Transcript editor and
+ * Subtitle editor
  * (Phase 1). Mounted at /work. Only tasks assigned to the signed-in linguist are visible;
  * others answer 404.
  *
@@ -26,7 +37,7 @@ import { emptyBody, listWorkTasksQuery, patchProfileBody, taskIdParams } from '.
  * PUT /availability, GET /performance, earnings, payouts and payout accounts,
  * POST /transcripts/{id}/segments/{segmentId}/split, /segments/merge and /find-replace.
  * TODO(phase-3): POST /transcripts/{id}/ai-draft.
- * Subtitle editor: next step (prompt 12b).
+ * TODO(phase-2): POST /subtitle-tracks/{id}/auto-segment and /import.
  */
 export const workRouter = Router();
 workRouter.use(authenticate, requireLinguist);
@@ -98,4 +109,38 @@ workRouter.get(
   '/transcripts/:transcriptId/export',
   validate({ params: transcriptIdParams, query: exportQuery }),
   t.export,
+);
+
+/* Subtitle editor ---------------------------------------------------------- */
+
+workRouter.get('/tasks/:taskId/subtitles', validate({ params: taskIdParams }), st.open);
+workRouter.put(
+  '/subtitle-tracks/:trackId/cues',
+  validate({ params: trackIdParams, body: bulkCuesBody }),
+  st.bulkSave,
+);
+workRouter.post(
+  '/subtitle-tracks/:trackId/cues',
+  validate({ params: trackIdParams, body: insertCueBody }),
+  st.insertCue,
+);
+workRouter.patch(
+  '/subtitle-tracks/:trackId/cues/:cueId',
+  validate({ params: cueParams, body: patchCueBody }),
+  st.updateCue,
+);
+workRouter.delete(
+  '/subtitle-tracks/:trackId/cues/:cueId',
+  validate({ params: cueParams }),
+  st.deleteCue,
+);
+workRouter.post(
+  '/subtitle-tracks/:trackId/check',
+  validate({ params: trackIdParams, body: checkTrackBody }),
+  st.check,
+);
+workRouter.get(
+  '/subtitle-tracks/:trackId/export',
+  validate({ params: trackIdParams, query: subtitleExportQuery }),
+  st.export,
 );

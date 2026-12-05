@@ -9,7 +9,7 @@ import { auditService, type AuditContext } from '../../services/audit.service.js
 import { assertCanManageBilling } from '../../services/billing-access.service.js';
 import { canAccessFile } from '../../services/file-access.service.js';
 import { notificationService } from '../../services/notification.service.js';
-import { changeStatus } from '../../services/status-machine.js';
+import { changeStatus, recordStatusHistory } from '../../services/status-machine.js';
 import { projectVisibility } from '../projects/projects.service.js';
 import {
   deliverablesRepository,
@@ -423,6 +423,19 @@ export const deliverablesService = {
           task.instructions ? `${task.instructions}\n\n${note}` : note,
         );
       }
+      // Quality review and delivery are done again for the new version.
+      const reopened = await deliverablesRepository.reopenStaffSteps(tx, request.id);
+      for (const step of reopened) {
+        await recordStatusHistory(
+          tx,
+          'task',
+          step.id,
+          'approved',
+          'queued',
+          user.id,
+          `Revision requested on v${row.version}`,
+        );
+      }
       await auditService.log({
         action: 'revision.create',
         entityType: 'revision_request',
@@ -434,6 +447,7 @@ export const deliverablesService = {
           comments: body.comments.length,
           request_status: 'revision_requested',
           task_returned: task?.id ?? null,
+          staff_steps_reopened: reopened.map((t) => t.task_type),
         },
         context,
         tx,

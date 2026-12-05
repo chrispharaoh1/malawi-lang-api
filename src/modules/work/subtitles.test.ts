@@ -1,0 +1,428 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { staffWith } from '../../../tests/helpers/admin.js';
+import { binaryParser } from '../../../tests/helpers/billing.js';
+import { expectError } from '../../../tests/helpers/auth.js';
+import { linguistWith } from '../../../tests/helpers/linguists.js';
+import { newClient, type Client } from '../../../tests/helpers/projects.js';
+import { auditCount, type SignedInUser } from '../../../tests/helpers/staff.js';
+import {
+  cue,
+  openSubtitles,
+  setTaskStatus,
+  subtitleOrder,
+  workDelete,
+  workGet,
+  workOrder,
+  workPatch,
+  workPost,
+  workPut,
+} from '../../../tests/helpers/work.js';
+import { prisma } from '../../lib/prisma.js';
+import { charCount, checkTrack, readingSpeed } from './subtitle-checks.js';
+import { toSrtFile, toVttFile } from './subtitle-export.js';
+
+let client: Client;
+let linguist: SignedInUser;
+
+beforeAll(async () => {
+  [client, linguist] = await Promise.all([
+    newClient(),
+    linguistWith([{ service: 'subtitling', language: 'ny' }]),
+  ]);
+});
+afterAll(async () => {
+  await prisma.$disconnect();
+});
+
+/** A subtitling order whose subtitle_timing task is in progress, with its (new) track. */
+async function editing(user: SignedInUser = linguist) {
+  const order = await subtitleOrder(client.id, user.id);
+  await setTaskStatus(order.timingId, 'in_progress');
+  const s = await openSubtitles(user, order.timingId);
+  return { ...order, trackId: s.track.id, base: s.track.base_version };
+}
+
+const save = (trackId: string, base: string, cues: object[], user = linguist) =>
+  workPut(user, `/subtitle-tracks/${trackId}/cues`, { base_version: base, cues });
+
+const seqs = async (trackId: string) =>
+  (
+    await prisma.subtitle_cues.findMany({
+      where: { track_id: trackId },
+      orderBy: { seq: 'asc' },
+      select: { seq: true, text: true },
+    })
+  ).map((c) => `${c.seq}:${c.text}`);
+
+describe('opening the subtitles', () => {
+  it('creates a draft track (v1, srt, target language) once, read-only before the task starts', async () => {
+    const order = await subtitleOrder(client.id, linguist.id);
+    const first = await workGet(linguist, `/tasks/${order.timingId}/subtitles`);
+    expect(first.status, JSON.stringify(first.body)).toBe(200);
+    expect(first.body).toMatchObject({
+      track: {
+        version: 1,
+        status: 'draft',
+        format: 'srt',
+        track_type: 'subtitles',
+        language: { code: 'en' },
+        media_duration_ms: 600_000,
+        base_version: expect.any(String),
+      },
+      editable: false,
+      cues: [],
+    });
+    const again = await workGet(linguist, `/tasks/${order.timingId}/subtitles`);
+    expect(again.body.track.id).toBe(first.body.track.id);
+    expect(
+      await prisma.subtitle_tracks.count({ where: { service_request_id: order.requestId } }),
+    ).toBe(1);
+    // Not started: no changes yet.
+    expectError(
+      await save(first.body.track.id, first.body.track.base_version, []),
+      409,
+      'TASK_NOT_EDITABLE',
+    );
+  });
+
+  it('falls back to the source language when the order has no target', async () => {
+    const order = await subtitleOrder(client.id, linguist.id);
+    await prisma.service_requests.update({
+      where: { id: order.requestId },
+      data: { target_language_id: null },
+    });
+    expect((await openSubtitles(linguist, order.timingId)).track).toMatchObject({
+      language: { code: 'ny' },
+    });
+  });
+
+  it('routes editors by task type: subtitles for timing and subtitling proofread, transcript otherwise', async () => {
+    const proofreader = await linguistWith([{ service: 'subtitling', language: 'en' }]);
+    const order = await subtitleOrder(client.id, linguist.id, { proofreaderId: proofreader.id });
+    // Proofreading a subtitling order: the subtitles, not the transcript.
+    expect((await workGet(proofreader, `/tasks/${order.proofreadId}/subtitles`)).status).toBe(200);
+    expectError(
+      await workGet(proofreader, `/tasks/${order.proofreadId}/transcript`),
+      409,
+      'TRANSCRIPT_NOT_AVAILABLE',
+    );
+    const detail = await workGet(proofreader, `/tasks/${order.proofreadId}`);
+    expect(detail.body).toMatchObject({ has_transcript: false, has_subtitles: true });
+    // Transcribing a subtitling order: the transcript, not the subtitles.
+    expectError(
+      await workGet(linguist, `/tasks/${order.transcribeId}/subtitles`),
+      409,
+      'SUBTITLES_NOT_AVAILABLE',
+    );
+    expect((await workGet(linguist, `/tasks/${order.transcribeId}/transcript`)).status).toBe(200);
+    expect((await workGet(linguist, `/tasks/${order.transcribeId}`)).body).toMatchObject({
+      has_transcript: true,
+      has_subtitles: false,
+    });
+    // Transcription orders: proofread keeps the transcript and has no subtitles.
+    const t = await workOrder(client.id, linguist.id, { proofreaderId: proofreader.id });
+    expect((await workGet(proofreader, `/tasks/${t.proofreadId}/transcript`)).status).toBe(200);
+    expectError(
+      await workGet(proofreader, `/tasks/${t.proofreadId}/subtitles`),
+      409,
+      'SUBTITLES_NOT_AVAILABLE',
+    );
+  });
+
+  it('keeps tracks to the assigned linguist: others get 404, clients and plain staff 403', async () => {
+    const { timingId, trackId, base } = await editing();
+    const other = await linguistWith([{ service: 'subtitling', language: 'ny' }]);
+    expectError(await workGet(other, `/tasks/${timingId}/subtitles`), 404, 'NOT_FOUND');
+    expectError(await save(trackId, base, [], other), 404, 'NOT_FOUND');
+    expectError(await workPost(other, `/subtitle-tracks/${trackId}/check`), 404, 'NOT_FOUND');
+    expectError(
+      await workGet(other, `/subtitle-tracks/${trackId}/export?format=srt`),
+      404,
+      'NOT_FOUND',
+    );
+    expectError(await workGet(client, `/tasks/${timingId}/subtitles`), 403, 'LINGUIST_ONLY');
+    const staff = await staffWith(['requests:view']);
+    expectError(await save(trackId, base, [], staff), 403, 'LINGUIST_ONLY');
+  });
+});
+
+describe('saving cues', () => {
+  it('saves the whole list and stores char_count, reading speed and per-cue warnings', async () => {
+    const { trackId, base } = await editing();
+    const res = await save(trackId, base, [
+      cue(1000, 3000, 'Moni, muli bwanji?'),
+      cue(3000, 4000, 'Ndili bwino, zikomo\nkwambiri bambo.'),
+    ]);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body.saved).toEqual({ kept: 0, inserted: 2, deleted: 0 });
+    expect(res.body.cues).toMatchObject([
+      { seq: 1, char_count: 18, reading_speed_cps: '9.00', warnings: [] },
+      // 34 characters (the line break does not count) in 1 second.
+      { seq: 2, char_count: 34, reading_speed_cps: '34.00', warnings: ['READING_SPEED_TOO_HIGH'] },
+    ]);
+    expect(res.body.track.base_version).not.toBe(base);
+
+    // Update one, drop one, add one; seq order wins over list order.
+    const [first] = res.body.cues as { id: string }[];
+    const next = await save(trackId, res.body.track.base_version as string, [
+      cue(6000, 8000, 'Second', { seq: 2 }),
+      cue(1000, 3000, 'Moni!', { id: first.id, seq: 1 }),
+    ]);
+    expect(next.status, JSON.stringify(next.body)).toBe(200);
+    expect(next.body.saved).toEqual({ kept: 1, inserted: 1, deleted: 1 });
+    expect(await seqs(trackId)).toEqual(['1:Moni!', '2:Second']);
+    expect(next.body.cues[0]).toMatchObject({ id: first.id, char_count: 5 });
+  });
+
+  it('refuses a stale base_version with 409 VERSION_CONFLICT and the current state', async () => {
+    const { trackId, base } = await editing();
+    const ok = await save(trackId, base, [cue(0, 2000, 'Mine')]);
+    expect(ok.status).toBe(200);
+    const err = expectError(
+      await save(trackId, base, [cue(0, 2000, 'Theirs')]),
+      409,
+      'VERSION_CONFLICT',
+    );
+    expect(err.details).toMatchObject({
+      current: { track: { base_version: ok.body.track.base_version }, cues: [{ text: 'Mine' }] },
+    });
+    expect(await seqs(trackId)).toEqual(['1:Mine']);
+  });
+
+  it('validates cues: times, seq 1..n, length, size and unknown fields', async () => {
+    const { trackId, base } = await editing();
+    const bad: object[][] = [
+      [cue(2000, 2000, 'Same time')],
+      [cue(3000, 1000, 'Backwards')],
+      [cue(0, 1000, 'A', { seq: 1 }), cue(1000, 2000, 'B', { seq: 3 })],
+      [cue(0, 1000, 'A', { seq: 1 }), cue(1000, 2000, 'B', { seq: 1 })],
+      [cue(0, 1000, 'A', { seq: 1 }), cue(1000, 2000, 'B')],
+      [cue(0, 1000, 'x'.repeat(501))],
+      [cue(0, 1000, 'A', { speaker: 'S1' })],
+      Array.from({ length: 3001 }, (_, i) => cue(i * 10, i * 10 + 5, 'x')),
+    ];
+    for (const cues of bad) {
+      expectError(await save(trackId, base, cues), 400, 'VALIDATION_ERROR');
+    }
+    expectError(await save(trackId, 'yesterday', []), 400, 'VALIDATION_ERROR');
+    expectError(
+      await workPut(linguist, `/subtitle-tracks/${trackId}/cues`, {
+        base_version: base,
+        cues: [],
+        x: 1,
+      }),
+      400,
+      'VALIDATION_ERROR',
+    );
+    expectError(await save('not-a-uuid', base, []), 400, 'VALIDATION_ERROR');
+    // A cue id from another track.
+    const other = await editing();
+    const theirs = await save(other.trackId, other.base, [cue(0, 1000, 'Other')]);
+    expectError(
+      await save(trackId, base, [cue(0, 1000, 'Steal', { id: theirs.body.cues[0].id as string })]),
+      422,
+      'INVALID_CUES',
+    );
+  });
+
+  it('inserts, edits and deletes single cues keeping seq 1..n and derived fields current', async () => {
+    const { trackId, base } = await editing();
+    await save(trackId, base, [cue(0, 2000, 'One'), cue(3000, 5000, 'Three')]);
+    const inserted = await workPost(linguist, `/subtitle-tracks/${trackId}/cues`, {
+      seq: 2,
+      start_ms: 2000,
+      end_ms: 2950,
+      text: 'Two',
+    });
+    expect(inserted.status, JSON.stringify(inserted.body)).toBe(201);
+    expect(inserted.body.cue).toMatchObject({ seq: 2, char_count: 3, warnings: ['TOO_SHORT'] });
+    expect(await seqs(trackId)).toEqual(['1:One', '2:Two', '3:Three']);
+    // Cue 3's gap to cue 2 (50 ms) is stored on cue 3.
+    const three = await prisma.subtitle_cues.findFirstOrThrow({
+      where: { track_id: trackId, seq: 3 },
+    });
+    expect(three.warnings).toEqual(['GAP_TOO_SMALL']);
+
+    const cueId = inserted.body.cue.id as string;
+    const patched = await workPatch(linguist, `/subtitle-tracks/${trackId}/cues/${cueId}`, {
+      end_ms: 3000,
+      text: 'Two two',
+    });
+    expect(patched.status, JSON.stringify(patched.body)).toBe(200);
+    expect(patched.body.cue).toMatchObject({
+      char_count: 7,
+      reading_speed_cps: '7.00',
+      warnings: [],
+    });
+    const recomputed = await prisma.subtitle_cues.findFirstOrThrow({
+      where: { track_id: trackId, seq: 3 },
+    });
+    expect(recomputed.warnings).toEqual([]);
+    expectError(
+      await workPatch(linguist, `/subtitle-tracks/${trackId}/cues/${cueId}`, { start_ms: 4000 }),
+      400,
+      'VALIDATION_ERROR',
+    );
+    expectError(
+      await workPatch(linguist, `/subtitle-tracks/${trackId}/cues/${cueId}`, {}),
+      400,
+      'VALIDATION_ERROR',
+    );
+
+    expect((await workDelete(linguist, `/subtitle-tracks/${trackId}/cues/${cueId}`)).status).toBe(
+      200,
+    );
+    expect(await seqs(trackId)).toEqual(['1:One', '2:Three']);
+    expectError(
+      await workDelete(linguist, `/subtitle-tracks/${trackId}/cues/${cueId}`),
+      404,
+      'NOT_FOUND',
+    );
+    // Appends at the end when seq is left out (or too large).
+    const last = await workPost(linguist, `/subtitle-tracks/${trackId}/cues`, {
+      seq: 99,
+      start_ms: 6000,
+      end_ms: 8000,
+      text: 'Last',
+    });
+    expect(last.body.cue.seq).toBe(3);
+  });
+});
+
+describe('checks and export', () => {
+  it('reports every rule per cue: blocking errors and warnings separately', async () => {
+    const { trackId, base } = await editing();
+    const cues = [
+      cue(0, 2000, 'Fine'),
+      cue(3000, 4000, 'a'.repeat(22)), // 22 cps: warning
+      cue(5000, 6000, 'b'.repeat(30)), // 30 cps: error
+      cue(7000, 9000, '   '),
+      cue(10000, 12000, 'one\ntwo\nthree'),
+      cue(13000, 16000, 'c'.repeat(43)),
+      cue(17000, 17500, 'Hi'),
+      cue(18000, 26000, 'Long'),
+      cue(26040, 28000, 'Gap'),
+      cue(27500, 29000, 'Overlap'),
+    ];
+    const saved = await save(trackId, base, cues);
+    expect(saved.status).toBe(200);
+    const res = await workPost(linguist, `/subtitle-tracks/${trackId}/check`);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body).toMatchObject({ cue_count: 10, passed: false });
+    const bySeq = (list: { seq: number; code: string }[]) =>
+      list.map((i) => `${i.seq}:${i.code}`).sort();
+    expect(bySeq(res.body.errors)).toEqual(
+      [
+        '10:OVERLAP',
+        '3:READING_SPEED_TOO_HIGH',
+        '4:EMPTY_TEXT',
+        '5:TOO_MANY_LINES',
+        '6:LINE_TOO_LONG',
+        '7:TOO_SHORT',
+        '8:TOO_LONG',
+        '9:GAP_TOO_SMALL',
+      ].sort(),
+    );
+    expect(bySeq(res.body.warnings)).toEqual(['2:READING_SPEED_HIGH']);
+    expect(res.body.errors[0]).toEqual(
+      expect.objectContaining({ cue_id: expect.any(String), message: expect.any(String) }),
+    );
+    // Read-only: nothing changed.
+    expect(await trackBase(trackId)).toBe(saved.body.track.base_version);
+    expectError(
+      await workPost(linguist, `/subtitle-tracks/${trackId}/check`, { strict: true }),
+      400,
+      'VALIDATION_ERROR',
+    );
+  });
+
+  it('exports SRT and WebVTT downloads (audited)', async () => {
+    const { trackId, base } = await editing();
+    await save(trackId, base, [
+      cue(1000, 2500, 'Moni\r\n\r\nbwanji'),
+      cue(3_723_004, 3_725_000, 'Late --> cue'),
+    ]);
+    const srt = await workGet(linguist, `/subtitle-tracks/${trackId}/export?format=srt`)
+      .buffer(true)
+      .parse(binaryParser);
+    expect(srt.status).toBe(200);
+    expect(srt.headers['content-type']).toContain('application/x-subrip');
+    expect(srt.headers['content-disposition']).toMatch(
+      /attachment; filename="?.*-subtitles-v1-en\.srt/,
+    );
+    expect((srt.body as Buffer).toString('utf8')).toBe(
+      '1\n00:00:01,000 --> 00:00:02,500\nMoni\nbwanji\n\n2\n01:02:03,004 --> 01:02:05,000\nLate --> cue\n',
+    );
+    const vtt = await workGet(linguist, `/subtitle-tracks/${trackId}/export?format=vtt`)
+      .buffer(true)
+      .parse(binaryParser);
+    expect(vtt.headers['content-type']).toContain('text/vtt');
+    expect((vtt.body as Buffer).toString('utf8')).toBe(
+      'WEBVTT\n\n1\n00:00:01.000 --> 00:00:02.500\nMoni\nbwanji\n\n2\n01:02:03.004 --> 01:02:05.000\nLate -> cue\n',
+    );
+    expect(await auditCount(trackId, 'subtitles.export')).toBe(2);
+    expectError(
+      await workGet(linguist, `/subtitle-tracks/${trackId}/export?format=docx`),
+      400,
+      'VALIDATION_ERROR',
+    );
+  });
+});
+
+describe('submitting subtitle timing', () => {
+  it('runs the subtitle checks: 422 on blocking errors, warnings pass', async () => {
+    const order = await subtitleOrder(client.id, linguist.id);
+    await setTaskStatus(order.timingId, 'in_progress');
+    const none = expectError(
+      await workPost(linguist, `/tasks/${order.timingId}/submit`),
+      422,
+      'SUBMIT_CHECKS_FAILED',
+    );
+    expect(none.details).toMatchObject({ errors: [{ code: 'NO_SUBTITLES' }] });
+
+    const s = await openSubtitles(linguist, order.timingId);
+    const saved = await save(s.track.id, s.track.base_version, [
+      cue(0, 2000, 'Fine'),
+      cue(1500, 3000, 'Overlaps'),
+    ]);
+    const failed = expectError(
+      await workPost(linguist, `/tasks/${order.timingId}/submit`),
+      422,
+      'SUBMIT_CHECKS_FAILED',
+    );
+    expect(failed.details).toMatchObject({ errors: [{ code: 'OVERLAP', seq: 2 }] });
+
+    await save(s.track.id, saved.body.track.base_version as string, [
+      cue(0, 2000, 'Fine'),
+      cue(2000, 3000, 'a'.repeat(22)),
+    ]);
+    const ok = await workPost(linguist, `/tasks/${order.timingId}/submit`);
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+    expect(ok.body).toMatchObject({
+      status: 'submitted',
+      warnings: [{ code: 'READING_SPEED_HIGH', seq: 2 }],
+    });
+    // Submitted: no more changes.
+    expectError(
+      await workPost(linguist, `/subtitle-tracks/${s.track.id}/cues`, cue(5000, 7000, 'Late')),
+      409,
+      'TASK_NOT_EDITABLE',
+    );
+  });
+});
+
+describe('pure helpers', () => {
+  it('counts characters without line breaks and computes reading speed', () => {
+    expect(charCount('ab\r\ncd \n ef')).toBe(6);
+    expect(readingSpeed('abcdef', 0, 2000)).toBe(3);
+    expect(readingSpeed('abc', 0, 0)).toBe(0);
+    expect(checkTrack([]).errors).toEqual([]);
+    expect(toSrtFile([{ start_ms: 0, end_ms: 1000, text: '\n' }])).toBe('\n');
+    expect(toVttFile([])).toBe('WEBVTT\n\n');
+  });
+});
+
+async function trackBase(trackId: string) {
+  const t = await prisma.subtitle_tracks.findUniqueOrThrow({ where: { id: trackId } });
+  return t.updated_at.toISOString();
+}

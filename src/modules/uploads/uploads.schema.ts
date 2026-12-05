@@ -2,6 +2,8 @@ import { z } from 'zod';
 
 /** files.kind values a client may choose (CHECK also allows deliverable, asset, recording). */
 export const CLIENT_UPLOAD_KINDS = ['source', 'reference', 'proof', 'attachment'] as const;
+/** Staff may also upload finished work (kind deliverable): hidden from the client until delivered. */
+export const STAFF_UPLOAD_KINDS = [...CLIENT_UPLOAD_KINDS, 'deliverable'] as const;
 
 /** S3 allows 10,000 parts; we plan for at most 9,000. */
 export const MAX_PARTS = 9000;
@@ -14,8 +16,8 @@ export const startUploadBody = z
     size_bytes: z.number().int().positive('Size must be more than 0').max(Number.MAX_SAFE_INTEGER),
     mime_type: z.string().trim().min(3).max(100),
     project_id: z.uuid('Not a valid project id'),
-    kind: z.enum(CLIENT_UPLOAD_KINDS, {
-      message: `Use one of: ${CLIENT_UPLOAD_KINDS.join(', ')}`,
+    kind: z.enum(STAFF_UPLOAD_KINDS, {
+      message: `Use one of: ${CLIENT_UPLOAD_KINDS.join(', ')} (staff also: deliverable)`,
     }),
     checksum_sha256: z
       .string()
