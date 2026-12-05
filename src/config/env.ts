@@ -82,6 +82,12 @@ const envSchema = z
     ),
     /** This API's base URL as browsers reach it (local-driver links). Default http://localhost:PORT. */
     PUBLIC_API_URL: optionalUrl,
+    /**
+     * Public base URL of website media (CDN, or the bucket's public-read "public/" prefix).
+     * CMS images and voice samples are served as {PUBLIC_MEDIA_BASE_URL}/site/{id}/{name}.
+     * Unset: 7-day signed links instead (fine for development, not stable for production).
+     */
+    PUBLIC_MEDIA_BASE_URL: optionalUrl,
     S3_ENDPOINT: optionalUrl,
     S3_REGION: optionalString,
     S3_BUCKET: optionalString,

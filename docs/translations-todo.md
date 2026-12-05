@@ -306,3 +306,43 @@ descriptions in the settings registry are staff-facing and stay English for now.
 - "Your account has no email address to test with" / "Your account has no phone number to test
   with"
 - PROVIDER_NOT_CONFIGURED: the provider cannot run live with the current environment
+
+## Prompt 15: website CMS and voice artists
+
+Website content is entered in both languages by staff (`{ en, ny }` on every visible text; the
+public API falls back to English, and publish lists the gaps in `missing_translations`), so the
+CMS adds no fixed public text. Voice artist names, accents and sample titles are entered by staff.
+
+**New API messages** (staff-facing, English for now):
+- "This address is already used by another page" / "... by another case study"
+- "Give a reason to change the address of a published page" / "... of a published case study";
+  "The old address is kept in the audit log"
+- "Some sections do not belong to this page"
+- "Use images uploaded through POST /admin/cms/media"
+- "Upload a png, jpg, webp or pdf file" / "Upload an mp3, wav or m4a file" / "The file content is
+  not a real .{extension} file" / "The request body is too large"
+- "The cover image needs alt text" / "Describe the cover image in English (and Chichewa if you can)"
+- "Record the client's consent first (consent_status approved or anonymised)"
+- "Record the client's consent (consent or consent_record_id) or link a consented case study"
+- "Record the organisation's consent (consent_recorded) before showing it"
+- "Record the artist's consent to show their voice publicly first (PATCH public_consent)"
+- "Use a granted, not withdrawn portfolio_use or marketing consent record" / "Consent can be
+  recorded for a client account only" / "Send consent_record_id or consent, not both"
+- "It was public before, so it is hidden and kept instead of deleted." / "It was published, so it
+  is archived instead."
+- "List every FAQ of the category \"{category}\" exactly once" / "List every FAQ exactly once"
+- "These statistics are calculated automatically" / "A new statistic needs a label"
+- "There is no such portfolio item" / "There is no such project" / "There is no such user" /
+  "There is no service \"{code}\"" / "Unknown language \"{code}\""
+- "Link a linguist account (or leave user_id empty)" / "This account is already linked to another
+  voice artist" / "This voice artist is deactivated; reactivate them first"
+- "A sample may be at most 3 minutes long" / "The length of the sample could not be measured, so it
+  cannot be public. Upload it with is_public false, or try again later" / "Add at least one public
+  sample before publishing the artist"
+- Validation details (`details.issues[].message`): "HTML is not allowed: use plain text and
+  content blocks" / "Use an https://, mailto: or tel: link, a path such as /about, or #anchor" /
+  "Use an https:// link" / "This address is reserved" / "Use lowercase letters, digits and single
+  hyphens" / "Say how the client gave consent (who, when, where it is filed)" / "Say how consent
+  was given" / "Send at least one field to change" / "An id is listed twice" / "A key is listed
+  twice" / "Listed twice" / "Use a number of 0 or more with at most 2 decimals" / "Use a code" /
+  "Use a short code" / "Use a short code such as payments" / "Use a short tag"

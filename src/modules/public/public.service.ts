@@ -9,6 +9,14 @@ import { supportedFormats } from '../../config/file-types.js';
 import type { Language } from '../../middleware/language.js';
 import { storage, storageKeys } from '../../lib/storage.js';
 import { storeSmallFile, type ReceivedFile } from '../../services/small-file.service.js';
+import {
+  asPageSnapshot,
+  imageFileIds,
+  pageImageIds,
+  renderPage,
+  withImageUrls,
+} from '../../services/cms-render.js';
+import { publicMediaUrls } from '../../services/public-media.js';
 import { notificationService } from '../../services/notification.service.js';
 import { pricingRepository } from '../../services/pricing.repository.js';
 import {
@@ -80,30 +88,67 @@ const CONFIG_KEYS = [
 const codesFromJson = (value: unknown): string[] =>
   Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
 
-/** Image/audio links need signed URLs from the storage module. TODO(storage): fill these in. */
+/** Legal documents stored as files get links later. TODO(storage): legal document files. */
 const NO_URL = null;
 
+type Urls = ReadonlyMap<string, string | null>;
+const urlOf = (urls: Urls, id: string | null | undefined) => (id ? (urls.get(id) ?? null) : null);
+
+/** Links for website media (services/public-media.ts); other files get null. */
+async function mediaUrls(ids: readonly (string | null | undefined)[]): Promise<Urls> {
+  return publicMediaUrls(await publicRepository.filesByIds(ids));
+}
+
+type PortfolioListRow = Awaited<ReturnType<typeof publicRepository.listPortfolio>>['rows'][number];
+
+/** The published text of a case study: its newest snapshot (CMS publish), else the row. */
+interface PortfolioPublished {
+  title: unknown;
+  summary: unknown;
+  body?: unknown;
+  client_name: string | null;
+  year: number | null;
+  cover_file_id: string | null;
+}
+type Snapshots = Map<string, { snapshot: unknown; created_at: Date }>;
+const publishedOf = (item: PortfolioListRow, snapshots: Snapshots): PortfolioPublished =>
+  (snapshots.get(item.id)?.snapshot as PortfolioPublished | undefined) ?? item;
+
 function toPortfolioSummary(
-  item: Awaited<ReturnType<typeof publicRepository.listPortfolio>>['rows'][number],
+  item: PortfolioListRow,
   language: Language,
+  snapshots: Snapshots,
+  urls: Urls,
 ) {
+  const shown = publishedOf(item, snapshots);
   return {
     slug: item.slug,
-    title: pickText(item.title, language),
-    summary: pickText(item.summary, language),
+    title: pickText(shown.title, language),
+    summary: pickText(shown.summary, language),
     service: item.services ? { code: item.services.code, name: item.services.name } : null,
     sector: item.sector,
     languages: codesFromJson(item.languages),
     // Anonymised case studies never show who the client was.
-    client_name: item.consent_status === 'anonymised' ? null : item.client_name,
-    year: item.year,
+    client_name: item.consent_status === 'anonymised' ? null : shown.client_name,
+    year: shown.year,
     is_featured: item.is_featured,
-    cover_url: NO_URL,
+    cover_url: urlOf(urls, shown.cover_file_id),
   };
+}
+
+/** Snapshots and cover links for a list of case studies. */
+async function portfolioContext(items: readonly PortfolioListRow[]) {
+  const snapshots = await publicRepository.latestSnapshots(
+    'portfolio_item',
+    items.map((i) => i.id),
+  );
+  const urls = await mediaUrls(items.map((i) => publishedOf(i, snapshots).cover_file_id));
+  return { snapshots, urls };
 }
 
 function toVoiceSummary(
   voice: Awaited<ReturnType<typeof publicRepository.listVoices>>['rows'][number],
+  urls: Urls,
 ) {
   return {
     id: voice.id,
@@ -114,7 +159,7 @@ function toVoiceSummary(
     languages: codesFromJson(voice.languages),
     tone_tags: voice.tone_tags,
     sample_count: voice._count.voice_samples,
-    photo_url: NO_URL,
+    photo_url: urlOf(urls, voice.photo_file_id),
   };
 }
 
@@ -358,23 +403,35 @@ export const publicService = {
 
   /* ---- Content ---- */
 
+  /**
+   * The published version: the newest snapshot taken by POST /admin/cms/pages/{id}/publish,
+   * so draft edits never show. Pages published before snapshots existed use their rows.
+   */
   async getPage(slug: string, language: Language) {
     const page = await publicRepository.findPublishedPage(slug);
     if (!page) throw new NotFoundError('Page not found');
-    return {
-      slug: page.slug,
-      page_type: page.page_type,
-      title: pickText(page.title, language),
-      seo: localizeDeep(page.seo, language),
-      published_at: page.published_at?.toISOString() ?? null,
-      updated_at: page.updated_at.toISOString(),
-      sections: page.page_sections.map((s) => ({
-        id: s.id,
-        section_type: s.section_type,
-        sort_order: s.sort_order,
-        content: localizeDeep(s.content, language),
-      })),
-    };
+    const version = (await publicRepository.latestSnapshots('page', [page.id])).get(page.id);
+    const snapshot = version ? asPageSnapshot(version.snapshot) : null;
+    const source = snapshot
+      ? {
+          slug: page.slug,
+          page_type: snapshot.page_type,
+          title: snapshot.title,
+          seo: snapshot.seo,
+          sections: snapshot.sections,
+          published_at: page.published_at,
+          updated_at: version!.created_at,
+        }
+      : {
+          slug: page.slug,
+          page_type: page.page_type,
+          title: page.title,
+          seo: page.seo,
+          sections: page.page_sections,
+          published_at: page.published_at,
+          updated_at: page.updated_at,
+        };
+    return renderPage(source, language, await mediaUrls(pageImageIds(source)));
   },
 
   async listPortfolio(query: PortfolioQuery, url: string, language: Language) {
@@ -385,8 +442,9 @@ export const publicService = {
       q: query.q,
       ...pageArgs(query),
     });
+    const { snapshots, urls } = await portfolioContext(rows);
     return buildPage(
-      rows.map((r) => toPortfolioSummary(r, language)),
+      rows.map((r) => toPortfolioSummary(r, language, snapshots, urls)),
       count,
       query,
       url,
@@ -397,17 +455,22 @@ export const publicService = {
     const item = await publicRepository.findPortfolioItem(slug);
     if (!item) throw new NotFoundError('Case study not found');
     const related = await publicRepository.relatedPortfolio(item);
+    const { snapshots, urls } = await portfolioContext([item, ...related]);
+    const shown = publishedOf(item, snapshots);
+    const body = shown.body ?? item.body;
+    const media = await publicMediaUrls(item.portfolio_item_media.map((m) => m.files));
+    const bodyImages = await mediaUrls(imageFileIds(body));
     return {
-      ...toPortfolioSummary(item, language),
-      body: localizeDeep(item.body, language),
+      ...toPortfolioSummary(item, language, snapshots, urls),
+      body: localizeDeep(withImageUrls(body, bodyImages), language),
       media: item.portfolio_item_media.map((m) => ({
         id: m.id,
         caption: pickText(m.caption, language),
         mime_type: m.files.mime_type,
         sort_order: m.sort_order,
-        url: NO_URL,
+        url: media.get(m.files.id) ?? null,
       })),
-      related: related.map((r) => toPortfolioSummary(r, language)),
+      related: related.map((r) => toPortfolioSummary(r, language, snapshots, urls)),
     };
   },
 
@@ -421,14 +484,22 @@ export const publicService = {
       q: query.q,
       ...pageArgs(query),
     });
-    return buildPage(rows.map(toVoiceSummary), count, query, url);
+    const urls = await mediaUrls(rows.map((r) => r.photo_file_id));
+    return buildPage(
+      rows.map((r) => toVoiceSummary(r, urls)),
+      count,
+      query,
+      url,
+    );
   },
 
   async getVoice(id: string) {
     const voice = await publicRepository.findVoice(id);
     if (!voice) throw new NotFoundError('Voice artist not found');
+    const urls = await mediaUrls([voice.photo_file_id]);
+    const audio = await publicMediaUrls(voice.voice_samples.map((s) => s.files));
     return {
-      ...toVoiceSummary(voice),
+      ...toVoiceSummary(voice, urls),
       bio: voice.bio,
       samples: voice.voice_samples.map((s) => ({
         id: s.id,
@@ -437,15 +508,16 @@ export const publicService = {
         tone: s.tone,
         use_case: s.use_case,
         duration_seconds: s.duration_seconds?.toNumber() ?? null,
-        url: NO_URL,
+        url: audio.get(s.files.id) ?? null,
       })),
     };
   },
 
   async listPartners(query: ListQuery, url: string) {
     const { rows, count } = await publicRepository.listPartners(pageArgs(query));
+    const urls = await mediaUrls(rows.map((p) => p.logo_file_id));
     return buildPage(
-      rows.map((p) => ({ ...p, logo_url: NO_URL })),
+      rows.map(({ logo_file_id: logo, ...p }) => ({ ...p, logo_url: urlOf(urls, logo) })),
       count,
       query,
       url,
@@ -454,6 +526,7 @@ export const publicService = {
 
   async listTestimonials(query: ListQuery, url: string, language: Language) {
     const { rows, count } = await publicRepository.listTestimonials(pageArgs(query));
+    const urls = await mediaUrls(rows.map((t) => t.avatar_file_id));
     const results = rows.map((t) => ({
       id: t.id,
       author_name: t.author_name,
@@ -461,19 +534,20 @@ export const publicService = {
       organisation_name: t.organisation_name,
       quote: pickText(t.quote, language),
       rating: t.rating,
-      avatar_url: NO_URL,
+      avatar_url: urlOf(urls, t.avatar_file_id),
     }));
     return buildPage(results, count, query, url);
   },
 
   async listTeam(query: ListQuery, url: string, language: Language) {
     const { rows, count } = await publicRepository.listTeam(pageArgs(query));
+    const urls = await mediaUrls(rows.map((m) => m.photo_file_id));
     const results = rows.map((m) => ({
       id: m.id,
       name: m.name,
       role_title: pickText(m.role_title, language),
       bio: pickText(m.bio, language),
-      photo_url: NO_URL,
+      photo_url: urlOf(urls, m.photo_file_id),
     }));
     return buildPage(results, count, query, url);
   },

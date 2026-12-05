@@ -85,6 +85,13 @@ npm run build and npm test pass, the server starts with npm run dev, and the
 endpoints behave as docs/API_Endpoints.md says. Run these before saying you
 are finished.
 
+Test database upkeep: tests never delete their rows, so transcript_test grows
+with every run and staff alerts (sent to every matching staff member) get
+slower. When the suite slows down or tests start timing out, run
+npm run db:test:setup (recreates transcript_test from docs/schema.sql; it
+refuses any database not ending in _test). Tests that need notification
+templates seed them themselves.
+
 ## Working style
 - Work on one module or prompt at a time.
 - Before coding, list the endpoints you will build, the tables they use and

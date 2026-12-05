@@ -4,6 +4,7 @@ import { adminGet, adminPost, staffWith } from '../../../../tests/helpers/admin.
 import { expectError, PASSWORD } from '../../../../tests/helpers/auth.js';
 import { newClient, type Client } from '../../../../tests/helpers/projects.js';
 import { createUserWithRoles, type SignedInUser } from '../../../../tests/helpers/staff.js';
+import { seedNotificationTemplates } from '../../../../prisma/notification-templates.js';
 import { app } from '../../../app.js';
 import { SETTINGS_REGISTRY } from '../../../config/settings-registry.js';
 import { env } from '../../../config/env.js';
@@ -15,7 +16,7 @@ import { settingsService } from '../../../services/settings.service.js';
 
 const api = request(app);
 // The bank details alert goes to every active super admin in the shared test database.
-vi.setConfig({ testTimeout: 120_000 });
+vi.setConfig({ testTimeout: 30_000 });
 
 const TOUCHED = ['deliverables.auto_complete_days', 'payments.bank_details'];
 let saved: { setting_key: string; value: unknown; category: string }[] = [];
@@ -24,6 +25,8 @@ let viewer: SignedInUser;
 let client: Client;
 
 beforeAll(async () => {
+  // The alert email needs its template (a fresh test database has none).
+  await seedNotificationTemplates(prisma);
   saved = await prisma.settings.findMany({
     where: { setting_key: { in: TOUCHED } },
     select: { setting_key: true, value: true, category: true },

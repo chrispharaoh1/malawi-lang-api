@@ -13,13 +13,42 @@ const publicPortfolio: Prisma.portfolio_itemsWhereInput = {
   consent_status: { in: ['approved', 'anonymised'] },
 };
 
+/** A sample may be played: public, and its file not deleted or refused by the virus check. */
+const publicSample: Prisma.voice_samplesWhereInput = {
+  is_public: true,
+  files: { deleted_at: null, scan_status: { notIn: ['infected', 'failed'] } },
+};
+
 /** Voice artists that may be shown: public, consented, not deleted, with a public sample. */
 const publicVoice: Prisma.voice_artistsWhereInput = {
   is_public: true,
   public_consent_at: { not: null },
   deleted_at: null,
-  voice_samples: { some: { is_public: true } },
+  voice_samples: { some: publicSample },
 };
+
+/** Testimonials need the client's consent: a consent record, or a consented case study. */
+const consentedTestimonial: Prisma.testimonialsWhereInput = {
+  OR: [
+    {
+      consent_records: {
+        granted: true,
+        withdrawn_at: null,
+        consent_type: { in: ['portfolio_use', 'marketing'] },
+      },
+    },
+    { portfolio_items: { consent_status: { in: ['approved', 'anonymised'] } } },
+  ],
+};
+
+/** Fields public-media.ts needs to decide whether, and how, a file may be linked. */
+const mediaFileSelect = {
+  id: true,
+  storage_key: true,
+  scan_status: true,
+  upload_status: true,
+  deleted_at: true,
+} satisfies Prisma.filesSelect;
 
 const portfolioSelect = {
   id: true,
@@ -32,6 +61,7 @@ const portfolioSelect = {
   consent_status: true,
   year: true,
   is_featured: true,
+  cover_file_id: true,
   services: { select: { code: true, name: true } },
 } satisfies Prisma.portfolio_itemsSelect;
 
@@ -43,7 +73,8 @@ const voiceSelect = {
   accent: true,
   languages: true,
   tone_tags: true,
-  _count: { select: { voice_samples: { where: { is_public: true } } } },
+  photo_file_id: true,
+  _count: { select: { voice_samples: { where: publicSample } } },
 } satisfies Prisma.voice_artistsSelect;
 
 export const publicRepository = {
@@ -167,10 +198,32 @@ export const publicRepository = {
 
   /* ---- Content ---- */
 
+  /** Files for public links (see services/public-media.ts). */
+  filesByIds(ids: readonly (string | null | undefined)[]) {
+    const wanted = [...new Set(ids.filter((id): id is string => Boolean(id)))];
+    if (wanted.length === 0) return Promise.resolve([]);
+    return prisma.files.findMany({ where: { id: { in: wanted } }, select: mediaFileSelect });
+  },
+
+  /** The newest published snapshot of each entity (CMS publish): entity id -> snapshot. */
+  async latestSnapshots(entityType: 'page' | 'portfolio_item', ids: readonly string[]) {
+    if (ids.length === 0) return new Map<string, { snapshot: unknown; created_at: Date }>();
+    const rows = await prisma.content_versions.findMany({
+      where: { entity_type: entityType, entity_id: { in: [...ids] } },
+      orderBy: [{ entity_id: 'asc' }, { version_no: 'desc' }],
+      distinct: ['entity_id'],
+      select: { entity_id: true, snapshot: true, created_at: true },
+    });
+    return new Map(
+      rows.map((r) => [r.entity_id, { snapshot: r.snapshot, created_at: r.created_at }]),
+    );
+  },
+
   findPublishedPage(slug: string) {
     return prisma.site_pages.findFirst({
       where: { slug, status: 'published' },
       select: {
+        id: true,
         slug: true,
         page_type: true,
         title: true,
@@ -179,7 +232,13 @@ export const publicRepository = {
         updated_at: true,
         page_sections: {
           where: { is_visible: true },
-          select: { id: true, section_type: true, content: true, sort_order: true },
+          select: {
+            id: true,
+            section_type: true,
+            content: true,
+            sort_order: true,
+            is_visible: true,
+          },
           orderBy: [{ sort_order: 'asc' }, { created_at: 'asc' }],
         },
       },
@@ -226,7 +285,7 @@ export const publicRepository = {
             id: true,
             caption: true,
             sort_order: true,
-            files: { select: { mime_type: true } },
+            files: { select: { ...mediaFileSelect, mime_type: true } },
           },
           orderBy: { sort_order: 'asc' },
         },
@@ -284,7 +343,7 @@ export const publicRepository = {
       and.push({
         OR: [
           { languages: { array_contains: [input.language] } },
-          { voice_samples: { some: { is_public: true, languages: { code: input.language } } } },
+          { voice_samples: { some: { ...publicSample, languages: { code: input.language } } } },
         ],
       });
     }
@@ -294,12 +353,12 @@ export const publicRepository = {
       and.push({
         OR: [
           { tone_tags: { has: input.tone.toLowerCase() } },
-          { voice_samples: { some: { is_public: true, tone: insensitive(input.tone) } } },
+          { voice_samples: { some: { ...publicSample, tone: insensitive(input.tone) } } },
         ],
       });
     }
     if (input.use) {
-      and.push({ voice_samples: { some: { is_public: true, use_case: insensitive(input.use) } } });
+      and.push({ voice_samples: { some: { ...publicSample, use_case: insensitive(input.use) } } });
     }
     if (input.q) and.push({ display_name: { contains: input.q, mode: 'insensitive' } });
 
@@ -323,7 +382,7 @@ export const publicRepository = {
         ...voiceSelect,
         bio: true,
         voice_samples: {
-          where: { is_public: true },
+          where: publicSample,
           select: {
             id: true,
             title: true,
@@ -331,6 +390,7 @@ export const publicRepository = {
             use_case: true,
             duration_seconds: true,
             languages: { select: { code: true } },
+            files: { select: mediaFileSelect },
           },
           orderBy: [{ sort_order: 'asc' }, { created_at: 'asc' }],
         },
@@ -351,7 +411,7 @@ export const publicRepository = {
     const [rows, count] = await Promise.all([
       prisma.partners.findMany({
         where,
-        select: { id: true, name: true, partner_type: true, website_url: true },
+        select: { id: true, name: true, partner_type: true, website_url: true, logo_file_id: true },
         orderBy: [{ sort_order: 'asc' }, { name: 'asc' }, { id: 'asc' }],
         ...page(input),
       }),
@@ -361,7 +421,7 @@ export const publicRepository = {
   },
 
   async listTestimonials(input: { skip: number; take: number }) {
-    const where: Prisma.testimonialsWhereInput = { is_visible: true };
+    const where: Prisma.testimonialsWhereInput = { is_visible: true, ...consentedTestimonial };
     const [rows, count] = await Promise.all([
       prisma.testimonials.findMany({
         where,
@@ -372,6 +432,7 @@ export const publicRepository = {
           organisation_name: true,
           quote: true,
           rating: true,
+          avatar_file_id: true,
         },
         orderBy: [{ sort_order: 'asc' }, { created_at: 'desc' }, { id: 'asc' }],
         ...page(input),
@@ -386,7 +447,7 @@ export const publicRepository = {
     const [rows, count] = await Promise.all([
       prisma.team_members.findMany({
         where,
-        select: { id: true, name: true, role_title: true, bio: true },
+        select: { id: true, name: true, role_title: true, bio: true, photo_file_id: true },
         orderBy: [{ sort_order: 'asc' }, { name: 'asc' }, { id: 'asc' }],
         ...page(input),
       }),

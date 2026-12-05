@@ -78,7 +78,12 @@ async function withProof() {
     .set(client.auth)
     .send({ file_id: file.id });
   expect(proof.status, JSON.stringify(proof.body)).toBe(201);
-  return { ...order, paymentId: start.body.id as string, proofId: proof.body.proof.id as string };
+  return {
+    ...order,
+    paymentId: start.body.id as string,
+    paymentReference: start.body.reference as string,
+    proofId: proof.body.proof.id as string,
+  };
 }
 
 async function defaultTaxRate(): Promise<Decimal> {
@@ -142,7 +147,8 @@ describe('payment proofs', () => {
       project: 'awaiting_payment',
       requests: ['awaiting_payment'],
     });
-    const listed = await adminGet(finance, '/payment-proofs');
+    // The queue is oldest first and shared with other tests: find this proof by its payment.
+    const listed = await adminGet(finance, `/payment-proofs?q=${order.paymentReference}`);
     expect(listed.status).toBe(200);
     expect((listed.body.results as { id: string }[]).map((p) => p.id)).toContain(order.proofId);
     expectError(

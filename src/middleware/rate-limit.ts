@@ -86,3 +86,13 @@ export const messageLimiter = createRateLimiter({
   perUser: true,
   enabledInTests: true,
 });
+
+/**
+ * 120 writes per minute per staff member on website content and voice artists (CMS saves,
+ * uploads, publishing). Generous for editing, but stops a runaway script.
+ */
+export const contentWriteLimiter = createRateLimiter({
+  limit: 120,
+  windowMs: MINUTE,
+  perUser: true,
+});

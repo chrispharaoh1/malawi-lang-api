@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { expectError } from '../../../tests/helpers/auth.js';
@@ -278,9 +279,21 @@ describe('partners, testimonials, team, stats, faqs, legal', () => {
     expect(ids).not.toContain(hidden.id);
   });
 
-  it('testimonials: approved (visible) only, quote in the requested language', async () => {
+  it('testimonials: visible and consented only, quote in the requested language', async () => {
+    // Consent through a case study the client approved.
+    const study = await prisma.portfolio_items.create({
+      data: {
+        slug: `consented-${randomUUID()}`,
+        title: tr('Study', 'Study'),
+        consent_status: 'approved',
+      },
+    });
+    const unconsented = await prisma.testimonials.create({
+      data: { author_name: 'No consent', quote: tr('x', 'x'), is_visible: true, sort_order: FIRST },
+    });
     const shown = await prisma.testimonials.create({
       data: {
+        portfolio_item_id: study.id,
         author_name: 'A. Banda',
         quote: tr('Great work', 'Ntchito yabwino'),
         rating: 5,
@@ -295,6 +308,7 @@ describe('partners, testimonials, team, stats, faqs, legal', () => {
     const results = res.body.results as { id: string; quote: string }[];
     expect(results.find((t) => t.id === shown.id)?.quote).toBe('Ntchito yabwino');
     expect(results.some((t) => t.id === hidden.id)).toBe(false);
+    expect(results.some((t) => t.id === unconsented.id)).toBe(false);
   });
 
   it('team: public members only', async () => {

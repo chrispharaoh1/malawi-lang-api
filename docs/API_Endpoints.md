@@ -353,6 +353,8 @@ Finished work sent to the client. A draft is made from the request's transcript,
 
 ### Users, linguists and voice artists
 
+**Voice artists** (`content:*`): an artist is listed in `GET /public/voices` only when all of these hold: consent to show the voice publicly is recorded (`public_consent_at`), the artist is active, published (`is_public`), and has at least one public sample whose file is website media that has not failed the virus check. Only `display_name` is ever shown publicly; the linked account is staff-only. Samples are measured with ffprobe (FFMPEG_PATH, or ffprobe on PATH); a sample whose length cannot be measured can be stored but not made public. Every write is audited.
+
 | Method | Path | Description | Access | Phase |
 |---|---|---|---|---|
 | GET | `/admin/users` | List staff and linguist users | users:view | 1 |
@@ -372,12 +374,12 @@ Finished work sent to the client. A draft is made from the request's transcript,
 | PATCH | `/admin/linguists/{userId}` | Edit tier, availability and notes | users:edit | 1 |
 | PUT | `/admin/linguists/{userId}/skills` | Replace skills | users:edit | 1 |
 | GET | `/admin/linguists/{userId}/performance` | Quality and punctuality history | users:view | 2 |
-| GET | `/admin/voice-artists` | List voice artists | content:view | 1 |
-| POST | `/admin/voice-artists` | Add a voice artist | content:edit | 1 |
-| PATCH | `/admin/voice-artists/{id}` | Edit a voice artist | content:edit | 1 |
-| POST | `/admin/voice-artists/{id}/samples` | Add a sample | content:edit | 1 |
-| DELETE | `/admin/voice-artists/{id}/samples/{sampleId}` | Remove a sample | content:edit | 1 |
-| POST | `/admin/voice-artists/{id}/publish` | Publish to the public library (Requires consent date) | content:publish | 1 |
+| GET | `/admin/voice-artists` | List voice artists (Filters: published, status active (default), inactive or all; q on display name and accent; sort sort_order, display_name, created_at, updated_at). Each artist carries samples with links, listed_publicly, voice_line_count and (staff only) the linked user | content:view | 1 |
+| POST | `/admin/voice-artists` | Add a voice artist, not public (Body: display_name, gender, age_range, accent, languages, tone_tags, bio, photo_file_id, user_id of a linguist, sort_order). display_name is the only name ever shown publicly; 422 UNKNOWN_LANGUAGE, INVALID_USER, MEDIA_NOT_USABLE; 409 USER_ALREADY_LINKED | content:edit | 1 |
+| PATCH | `/admin/voice-artists/{id}` | Edit a voice artist (same fields, plus public_consent { granted, note } and active). Consent sets or clears public_consent_at (who and when audited); for an artist linked to an account a voice_licence consent record is appended. Withdrawing consent unpublishes. active false deactivates and unpublishes; artists are never deleted, since voice work may reference them | content:edit | 1 |
+| POST | `/admin/voice-artists/{id}/samples` | Add a sample, multipart (file: mp3, wav or m4a, at most 20 MB and 3 minutes, checked by content and measured with ffprobe; title, language, tone, use_case, is_public "true"/"false"). Public samples need consent and a measured length. 409 ARTIST_INACTIVE, DURATION_UNKNOWN; 415 UNSUPPORTED_FILE_TYPE, FILE_CONTENT_MISMATCH; 413 FILE_TOO_LARGE; 422 CONSENT_REQUIRED, SAMPLE_TOO_LONG, UNKNOWN_LANGUAGE | content:edit | 1 |
+| DELETE | `/admin/voice-artists/{id}/samples/{sampleId}` | Remove a sample: a public one is unpublished first (audited), then removed; its file is no longer served. An artist left with no public sample leaves the public library | content:edit | 1 |
+| POST | `/admin/voice-artists/{id}/publish` | Publish to (published true, default) or remove from (false) the public library. Needs recorded consent, an active artist and a public sample: 422 CONSENT_REQUIRED, NO_PUBLIC_SAMPLE; 409 ARTIST_INACTIVE | content:publish | 1 |
 
 ### Roles and permissions
 
@@ -471,48 +473,73 @@ Staff can read with finance:view. Creating, sending and recording money, and con
 
 ### Website content (CMS)
 
+All routes need a staff account with the permission shown; responses are `Cache-Control: no-store`. Writes are limited to 120 a minute per user. Every write is audited with before and after values.
+
+**Draft and published.** Pages and case studies are edited as drafts. Publish stores a snapshot (`content_versions`) and the public API serves the newest snapshot, so draft edits never show until the next publish. Pages published before snapshots existed are served from their rows. Partners, testimonials, team members and FAQs have no draft: their visible, public or published flag is live. Public content responses are cached for up to 5 minutes (`Cache-Control: public, max-age=300`; prices 60 s), so a publish or unpublish can take up to 5 minutes to show everywhere.
+
+**Content blocks.** Section `content` is `{ heading?, subheading?, blocks[] }`, and every visible text is `{ "en": "...", "ny": "..." }` (Chichewa optional; the public API falls back to English; publish lists the gaps in `missing_translations`). Text is plain: anything that looks like an HTML tag is refused, and nothing is ever rendered as HTML. Unknown block types and unknown keys are refused. Allowed blocks (at most 100 a section):
+
+| type | fields |
+|---|---|
+| heading | level (2, 3 or 4), text |
+| paragraph | text |
+| list | style (bullet or number), items[] (at most 50) |
+| link | text, href |
+| image | file_id, alt (required), caption? |
+| button | text, href, style (primary or secondary) |
+
+`href` may be `https://` with a host, `mailto:`, `tel:`, a site path `/...` (not `//`) or `#anchor`. `javascript:`, `data:`, `http:` and anything else are refused. Section types: hero, content, cta, contact, services, stats, faq, portfolio, testimonials, partners, team, voices. Slugs are lowercase letters, digits and hyphens; reserved words (admin, api, auth, login, dashboard, me, work, public, portal, partner, portfolio, voices, blog, legal, support and others) are refused.
+
+**Media.** Images and documents are uploaded with `POST /admin/cms/media` and stored under the `site/` storage prefix, which is the only prefix ever linked publicly. Uploads from anonymous public forms use a different prefix and can never be placed on the website. Links use `PUBLIC_MEDIA_BASE_URL` (a CDN or public bucket for `site/`) when it is set; otherwise they are 7-day signed links. Content may only reference website media that has not failed the virus check (422 MEDIA_NOT_USABLE), and images need alt text where used.
+
+> **Before launch: add a virus scanner.** No scanner is connected yet. Uploaded files stay `scan_status: pending` and are allowed on the website; only files marked infected or failed are refused. A scanner (for example ClamAV run as a background job) must be added before launch (`TODO(launch)` in `cms.service.ts`).
+
+**Consent.** A case study is published only with the client's consent (`consent_status` approved, or anonymised, which hides the client name; `consent_note` records how). A testimonial or partner is visible only with consent, and the public API also shows only consented testimonials. Consent records are append-only; recording or withdrawing consent is audited with who and when.
+
+**Delete.** Nothing that was ever public is hard-deleted. Case studies are archived. Partners, testimonials, team members and FAQs are hidden if they were ever visible (checked in the audit log), otherwise deleted. Pages are taken offline with unpublish.
+
 | Method | Path | Description | Access | Phase |
 |---|---|---|---|---|
-| GET | `/admin/cms/pages` | List pages | content:view | 1 |
-| POST | `/admin/cms/pages` | Create a page | content:edit | 1 |
-| GET | `/admin/cms/pages/{pageId}` | Page with sections | content:view | 1 |
-| PATCH | `/admin/cms/pages/{pageId}` | Edit title and SEO | content:edit | 1 |
-| PUT | `/admin/cms/pages/{pageId}/sections` | Reorder and show or hide sections | content:edit | 1 |
-| PATCH | `/admin/cms/sections/{sectionId}` | Edit a section's content | content:edit | 1 |
-| POST | `/admin/cms/pages/{pageId}/publish` | Publish and snapshot | content:publish | 1 |
-| POST | `/admin/cms/pages/{pageId}/unpublish` | Take a page offline | content:publish | 1 |
+| GET | `/admin/cms/pages` | List pages (Filters: status, page_type, q on slug and English title; sort updated_at (default newest), created_at, slug) | content:view | 1 |
+| POST | `/admin/cms/pages` | Create a draft page (Body: slug, page_type, title, seo, sections; at most 50 sections, 256 KB). 409 SLUG_TAKEN; 422 MEDIA_NOT_USABLE; 413 PAYLOAD_TOO_LARGE | content:edit | 1 |
+| GET | `/admin/cms/pages/{pageId}` | The draft with sections, the published version, has_unpublished_changes and missing_translations | content:view | 1 |
+| PATCH | `/admin/cms/pages/{pageId}` | Edit title, SEO, page type or slug (draft only until publish; the slug is live). Changing a published slug needs a reason; the old slug is audited (page.slug_change). 409 SLUG_TAKEN | content:edit | 1 |
+| PUT | `/admin/cms/pages/{pageId}/sections` | Replace the draft section list in one go (Body: sections [{ id?, section_type, content, is_visible }]): order is list order, sections without id are added, unlisted ones removed. 422 UNKNOWN_SECTION, MEDIA_NOT_USABLE; 413 PAYLOAD_TOO_LARGE | content:edit | 1 |
+| PATCH | `/admin/cms/sections/{sectionId}` | Edit one section's type, content or visibility (draft only). Returns { section, page } | content:edit | 1 |
+| POST | `/admin/cms/pages/{pageId}/publish` | Snapshot the draft and serve it publicly (Body: optional note). Missing Chichewa is allowed and listed in missing_translations. Returns { page, version_no, missing_translations } | content:publish | 1 |
+| POST | `/admin/cms/pages/{pageId}/unpublish` | Take a page offline (status archived; public 404). Snapshots kept. Body: optional reason | content:publish | 1 |
 | GET | `/admin/cms/pages/{pageId}/versions` | Version history | content:view | 2 |
 | POST | `/admin/cms/versions/{versionId}/restore` | Restore a version as a draft | content:edit | 2 |
-| GET | `/admin/cms/pages/{pageId}/preview` | Preview URL for desktop or mobile | content:view | 1 |
-| POST | `/admin/cms/media` | Upload an image or media file | content:edit | 1 |
-| GET | `/admin/cms/portfolio` | List portfolio items | content:view | 1 |
-| POST | `/admin/cms/portfolio` | Create an item | content:edit | 1 |
-| PATCH | `/admin/cms/portfolio/{itemId}` | Edit an item | content:edit | 1 |
-| POST | `/admin/cms/portfolio/{itemId}/publish` | Publish (needs consent) | content:publish | 1 |
-| DELETE | `/admin/cms/portfolio/{itemId}` | Archive an item | content:edit | 1 |
-| GET | `/admin/cms/partners` | List partners | content:view | 1 |
-| POST | `/admin/cms/partners` | Add a partner | content:edit | 1 |
-| PATCH | `/admin/cms/partners/{id}` | Edit a partner | content:edit | 1 |
-| DELETE | `/admin/cms/partners/{id}` | Remove a partner | content:edit | 1 |
-| GET | `/admin/cms/testimonials` | List testimonials | content:view | 1 |
-| POST | `/admin/cms/testimonials` | Add a testimonial | content:edit | 1 |
-| PATCH | `/admin/cms/testimonials/{id}` | Edit a testimonial | content:edit | 1 |
-| DELETE | `/admin/cms/testimonials/{id}` | Remove a testimonial | content:edit | 1 |
-| GET | `/admin/cms/faqs` | List FAQs | content:view | 1 |
-| POST | `/admin/cms/faqs` | Add a FAQ | content:edit | 1 |
+| GET | `/admin/cms/pages/{pageId}/preview` | The draft rendered as the public page would show it (Query: device desktop or mobile; Accept-Language applies). Staff only, no-store, X-Robots-Tag noindex | content:view | 1 |
+| POST | `/admin/cms/media` | Upload website media, multipart field "file": png, jpg, webp up to 5 MB, pdf up to 10 MB; no SVG; content must match the extension. Stored under site/. 415 UNSUPPORTED_FILE_TYPE, FILE_CONTENT_MISMATCH; 413 FILE_TOO_LARGE | content:edit | 1 |
+| GET | `/admin/cms/portfolio` | List case studies (Filters: status, consent_status, service, featured, q on slug, title and client name; sort sort_order (default), updated_at, created_at, slug) | content:view | 1 |
+| POST | `/admin/cms/portfolio` | Create a draft case study (Body: slug, title, summary, body { blocks, cover_alt }, service, sector, languages, client_name, year, cover_file_id, project_id, is_featured, sort_order, consent_status, consent_note). A cover needs body.cover_alt; approved or anonymised needs consent_note. 409 SLUG_TAKEN; 422 UNKNOWN_SERVICE, UNKNOWN_LANGUAGE, UNKNOWN_PROJECT, MEDIA_NOT_USABLE | content:edit | 1 |
+| PATCH | `/admin/cms/portfolio/{itemId}` | Edit a case study. Text, client name, year and cover go public only on publish; consent, filters, featured and order are live. A published slug change needs a reason (audited) | content:edit | 1 |
+| POST | `/admin/cms/portfolio/{itemId}/publish` | Publish (snapshot). Needs consent_status approved or anonymised (client name then hidden): 422 CONSENT_REQUIRED | content:publish | 1 |
+| DELETE | `/admin/cms/portfolio/{itemId}` | Archive an item that was ever published (row and snapshots kept); delete a never-published draft. Returns { deleted, archived } | content:edit | 1 |
+| GET | `/admin/cms/partners` | List partners (Filters: visible; sort sort_order, created_at, updated_at) | content:view | 1 |
+| POST | `/admin/cms/partners` | Add a partner, hidden by default (Body: name, logo_file_id, website_url (https), partner_type, is_visible, sort_order, consent_recorded, consent_note). Visible needs recorded consent: 422 CONSENT_REQUIRED | content:edit | 1 |
+| PATCH | `/admin/cms/partners/{id}` | Edit a partner (same fields; consent_recorded false withdraws consent and hides) | content:edit | 1 |
+| DELETE | `/admin/cms/partners/{id}` | Remove: hidden if ever visible, otherwise deleted. Returns { deleted, hidden } | content:edit | 1 |
+| GET | `/admin/cms/testimonials` | List testimonials (Filters: visible; sort sort_order, created_at, updated_at); has_consent shown | content:view | 1 |
+| POST | `/admin/cms/testimonials` | Add a testimonial, hidden by default (Body: author_name, author_role, organisation_name, quote, rating 1-5, avatar_file_id, portfolio_item_id, consent_record_id or consent { user_id of a client, note }, is_visible, sort_order). Visible needs consent: 422 CONSENT_REQUIRED, INVALID_CONSENT_RECORD, INVALID_CONSENT_USER, UNKNOWN_PORTFOLIO_ITEM | content:edit | 1 |
+| PATCH | `/admin/cms/testimonials/{id}` | Edit a testimonial (same fields and consent rules) | content:edit | 1 |
+| DELETE | `/admin/cms/testimonials/{id}` | Remove: hidden if ever visible, otherwise deleted | content:edit | 1 |
+| GET | `/admin/cms/faqs` | List FAQs (Filters: category, published, q on the English question; sort sort_order, created_at, updated_at) | content:view | 1 |
+| POST | `/admin/cms/faqs` | Add a FAQ (Body: category, question, answer, is_published (default false), sort_order); public as soon as published | content:edit | 1 |
 | PATCH | `/admin/cms/faqs/{id}` | Edit a FAQ | content:edit | 1 |
-| PUT | `/admin/cms/faqs/order` | Reorder FAQs | content:edit | 1 |
-| DELETE | `/admin/cms/faqs/{id}` | Remove a FAQ | content:edit | 1 |
+| PUT | `/admin/cms/faqs/order` | Reorder in one transaction (Body: category, ids): ids must be exactly the FAQs of the category, each once. 422 FAQ_SET_MISMATCH { missing, unknown } | content:edit | 1 |
+| DELETE | `/admin/cms/faqs/{id}` | Remove: hidden if ever published, otherwise deleted | content:edit | 1 |
 | GET | `/admin/cms/blog` | List posts | content:view | 2 |
 | POST | `/admin/cms/blog` | Create a post | content:edit | 2 |
 | PATCH | `/admin/cms/blog/{postId}` | Edit a post | content:edit | 2 |
 | POST | `/admin/cms/blog/{postId}/publish` | Publish a post | content:publish | 2 |
 | DELETE | `/admin/cms/blog/{postId}` | Archive a post | content:edit | 2 |
-| GET | `/admin/cms/team` | List team members | content:view | 1 |
-| POST | `/admin/cms/team` | Add a team member | content:edit | 1 |
+| GET | `/admin/cms/team` | List team members (Filters: public; sort sort_order, created_at, updated_at) | content:view | 1 |
+| POST | `/admin/cms/team` | Add a team member, not public by default (Body: user_id, name, role_title, bio, photo_file_id, is_public, sort_order). 422 UNKNOWN_USER, MEDIA_NOT_USABLE | content:edit | 1 |
 | PATCH | `/admin/cms/team/{id}` | Edit a team member | content:edit | 1 |
-| DELETE | `/admin/cms/team/{id}` | Remove a team member | content:edit | 1 |
-| PUT | `/admin/cms/stats` | Update headline statistics | content:edit | 1 |
+| DELETE | `/admin/cms/team/{id}` | Remove: hidden if ever public, otherwise deleted | content:edit | 1 |
+| PUT | `/admin/cms/stats` | Set manual headline statistics in one transaction (Body: stats [{ key, label, value }]; value 0 or more, 2 decimals; a new key needs a label). 409 STAT_IS_AUTOMATIC | content:edit | 1 |
 
 ### Support inbox, enquiries and conversations
 

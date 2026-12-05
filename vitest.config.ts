@@ -10,6 +10,10 @@ export default defineConfig({
     environment: 'node',
     // Test files share one database; run them one at a time so they do not interfere.
     fileParallelism: false,
+    // One forked worker at a time. On Windows, starting many workers at once can fail with
+    // exit code 0xC0000142 (3221225794) when memory is short; files run one by one anyway.
+    pool: 'forks',
+    maxWorkers: 1,
     env: {
       NODE_ENV: 'test',
       // Never the real database: a separate *_test database (npm run db:test:setup).

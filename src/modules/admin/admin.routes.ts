@@ -10,6 +10,8 @@ import { adminDeliverablesRouter } from './deliverables/deliverables.routes.js';
 import { adminFinanceRouter } from './finance/finance.routes.js';
 import { adminPricingRouter } from './pricing/pricing.routes.js';
 import { adminAuditRouter } from './audit/audit.routes.js';
+import { adminCmsRouter } from './cms/cms.routes.js';
+import { adminVoiceArtistsRouter } from './voice-artists/voice-artists.routes.js';
 import { adminSettingsRouter } from './settings/settings.routes.js';
 import { adminSupportRouter } from './support/support.routes.js';
 import { adminRequestsRouter } from './requests/requests.routes.js';
@@ -21,8 +23,7 @@ import { usersRouter } from './users/users.routes.js';
 /**
  * /api/v1/admin: staff portal. Every route needs a signed-in staff account and a permission
  * (requireStaff: clients and linguists hold no permissions here).
- * TODO: voice artists, quality review, finance, pricing, CMS, support inbox and the other
- * admin groups come in later steps.
+ * TODO: quality review and the remaining admin groups come in later steps.
  */
 export const adminRouter = Router();
 
@@ -36,6 +37,8 @@ adminRouter.use(adminPricingRouter);
 adminRouter.use(adminSupportRouter);
 adminRouter.use(adminAuditRouter);
 adminRouter.use(adminSettingsRouter);
+adminRouter.use(adminCmsRouter);
+adminRouter.use(adminVoiceArtistsRouter);
 adminRouter.use(adminProjectsRouter);
 adminRouter.use(adminQuotesRouter);
 adminRouter.use(adminTasksRouter);

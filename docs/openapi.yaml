@@ -5268,152 +5268,418 @@ paths:
           type: string
   /admin/voice-artists:
     get:
-      summary: List voice artists
+      summary: "List voice artists"
       tags:
-      - Admin and Staff Portal
-      x-access: content:view
+        - "Admin and Staff Portal"
+      x-access: "content:view"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Voice artists. status active (default), inactive or all; q searches display name and accent. Paginated: { count, page, page_size, next, previous, results }. Artist: { id, display_name (the only name ever shown publicly), gender, age_range, accent, languages, tone_tags, bio, photo_file_id, photo_url, user { id, full_name, email } (staff only), is_public, public_consent_at, active, deactivated_at, listed_publicly, voice_line_count, sort_order, samples [{ id, title, language { code, name }, tone, use_case, duration_seconds, is_public, sort_order, file { id, original_name, mime_type, size_bytes, scan_status }, url, created_at }], created_at, updated_at }."
       parameters:
-      - $ref: '#/components/parameters/Page'
-      - $ref: '#/components/parameters/PageSize'
-    post:
-      summary: Add a voice artist
-      tags:
-      - Admin and Staff Portal
-      x-access: content:edit
-      x-phase: 1
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: "q"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+          description: "Search text"
+        - name: "published"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            enum:
+              - "true"
+              - "false"
+        - name: "status"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            enum:
+              - "active"
+              - "inactive"
+              - "all"
+        - name: "sort"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+          description: "One of sort_order, display_name, created_at, updated_at; prefix - for descending. Default sort_order."
       responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+        "200":
+          description: "Page of artists"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
+    post:
+      summary: "Add a voice artist"
+      tags:
+        - "Admin and Staff Portal"
+      x-access: "content:edit"
+      x-phase: 1
+      description: "Adds an artist (not public). display_name is the only name shown publicly; use a stage name unless the artist agreed to show their own. Audited with before and after values. Artist: { id, display_name (the only name ever shown publicly), gender, age_range, accent, languages, tone_tags, bio, photo_file_id, photo_url, user { id, full_name, email } (staff only), is_public, public_consent_at, active, deactivated_at, listed_publicly, voice_line_count, sort_order, samples [{ id, title, language { code, name }, tone, use_case, duration_seconds, is_public, sort_order, file { id, original_name, mime_type, size_bytes, scan_status }, url, created_at }], created_at, updated_at }."
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              type: object
+              type: "object"
+              additionalProperties: false
+              required:
+                - "display_name"
+              properties:
+                display_name:
+                  type: "string"
+                  maxLength: 100
+                  description: "Plain text; HTML is refused"
+                gender:
+                  type: "string"
+                  enum:
+                    - "female"
+                    - "male"
+                    - "other"
+                  nullable: true
+                age_range:
+                  type: "string"
+                  maxLength: 12
+                  description: "Plain text; HTML is refused"
+                  nullable: true
+                accent:
+                  type: "string"
+                  maxLength: 60
+                  description: "Plain text; HTML is refused"
+                  nullable: true
+                languages:
+                  type: "array"
+                  maxItems: 10
+                  items:
+                    type: "string"
+                tone_tags:
+                  type: "array"
+                  maxItems: 20
+                  items:
+                    type: "string"
+                bio:
+                  type: "string"
+                  maxLength: 2000
+                  description: "Plain text; HTML is refused"
+                  nullable: true
+                photo_file_id:
+                  type: "string"
+                  format: "uuid"
+                  nullable: true
+                user_id:
+                  type: "string"
+                  format: "uuid"
+                  nullable: true
+                  description: "Optional link to a linguist account"
+                sort_order:
+                  type: "integer"
+      responses:
+        "201":
+          description: "The artist"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
+        - "UNKNOWN_LANGUAGE (422)"
+        - "INVALID_USER (422: not a linguist account)"
+        - "USER_ALREADY_LINKED (409)"
+        - "MEDIA_NOT_USABLE (422: details.files [{ file_id, reason: not_found, not_website_media, failed_virus_check, not_an_image }]; use POST /admin/cms/media)"
   /admin/voice-artists/{id}:
     patch:
-      summary: Edit a voice artist
+      summary: "Edit a voice artist"
       tags:
-      - Admin and Staff Portal
-      x-access: content:edit
+        - "Admin and Staff Portal"
+      x-access: "content:edit"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Edits an artist. public_consent { granted, note } records (or withdraws) consent to show the voice publicly: sets public_consent_at (who and when audited as voice_artist.consent); for an artist linked to an account a voice_licence consent record is appended (append-only). Withdrawing also unpublishes. active false deactivates and unpublishes (artists are never deleted: voice work may reference them); active true reactivates. Audited with before and after values. Artist: { id, display_name (the only name ever shown publicly), gender, age_range, accent, languages, tone_tags, bio, photo_file_id, photo_url, user { id, full_name, email } (staff only), is_public, public_consent_at, active, deactivated_at, listed_publicly, voice_line_count, sort_order, samples [{ id, title, language { code, name }, tone, use_case, duration_seconds, is_public, sort_order, file { id, original_name, mime_type, size_bytes, scan_status }, url, created_at }], created_at, updated_at }."
       parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              type: object
+              type: "object"
+              additionalProperties: false
+              properties:
+                display_name:
+                  type: "string"
+                  maxLength: 100
+                  description: "Plain text; HTML is refused"
+                gender:
+                  type: "string"
+                  enum:
+                    - "female"
+                    - "male"
+                    - "other"
+                  nullable: true
+                age_range:
+                  type: "string"
+                  maxLength: 12
+                  description: "Plain text; HTML is refused"
+                  nullable: true
+                accent:
+                  type: "string"
+                  maxLength: 60
+                  description: "Plain text; HTML is refused"
+                  nullable: true
+                languages:
+                  type: "array"
+                  maxItems: 10
+                  items:
+                    type: "string"
+                tone_tags:
+                  type: "array"
+                  maxItems: 20
+                  items:
+                    type: "string"
+                bio:
+                  type: "string"
+                  maxLength: 2000
+                  description: "Plain text; HTML is refused"
+                  nullable: true
+                photo_file_id:
+                  type: "string"
+                  format: "uuid"
+                  nullable: true
+                user_id:
+                  type: "string"
+                  format: "uuid"
+                  nullable: true
+                  description: "Optional link to a linguist account"
+                sort_order:
+                  type: "integer"
+                public_consent:
+                  type: "object"
+                  additionalProperties: false
+                  required:
+                    - "granted"
+                    - "note"
+                  properties:
+                    granted:
+                      type: "boolean"
+                    note:
+                      type: "string"
+                      maxLength: 1000
+                      description: "Plain text; HTML is refused"
+                active:
+                  type: "boolean"
+      responses:
+        "200":
+          description: "The artist"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
+        - "NOT_FOUND (404: artist)"
+        - "UNKNOWN_LANGUAGE (422)"
+        - "INVALID_USER (422: not a linguist account)"
+        - "USER_ALREADY_LINKED (409)"
+        - "MEDIA_NOT_USABLE (422: details.files [{ file_id, reason: not_found, not_website_media, failed_virus_check, not_an_image }]; use POST /admin/cms/media)"
   /admin/voice-artists/{id}/samples:
     post:
-      summary: Add a sample
+      summary: "Add a sample"
       tags:
-      - Admin and Staff Portal
-      x-access: content:edit
+        - "Admin and Staff Portal"
+      x-access: "content:edit"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Adds a sample as multipart/form-data: file (mp3, wav or m4a, at most 20 MB and 3 minutes; the first bytes must match) plus title (required), language (code), tone, use_case, is_public (\"true\"/\"false\", default false). Stored as website media (site/ prefix, files.kind recording); the length is measured with ffprobe. is_public true needs the artist's consent and a measured length. Accent and style come from the artist (accent, tone_tags); there is no transcript. Audited. Response: { sample, artist }."
       parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       requestBody:
+        required: true
         content:
-          application/json:
+          "multipart/form-data":
             schema:
-              type: object
+              type: "object"
+              additionalProperties: false
+              required:
+                - "file"
+                - "title"
+              properties:
+                file:
+                  type: "string"
+                  format: "binary"
+                title:
+                  type: "string"
+                  maxLength: 150
+                  description: "Plain text; HTML is refused"
+                language:
+                  type: "string"
+                tone:
+                  type: "string"
+                  maxLength: 40
+                  description: "Plain text; HTML is refused"
+                use_case:
+                  type: "string"
+                  maxLength: 60
+                  description: "Plain text; HTML is refused"
+                is_public:
+                  type: "string"
+                  enum:
+                    - "true"
+                    - "false"
+                  default: "false"
+      responses:
+        "201":
+          description: "The sample"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "413":
+          $ref: "#/components/responses/Error"
+        "415":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400): missing title, unknown field"
+        - "NOT_FOUND (404: artist)"
+        - "ARTIST_INACTIVE (409)"
+        - "CONSENT_REQUIRED (422)"
+        - "UNSUPPORTED_FILE_TYPE (415)"
+        - "FILE_CONTENT_MISMATCH (415)"
+        - "FILE_TOO_LARGE (413)"
+        - "SAMPLE_TOO_LONG (422)"
+        - "DURATION_UNKNOWN (409: could not be measured; cannot be public yet)"
+        - "UNKNOWN_LANGUAGE (422)"
   /admin/voice-artists/{id}/samples/{sampleId}:
     delete:
-      summary: Remove a sample
+      summary: "Remove a sample"
       tags:
-      - Admin and Staff Portal
-      x-access: content:edit
+        - "Admin and Staff Portal"
+      x-access: "content:edit"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Removes a sample. A public sample is unpublished first (audited as voice_sample.unpublish), then removed (voice_sample.delete); its file is kept but no longer served. An artist left without public samples drops out of the public library. Response: { deleted: true, unpublished, artist }."
       parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
-      - name: sampleId
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "sampleId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "200":
+          description: "Removed"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
+        - "NOT_FOUND (404: sample of this artist)"
   /admin/voice-artists/{id}/publish:
     post:
-      summary: Publish to the public library
+      summary: "Publish to the public library"
       tags:
-      - Admin and Staff Portal
-      x-access: content:publish
+        - "Admin and Staff Portal"
+      x-access: "content:publish"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
-      description: Requires consent date
+      description: "published true (default) lists the artist in GET /public/voices; false removes them. Listing needs recorded consent, an active artist and at least one public, usable sample; the public library shows only artists meeting all of these. Public content responses carry Cache-Control: public, max-age=300, so browsers and CDNs may show the old version for up to 5 minutes after a publish (there is no server-side content cache to clear). Audited. Response: { artist, changed }."
       parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       requestBody:
+        required: false
         content:
-          application/json:
+          "application/json":
             schema:
-              type: object
+              type: "object"
+              additionalProperties: false
+              properties:
+                published:
+                  type: "boolean"
+                  default: true
+      responses:
+        "200":
+          description: "The artist"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
+        - "NOT_FOUND (404: artist)"
+        - "CONSENT_REQUIRED (422)"
+        - "ARTIST_INACTIVE (409)"
+        - "NO_PUBLIC_SAMPLE (422)"
   /admin/roles:
     get:
       summary: List roles with user counts
@@ -7809,199 +8075,702 @@ paths:
       - $ref: '#/components/parameters/PageSize'
   /admin/cms/pages:
     get:
-      summary: List pages
+      summary: "List pages"
       tags:
-      - Admin and Staff Portal
-      x-access: content:view
+        - "Admin and Staff Portal"
+      x-access: "content:view"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Pages, newest change first. q searches the slug and English title. Paginated: { count, page, page_size, next, previous, results }. Items: page summaries (no sections). Page: { id, slug, page_type, title { en, ny }, status (draft, published, archived), published_at, has_unpublished_changes, section_count, created_at, updated_at, updated_by, seo, sections [{ id, section_type, sort_order, is_visible, content, updated_at }], published_version { version_no, published_at, published_by, note } or null, missing_translations [paths lacking Chichewa] }."
       parameters:
-      - $ref: '#/components/parameters/Page'
-      - $ref: '#/components/parameters/PageSize'
-    post:
-      summary: Create a page
-      tags:
-      - Admin and Staff Portal
-      x-access: content:edit
-      x-phase: 1
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: "q"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+          description: "Search text"
+        - name: "status"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            enum:
+              - "draft"
+              - "published"
+              - "archived"
+        - name: "page_type"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            enum:
+              - "landing"
+              - "service"
+              - "about"
+              - "legal"
+              - "custom"
+        - name: "sort"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+          description: "One of updated_at, created_at, slug; prefix - for descending. Default -updated_at."
       responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+        "200":
+          description: "Page of pages"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
+    post:
+      summary: "Create a page"
+      tags:
+        - "Admin and Staff Portal"
+      x-access: "content:edit"
+      x-phase: 1
+      description: "Creates a draft page with its sections (at most 50; body at most 256 KB). Images must come from POST /admin/cms/media. Not public until published. Audited with before and after values. Page: { id, slug, page_type, title { en, ny }, status (draft, published, archived), published_at, has_unpublished_changes, section_count, created_at, updated_at, updated_by, seo, sections [{ id, section_type, sort_order, is_visible, content, updated_at }], published_version { version_no, published_at, published_by, note } or null, missing_translations [paths lacking Chichewa] }."
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              type: object
+              type: "object"
+              additionalProperties: false
+              required:
+                - "slug"
+                - "title"
+              properties:
+                slug:
+                  type: "string"
+                  pattern: "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                  minLength: 2
+                  maxLength: 120
+                  description: "Lowercase ascii and hyphens; reserved words (admin, api, login, dashboard, work, public, auth, me, portfolio, voices, blog, legal, support...) are refused"
+                page_type:
+                  type: "string"
+                  enum:
+                    - "landing"
+                    - "service"
+                    - "about"
+                    - "legal"
+                    - "custom"
+                  default: "custom"
+                title:
+                  type: "object"
+                  additionalProperties: false
+                  required:
+                    - "en"
+                  properties:
+                    en:
+                      type: "string"
+                      maxLength: 200
+                    ny:
+                      type: "string"
+                      maxLength: 200
+                  description: "Plain text in English (required) and Chichewa (optional; the public API falls back to English). HTML is refused."
+                seo:
+                  type: "object"
+                  additionalProperties: false
+                  properties:
+                    title:
+                      type: "object"
+                      additionalProperties: false
+                      required:
+                        - "en"
+                      properties:
+                        en:
+                          type: "string"
+                          maxLength: 120
+                        ny:
+                          type: "string"
+                          maxLength: 120
+                      description: "Plain text in English (required) and Chichewa (optional; the public API falls back to English). HTML is refused."
+                    description:
+                      type: "object"
+                      additionalProperties: false
+                      required:
+                        - "en"
+                      properties:
+                        en:
+                          type: "string"
+                          maxLength: 300
+                        ny:
+                          type: "string"
+                          maxLength: 300
+                      description: "Plain text in English (required) and Chichewa (optional; the public API falls back to English). HTML is refused."
+                    noindex:
+                      type: "boolean"
+                sections:
+                  type: "array"
+                  maxItems: 50
+                  items:
+                    type: "object"
+                    additionalProperties: false
+                    required:
+                      - "section_type"
+                      - "content"
+                    properties:
+                      id:
+                        type: "string"
+                        format: "uuid"
+                        description: "An existing section of this page; leave out for a new one"
+                      section_type:
+                        type: "string"
+                        enum:
+                          - "hero"
+                          - "content"
+                          - "cta"
+                          - "contact"
+                          - "services"
+                          - "stats"
+                          - "faq"
+                          - "portfolio"
+                          - "testimonials"
+                          - "partners"
+                          - "team"
+                          - "voices"
+                      content:
+                        type: "object"
+                        additionalProperties: false
+                        properties:
+                          heading:
+                            type: "object"
+                            additionalProperties: false
+                            required:
+                              - "en"
+                            properties:
+                              en:
+                                type: "string"
+                                maxLength: 200
+                              ny:
+                                type: "string"
+                                maxLength: 200
+                            description: "Plain text in English (required) and Chichewa (optional; the public API falls back to English). HTML is refused."
+                          subheading:
+                            type: "object"
+                            additionalProperties: false
+                            required:
+                              - "en"
+                            properties:
+                              en:
+                                type: "string"
+                                maxLength: 500
+                              ny:
+                                type: "string"
+                                maxLength: 500
+                            description: "Plain text in English (required) and Chichewa (optional; the public API falls back to English). HTML is refused."
+                          blocks:
+                            type: "array"
+                            maxItems: 100
+                            items:
+                              type: "object"
+                              description: "See \"Content blocks\" in API_Endpoints.md: heading { level 2-4, text }, paragraph { text }, list { style bullet|number, items[] }, link { text, href }, image { file_id, alt, caption? }, button { text, href, style primary|secondary }. href: https://, mailto:, tel:, /path or #anchor only."
+                              required:
+                                - "type"
+                              properties:
+                                type:
+                                  type: "string"
+                                  enum:
+                                    - "heading"
+                                    - "paragraph"
+                                    - "list"
+                                    - "link"
+                                    - "image"
+                                    - "button"
+                      is_visible:
+                        type: "boolean"
+                        default: true
+      responses:
+        "201":
+          description: "The page"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "413":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400): HTML, unknown block type, unsafe link, reserved slug, missing alt text"
+        - "SLUG_TAKEN (409)"
+        - "MEDIA_NOT_USABLE (422: details.files [{ file_id, reason: not_found, not_website_media, failed_virus_check, not_an_image }]; use POST /admin/cms/media)"
+        - "PAYLOAD_TOO_LARGE (413)"
   /admin/cms/pages/{pageId}:
     get:
-      summary: Page with sections
+      summary: "Page with sections"
       tags:
-      - Admin and Staff Portal
-      x-access: content:view
+        - "Admin and Staff Portal"
+      x-access: "content:view"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "The draft with its sections, the published version and what lacks Chichewa. Page: { id, slug, page_type, title { en, ny }, status (draft, published, archived), published_at, has_unpublished_changes, section_count, created_at, updated_at, updated_by, seo, sections [{ id, section_type, sort_order, is_visible, content, updated_at }], published_version { version_no, published_at, published_by, note } or null, missing_translations [paths lacking Chichewa] }."
       parameters:
-      - name: pageId
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "pageId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "200":
+          description: "The page"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
+        - "NOT_FOUND (404: page)"
     patch:
-      summary: Edit title and SEO
+      summary: "Edit title and SEO"
       tags:
-      - Admin and Staff Portal
-      x-access: content:edit
+        - "Admin and Staff Portal"
+      x-access: "content:edit"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Edits title, SEO, page type or address. Edits change the draft only: the public page keeps serving the last published snapshot until POST .../publish. The address (slug) and the status are live. Changing the slug of a page that was ever published needs a reason; the old slug is recorded in the audit log (page.slug_change) so a redirect can be added. Audited with before and after values. Page: { id, slug, page_type, title { en, ny }, status (draft, published, archived), published_at, has_unpublished_changes, section_count, created_at, updated_at, updated_by, seo, sections [{ id, section_type, sort_order, is_visible, content, updated_at }], published_version { version_no, published_at, published_by, note } or null, missing_translations [paths lacking Chichewa] }."
       parameters:
-      - name: pageId
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "pageId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              type: object
+              type: "object"
+              additionalProperties: false
+              properties:
+                slug:
+                  type: "string"
+                  pattern: "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                  minLength: 2
+                  maxLength: 120
+                  description: "Lowercase ascii and hyphens; reserved words (admin, api, login, dashboard, work, public, auth, me, portfolio, voices, blog, legal, support...) are refused"
+                page_type:
+                  type: "string"
+                  enum:
+                    - "landing"
+                    - "service"
+                    - "about"
+                    - "legal"
+                    - "custom"
+                title:
+                  type: "object"
+                  additionalProperties: false
+                  required:
+                    - "en"
+                  properties:
+                    en:
+                      type: "string"
+                      maxLength: 200
+                    ny:
+                      type: "string"
+                      maxLength: 200
+                  description: "Plain text in English (required) and Chichewa (optional; the public API falls back to English). HTML is refused."
+                seo:
+                  type: "object"
+                  additionalProperties: false
+                  properties:
+                    title:
+                      type: "object"
+                      additionalProperties: false
+                      required:
+                        - "en"
+                      properties:
+                        en:
+                          type: "string"
+                          maxLength: 120
+                        ny:
+                          type: "string"
+                          maxLength: 120
+                      description: "Plain text in English (required) and Chichewa (optional; the public API falls back to English). HTML is refused."
+                    description:
+                      type: "object"
+                      additionalProperties: false
+                      required:
+                        - "en"
+                      properties:
+                        en:
+                          type: "string"
+                          maxLength: 300
+                        ny:
+                          type: "string"
+                          maxLength: 300
+                      description: "Plain text in English (required) and Chichewa (optional; the public API falls back to English). HTML is refused."
+                    noindex:
+                      type: "boolean"
+                reason:
+                  type: "string"
+                  maxLength: 500
+                  description: "Plain text; HTML is refused"
+      responses:
+        "200":
+          description: "The page"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400): nothing to change, reason missing for a published address change"
+        - "NOT_FOUND (404: page)"
+        - "SLUG_TAKEN (409)"
   /admin/cms/pages/{pageId}/sections:
     put:
-      summary: Reorder and show or hide sections
+      summary: "Reorder and show or hide sections"
       tags:
-      - Admin and Staff Portal
-      x-access: content:edit
+        - "Admin and Staff Portal"
+      x-access: "content:edit"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Replaces the draft's section list in one transaction: listed sections with an id are updated, without an id are created, unlisted ones are removed; the order is the list order; is_visible shows or hides. At most 50 sections, body at most 256 KB. Edits change the draft only: the public page keeps serving the last published snapshot until POST .../publish. The address (slug) and the status are live. Audited with before and after values. Page: { id, slug, page_type, title { en, ny }, status (draft, published, archived), published_at, has_unpublished_changes, section_count, created_at, updated_at, updated_by, seo, sections [{ id, section_type, sort_order, is_visible, content, updated_at }], published_version { version_no, published_at, published_by, note } or null, missing_translations [paths lacking Chichewa] }."
       parameters:
-      - name: pageId
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "pageId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              type: object
+              type: "object"
+              additionalProperties: false
+              required:
+                - "sections"
+              properties:
+                sections:
+                  type: "array"
+                  maxItems: 50
+                  items:
+                    type: "object"
+                    additionalProperties: false
+                    required:
+                      - "section_type"
+                      - "content"
+                    properties:
+                      id:
+                        type: "string"
+                        format: "uuid"
+                        description: "An existing section of this page; leave out for a new one"
+                      section_type:
+                        type: "string"
+                        enum:
+                          - "hero"
+                          - "content"
+                          - "cta"
+                          - "contact"
+                          - "services"
+                          - "stats"
+                          - "faq"
+                          - "portfolio"
+                          - "testimonials"
+                          - "partners"
+                          - "team"
+                          - "voices"
+                      content:
+                        type: "object"
+                        additionalProperties: false
+                        properties:
+                          heading:
+                            type: "object"
+                            additionalProperties: false
+                            required:
+                              - "en"
+                            properties:
+                              en:
+                                type: "string"
+                                maxLength: 200
+                              ny:
+                                type: "string"
+                                maxLength: 200
+                            description: "Plain text in English (required) and Chichewa (optional; the public API falls back to English). HTML is refused."
+                          subheading:
+                            type: "object"
+                            additionalProperties: false
+                            required:
+                              - "en"
+                            properties:
+                              en:
+                                type: "string"
+                                maxLength: 500
+                              ny:
+                                type: "string"
+                                maxLength: 500
+                            description: "Plain text in English (required) and Chichewa (optional; the public API falls back to English). HTML is refused."
+                          blocks:
+                            type: "array"
+                            maxItems: 100
+                            items:
+                              type: "object"
+                              description: "See \"Content blocks\" in API_Endpoints.md: heading { level 2-4, text }, paragraph { text }, list { style bullet|number, items[] }, link { text, href }, image { file_id, alt, caption? }, button { text, href, style primary|secondary }. href: https://, mailto:, tel:, /path or #anchor only."
+                              required:
+                                - "type"
+                              properties:
+                                type:
+                                  type: "string"
+                                  enum:
+                                    - "heading"
+                                    - "paragraph"
+                                    - "list"
+                                    - "link"
+                                    - "image"
+                                    - "button"
+                      is_visible:
+                        type: "boolean"
+                        default: true
+      responses:
+        "200":
+          description: "The page"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "413":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400): same id twice, unsafe content"
+        - "NOT_FOUND (404: page)"
+        - "UNKNOWN_SECTION (422: an id of another page)"
+        - "MEDIA_NOT_USABLE (422: details.files [{ file_id, reason: not_found, not_website_media, failed_virus_check, not_an_image }]; use POST /admin/cms/media)"
+        - "PAYLOAD_TOO_LARGE (413)"
   /admin/cms/sections/{sectionId}:
     patch:
-      summary: Edit a section's content
+      summary: "Edit a section's content"
       tags:
-      - Admin and Staff Portal
-      x-access: content:edit
+        - "Admin and Staff Portal"
+      x-access: "content:edit"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Edits one section's type, content or visibility. Edits change the draft only: the public page keeps serving the last published snapshot until POST .../publish. The address (slug) and the status are live. Audited with before and after values. Response: { section, page }."
       parameters:
-      - name: sectionId
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "sectionId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              type: object
+              type: "object"
+              additionalProperties: false
+              properties:
+                section_type:
+                  type: "string"
+                  enum:
+                    - "hero"
+                    - "content"
+                    - "cta"
+                    - "contact"
+                    - "services"
+                    - "stats"
+                    - "faq"
+                    - "portfolio"
+                    - "testimonials"
+                    - "partners"
+                    - "team"
+                    - "voices"
+                content:
+                  type: "object"
+                  additionalProperties: false
+                  properties:
+                    heading:
+                      type: "object"
+                      additionalProperties: false
+                      required:
+                        - "en"
+                      properties:
+                        en:
+                          type: "string"
+                          maxLength: 200
+                        ny:
+                          type: "string"
+                          maxLength: 200
+                      description: "Plain text in English (required) and Chichewa (optional; the public API falls back to English). HTML is refused."
+                    subheading:
+                      type: "object"
+                      additionalProperties: false
+                      required:
+                        - "en"
+                      properties:
+                        en:
+                          type: "string"
+                          maxLength: 500
+                        ny:
+                          type: "string"
+                          maxLength: 500
+                      description: "Plain text in English (required) and Chichewa (optional; the public API falls back to English). HTML is refused."
+                    blocks:
+                      type: "array"
+                      maxItems: 100
+                      items:
+                        type: "object"
+                        description: "See \"Content blocks\" in API_Endpoints.md: heading { level 2-4, text }, paragraph { text }, list { style bullet|number, items[] }, link { text, href }, image { file_id, alt, caption? }, button { text, href, style primary|secondary }. href: https://, mailto:, tel:, /path or #anchor only."
+                        required:
+                          - "type"
+                        properties:
+                          type:
+                            type: "string"
+                            enum:
+                              - "heading"
+                              - "paragraph"
+                              - "list"
+                              - "link"
+                              - "image"
+                              - "button"
+                is_visible:
+                  type: "boolean"
+      responses:
+        "200":
+          description: "Section and page"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "413":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
+        - "NOT_FOUND (404: section)"
+        - "MEDIA_NOT_USABLE (422: details.files [{ file_id, reason: not_found, not_website_media, failed_virus_check, not_an_image }]; use POST /admin/cms/media)"
+        - "PAYLOAD_TOO_LARGE (413)"
   /admin/cms/pages/{pageId}/publish:
     post:
-      summary: Publish and snapshot
+      summary: "Publish and snapshot"
       tags:
-      - Admin and Staff Portal
-      x-access: content:publish
+        - "Admin and Staff Portal"
+      x-access: "content:publish"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Snapshots the draft (content_versions) and serves it at GET /public/pages/{slug}. Missing Chichewa is allowed: the response lists the fields (the public API falls back to English). Public content responses carry Cache-Control: public, max-age=300, so browsers and CDNs may show the old version for up to 5 minutes after a publish (there is no server-side content cache to clear). Audited with before and after values. Response: { page, version_no, missing_translations }."
       parameters:
-      - name: pageId
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "pageId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       requestBody:
+        required: false
         content:
-          application/json:
+          "application/json":
             schema:
-              type: object
+              type: "object"
+              additionalProperties: false
+              properties:
+                note:
+                  type: "string"
+                  maxLength: 500
+                  description: "Plain text; HTML is refused"
+      responses:
+        "200":
+          description: "Published"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
+        - "NOT_FOUND (404: page)"
+        - "MEDIA_NOT_USABLE (422: details.files [{ file_id, reason: not_found, not_website_media, failed_virus_check, not_an_image }]; use POST /admin/cms/media)"
   /admin/cms/pages/{pageId}/unpublish:
     post:
-      summary: Take a page offline
+      summary: "Take a page offline"
       tags:
-      - Admin and Staff Portal
-      x-access: content:publish
+        - "Admin and Staff Portal"
+      x-access: "content:publish"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Takes the page offline (status archived; GET /public/pages/{slug} answers 404). Snapshots are kept; publish again to restore. Already offline: { changed: false }. Public content responses carry Cache-Control: public, max-age=300, so browsers and CDNs may show the old version for up to 5 minutes after a publish (there is no server-side content cache to clear). Audited with before and after values. Response: { page, changed }."
       parameters:
-      - name: pageId
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "pageId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       requestBody:
+        required: false
         content:
-          application/json:
+          "application/json":
             schema:
-              type: object
+              type: "object"
+              additionalProperties: false
+              properties:
+                reason:
+                  type: "string"
+                  maxLength: 500
+                  description: "Plain text; HTML is refused"
+      responses:
+        "200":
+          description: "Unpublished"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
+        - "NOT_FOUND (404: page)"
   /admin/cms/pages/{pageId}/versions:
     get:
       summary: Version history
@@ -8053,443 +8822,1297 @@ paths:
               type: object
   /admin/cms/pages/{pageId}/preview:
     get:
-      summary: Preview URL for desktop or mobile
+      summary: "Preview URL for desktop or mobile"
       tags:
-      - Admin and Staff Portal
-      x-access: content:view
+        - "Admin and Staff Portal"
+      x-access: "content:view"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "The draft rendered exactly as GET /public/pages/{slug} would serve it after publishing (same renderer, Accept-Language applies, image blocks get url). Staff only; Cache-Control: no-store and X-Robots-Tag: noindex, nofollow. device is echoed for the website (layout is its job). Response: { preview: true, device, status, has_unpublished_changes, missing_translations, page }."
       parameters:
-      - name: pageId
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "pageId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "device"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            enum:
+              - "desktop"
+              - "mobile"
+            default: "desktop"
+      responses:
+        "200":
+          description: "Preview"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
+        - "NOT_FOUND (404: page)"
   /admin/cms/media:
     post:
-      summary: Upload an image or media file
+      summary: "Upload an image or media file"
       tags:
-      - Admin and Staff Portal
-      x-access: content:edit
+        - "Admin and Staff Portal"
+      x-access: "content:edit"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Uploads one website image or document as multipart/form-data (field \"file\", no other fields): png, jpg, webp up to 5 MB or pdf up to 10 MB. SVG is never accepted (it can carry scripts) and the first bytes must match the extension. Stored under the \"site/\" prefix (files.kind asset), the only prefix ever linked publicly: through PUBLIC_MEDIA_BASE_URL when set, else 7-day signed links. Private storage paths are never returned. Alt text is given where the image is used (image blocks, body.cover_alt). No virus scanner is connected yet: files stay scan_status pending, and infected or failed files are refused wherever used. A scanner must be added before launch. Audited. Response: { id, original_name, mime_type, size_bytes, kind, scan_status, url, created_at }."
       requestBody:
+        required: true
         content:
-          application/json:
+          "multipart/form-data":
             schema:
-              type: object
+              type: "object"
+              additionalProperties: false
+              required:
+                - "file"
+              properties:
+                file:
+                  type: "string"
+                  format: "binary"
+      responses:
+        "201":
+          description: "The file"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "413":
+          $ref: "#/components/responses/Error"
+        "415":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400): no file, extra fields"
+        - "UNSUPPORTED_FILE_TYPE (415)"
+        - "FILE_CONTENT_MISMATCH (415)"
+        - "FILE_TOO_LARGE (413)"
   /admin/cms/portfolio:
     get:
-      summary: List portfolio items
+      summary: "List portfolio items"
       tags:
-      - Admin and Staff Portal
-      x-access: content:view
+        - "Admin and Staff Portal"
+      x-access: "content:view"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Case studies. q searches slug, English title and client name. Paginated: { count, page, page_size, next, previous, results }. Item: { id, slug, title, summary, body { blocks, cover_alt }, service { code, name }, sector, languages, client_name, year, cover_file_id, cover_url, project_id, consent_status (pending, approved, anonymised), consent_record_id, is_featured, status (draft, published, archived), sort_order, has_unpublished_changes, published_version, missing_translations, created_at, updated_at }."
       parameters:
-      - $ref: '#/components/parameters/Page'
-      - $ref: '#/components/parameters/PageSize'
-    post:
-      summary: Create an item
-      tags:
-      - Admin and Staff Portal
-      x-access: content:edit
-      x-phase: 1
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: "q"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+          description: "Search text"
+        - name: "status"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            enum:
+              - "draft"
+              - "published"
+              - "archived"
+        - name: "consent_status"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            enum:
+              - "pending"
+              - "approved"
+              - "anonymised"
+        - name: "service"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        - name: "featured"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            enum:
+              - "true"
+              - "false"
+        - name: "sort"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+          description: "One of sort_order, updated_at, created_at, slug; prefix - for descending. Default sort_order."
       responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+        "200":
+          description: "Page of items"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
+    post:
+      summary: "Create an item"
+      tags:
+        - "Admin and Staff Portal"
+      x-access: "content:edit"
+      x-phase: 1
+      description: "Creates a draft case study. A cover image needs body.cover_alt. Setting consent_status approved or anonymised records the client's consent (consent_note required; who and when are audited as portfolio.consent; for a project's client a portfolio_use consent record is appended). Audited with before and after values. Item: { id, slug, title, summary, body { blocks, cover_alt }, service { code, name }, sector, languages, client_name, year, cover_file_id, cover_url, project_id, consent_status (pending, approved, anonymised), consent_record_id, is_featured, status (draft, published, archived), sort_order, has_unpublished_changes, published_version, missing_translations, created_at, updated_at }."
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              type: object
+              type: "object"
+              additionalProperties: false
+              required:
+                - "slug"
+                - "title"
+              properties:
+                slug:
+                  type: "string"
+                  pattern: "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                  minLength: 2
+                  maxLength: 120
+                  description: "Lowercase ascii and hyphens; reserved words (admin, api, login, dashboard, work, public, auth, me, portfolio, voices, blog, legal, support...) are refused"
+                title:
+                  type: "object"
+                  additionalProperties: false
+                  required:
+                    - "en"
+                  properties:
+                    en:
+                      type: "string"
+                      maxLength: 200
+                    ny:
+                      type: "string"
+                      maxLength: 200
+                  description: "Plain text in English (required) and Chichewa (optional; the public API falls back to English). HTML is refused."
+                summary:
+                  type: "object"
+                  additionalProperties: false
+                  required:
+                    - "en"
+                  properties:
+                    en:
+                      type: "string"
+                      maxLength: 500
+                    ny:
+                      type: "string"
+                      maxLength: 500
+                  description: "Plain text in English (required) and Chichewa (optional; the public API falls back to English). HTML is refused."
+                body:
+                  type: "object"
+                  additionalProperties: false
+                  properties:
+                    blocks:
+                      type: "array"
+                      items:
+                        type: "object"
+                        description: "See \"Content blocks\" in API_Endpoints.md: heading { level 2-4, text }, paragraph { text }, list { style bullet|number, items[] }, link { text, href }, image { file_id, alt, caption? }, button { text, href, style primary|secondary }. href: https://, mailto:, tel:, /path or #anchor only."
+                        required:
+                          - "type"
+                        properties:
+                          type:
+                            type: "string"
+                            enum:
+                              - "heading"
+                              - "paragraph"
+                              - "list"
+                              - "link"
+                              - "image"
+                              - "button"
+                    cover_alt:
+                      type: "object"
+                      additionalProperties: false
+                      required:
+                        - "en"
+                      properties:
+                        en:
+                          type: "string"
+                          maxLength: 300
+                        ny:
+                          type: "string"
+                          maxLength: 300
+                      description: "Plain text in English (required) and Chichewa (optional; the public API falls back to English). HTML is refused."
+                service:
+                  type: "string"
+                  nullable: true
+                sector:
+                  type: "string"
+                  maxLength: 40
+                  description: "Plain text; HTML is refused"
+                  nullable: true
+                languages:
+                  type: "array"
+                  maxItems: 10
+                  items:
+                    type: "string"
+                client_name:
+                  type: "string"
+                  maxLength: 150
+                  description: "Plain text; HTML is refused"
+                  nullable: true
+                year:
+                  type: "integer"
+                  nullable: true
+                cover_file_id:
+                  type: "string"
+                  format: "uuid"
+                  nullable: true
+                project_id:
+                  type: "string"
+                  format: "uuid"
+                  nullable: true
+                is_featured:
+                  type: "boolean"
+                sort_order:
+                  type: "integer"
+                consent_status:
+                  type: "string"
+                  enum:
+                    - "pending"
+                    - "approved"
+                    - "anonymised"
+                consent_note:
+                  type: "string"
+                  maxLength: 1000
+                  description: "Required when consent_status becomes approved or anonymised: how the client agreed"
+      responses:
+        "201":
+          description: "The item"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "413":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400): consent_note missing, cover alt missing"
+        - "SLUG_TAKEN (409)"
+        - "UNKNOWN_SERVICE (422)"
+        - "UNKNOWN_LANGUAGE (422)"
+        - "UNKNOWN_PROJECT (422)"
+        - "MEDIA_NOT_USABLE (422: details.files [{ file_id, reason: not_found, not_website_media, failed_virus_check, not_an_image }]; use POST /admin/cms/media)"
+        - "PAYLOAD_TOO_LARGE (413)"
   /admin/cms/portfolio/{itemId}:
     patch:
-      summary: Edit an item
+      summary: "Edit an item"
       tags:
-      - Admin and Staff Portal
-      x-access: content:edit
+        - "Admin and Staff Portal"
+      x-access: "content:edit"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Edits a case study. Title, summary, body, client name, year and cover change publicly only on publish (snapshot); filters, consent, featured and order are live. A published address change needs a reason (portfolio.slug_change audited). Audited with before and after values. Item: { id, slug, title, summary, body { blocks, cover_alt }, service { code, name }, sector, languages, client_name, year, cover_file_id, cover_url, project_id, consent_status (pending, approved, anonymised), consent_record_id, is_featured, status (draft, published, archived), sort_order, has_unpublished_changes, published_version, missing_translations, created_at, updated_at }."
       parameters:
-      - name: itemId
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "itemId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       requestBody:
-        content:
-          application/json:
-            schema:
-              type: object
-    delete:
-      summary: Archive an item
-      tags:
-      - Admin and Staff Portal
-      x-access: content:edit
-      x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
-      parameters:
-      - name: itemId
-        in: path
         required: true
-        schema:
-          type: string
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              additionalProperties: false
+              properties:
+                slug:
+                  type: "string"
+                  pattern: "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                  minLength: 2
+                  maxLength: 120
+                  description: "Lowercase ascii and hyphens; reserved words (admin, api, login, dashboard, work, public, auth, me, portfolio, voices, blog, legal, support...) are refused"
+                title:
+                  type: "object"
+                  additionalProperties: false
+                  required:
+                    - "en"
+                  properties:
+                    en:
+                      type: "string"
+                      maxLength: 200
+                    ny:
+                      type: "string"
+                      maxLength: 200
+                  description: "Plain text in English (required) and Chichewa (optional; the public API falls back to English). HTML is refused."
+                summary:
+                  type: "object"
+                  additionalProperties: false
+                  required:
+                    - "en"
+                  properties:
+                    en:
+                      type: "string"
+                      maxLength: 500
+                    ny:
+                      type: "string"
+                      maxLength: 500
+                  description: "Plain text in English (required) and Chichewa (optional; the public API falls back to English). HTML is refused."
+                body:
+                  type: "object"
+                  additionalProperties: false
+                  properties:
+                    blocks:
+                      type: "array"
+                      items:
+                        type: "object"
+                        description: "See \"Content blocks\" in API_Endpoints.md: heading { level 2-4, text }, paragraph { text }, list { style bullet|number, items[] }, link { text, href }, image { file_id, alt, caption? }, button { text, href, style primary|secondary }. href: https://, mailto:, tel:, /path or #anchor only."
+                        required:
+                          - "type"
+                        properties:
+                          type:
+                            type: "string"
+                            enum:
+                              - "heading"
+                              - "paragraph"
+                              - "list"
+                              - "link"
+                              - "image"
+                              - "button"
+                    cover_alt:
+                      type: "object"
+                      additionalProperties: false
+                      required:
+                        - "en"
+                      properties:
+                        en:
+                          type: "string"
+                          maxLength: 300
+                        ny:
+                          type: "string"
+                          maxLength: 300
+                      description: "Plain text in English (required) and Chichewa (optional; the public API falls back to English). HTML is refused."
+                service:
+                  type: "string"
+                  nullable: true
+                sector:
+                  type: "string"
+                  maxLength: 40
+                  description: "Plain text; HTML is refused"
+                  nullable: true
+                languages:
+                  type: "array"
+                  maxItems: 10
+                  items:
+                    type: "string"
+                client_name:
+                  type: "string"
+                  maxLength: 150
+                  description: "Plain text; HTML is refused"
+                  nullable: true
+                year:
+                  type: "integer"
+                  nullable: true
+                cover_file_id:
+                  type: "string"
+                  format: "uuid"
+                  nullable: true
+                project_id:
+                  type: "string"
+                  format: "uuid"
+                  nullable: true
+                is_featured:
+                  type: "boolean"
+                sort_order:
+                  type: "integer"
+                consent_status:
+                  type: "string"
+                  enum:
+                    - "pending"
+                    - "approved"
+                    - "anonymised"
+                consent_note:
+                  type: "string"
+                  maxLength: 1000
+                  description: "Required when consent_status becomes approved or anonymised: how the client agreed"
+                reason:
+                  type: "string"
+                  maxLength: 500
+                  description: "Plain text; HTML is refused"
+      responses:
+        "200":
+          description: "The item"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "413":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
+        - "NOT_FOUND (404: item)"
+        - "SLUG_TAKEN (409)"
+        - "UNKNOWN_SERVICE (422)"
+        - "UNKNOWN_LANGUAGE (422)"
+        - "UNKNOWN_PROJECT (422)"
+        - "MEDIA_NOT_USABLE (422: details.files [{ file_id, reason: not_found, not_website_media, failed_virus_check, not_an_image }]; use POST /admin/cms/media)"
+        - "PAYLOAD_TOO_LARGE (413)"
+    delete:
+      summary: "Archive an item"
+      tags:
+        - "Admin and Staff Portal"
+      x-access: "content:edit"
+      x-phase: 1
+      description: "Archives an item that was ever published (status archived, public 404, row and snapshots kept): { deleted: false, archived: true, message }. A never-published draft is deleted: { deleted: true, archived: false }. Audited."
+      parameters:
+        - name: "itemId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "200":
+          description: "Archived or deleted"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
+        - "NOT_FOUND (404: item)"
   /admin/cms/portfolio/{itemId}/publish:
     post:
-      summary: Publish (needs consent)
+      summary: "Publish (needs consent)"
       tags:
-      - Admin and Staff Portal
-      x-access: content:publish
+        - "Admin and Staff Portal"
+      x-access: "content:publish"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Publishes the draft (snapshot). Needs the client's consent: consent_status approved, or anonymised (the client name is then never shown). Public content responses carry Cache-Control: public, max-age=300, so browsers and CDNs may show the old version for up to 5 minutes after a publish (there is no server-side content cache to clear). Audited with before and after values. Response: { item, version_no, missing_translations }."
       parameters:
-      - name: itemId
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "itemId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       requestBody:
+        required: false
         content:
-          application/json:
+          "application/json":
             schema:
-              type: object
+              type: "object"
+              additionalProperties: false
+              properties:
+                note:
+                  type: "string"
+                  maxLength: 500
+                  description: "Plain text; HTML is refused"
+      responses:
+        "200":
+          description: "Published"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
+        - "NOT_FOUND (404: item)"
+        - "CONSENT_REQUIRED (422): consent_status pending"
+        - "MEDIA_NOT_USABLE (422: details.files [{ file_id, reason: not_found, not_website_media, failed_virus_check, not_an_image }]; use POST /admin/cms/media)"
   /admin/cms/partners:
     get:
-      summary: List partners
+      summary: "List partners"
       tags:
-      - Admin and Staff Portal
-      x-access: content:view
+        - "Admin and Staff Portal"
+      x-access: "content:view"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Paginated: { count, page, page_size, next, previous, results }. Partner: { id, name, logo_file_id, logo_url, website_url, partner_type (partner, client, sponsor), consent_at, is_visible, sort_order, created_at, updated_at }."
       parameters:
-      - $ref: '#/components/parameters/Page'
-      - $ref: '#/components/parameters/PageSize'
-    post:
-      summary: Add a partner
-      tags:
-      - Admin and Staff Portal
-      x-access: content:edit
-      x-phase: 1
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: "q"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+          description: "Search text"
+        - name: "visible"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            enum:
+              - "true"
+              - "false"
+        - name: "sort"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+          description: "One of sort_order, created_at, updated_at; prefix - for descending. Default sort_order."
       responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+        "200":
+          description: "Page of partners"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
+    post:
+      summary: "Add a partner"
+      tags:
+        - "Admin and Staff Portal"
+      x-access: "content:edit"
+      x-phase: 1
+      description: "Adds a partner (hidden by default). Visible needs the organisation's consent (consent_recorded true with consent_note). No publish step: a visible partner is public at once. Audited with before and after values. Partner: { id, name, logo_file_id, logo_url, website_url, partner_type (partner, client, sponsor), consent_at, is_visible, sort_order, created_at, updated_at }."
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              type: object
+              type: "object"
+              additionalProperties: false
+              required:
+                - "name"
+              properties:
+                name:
+                  type: "string"
+                  maxLength: 150
+                  description: "Plain text; HTML is refused"
+                logo_file_id:
+                  type: "string"
+                  format: "uuid"
+                  nullable: true
+                website_url:
+                  type: "string"
+                  description: "https:// only"
+                  nullable: true
+                partner_type:
+                  type: "string"
+                  enum:
+                    - "partner"
+                    - "client"
+                    - "sponsor"
+                is_visible:
+                  type: "boolean"
+                sort_order:
+                  type: "integer"
+                consent_recorded:
+                  type: "boolean"
+                  description: "true records consent now (needs consent_note); false withdraws it and hides the partner"
+                consent_note:
+                  type: "string"
+                  maxLength: 1000
+                  description: "Plain text; HTML is refused"
+      responses:
+        "201":
+          description: "The partner"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400): http:// link"
+        - "CONSENT_REQUIRED (422)"
+        - "MEDIA_NOT_USABLE (422: details.files [{ file_id, reason: not_found, not_website_media, failed_virus_check, not_an_image }]; use POST /admin/cms/media)"
   /admin/cms/partners/{id}:
     patch:
-      summary: Edit a partner
+      summary: "Edit a partner"
       tags:
-      - Admin and Staff Portal
-      x-access: content:edit
+        - "Admin and Staff Portal"
+      x-access: "content:edit"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Edits a partner. Audited with before and after values. Partner: { id, name, logo_file_id, logo_url, website_url, partner_type (partner, client, sponsor), consent_at, is_visible, sort_order, created_at, updated_at }."
       parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       requestBody:
-        content:
-          application/json:
-            schema:
-              type: object
-    delete:
-      summary: Remove a partner
-      tags:
-      - Admin and Staff Portal
-      x-access: content:edit
-      x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
-      parameters:
-      - name: id
-        in: path
         required: true
-        schema:
-          type: string
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              additionalProperties: false
+              properties:
+                name:
+                  type: "string"
+                  maxLength: 150
+                  description: "Plain text; HTML is refused"
+                logo_file_id:
+                  type: "string"
+                  format: "uuid"
+                  nullable: true
+                website_url:
+                  type: "string"
+                  description: "https:// only"
+                  nullable: true
+                partner_type:
+                  type: "string"
+                  enum:
+                    - "partner"
+                    - "client"
+                    - "sponsor"
+                is_visible:
+                  type: "boolean"
+                sort_order:
+                  type: "integer"
+                consent_recorded:
+                  type: "boolean"
+                  description: "true records consent now (needs consent_note); false withdraws it and hides the partner"
+                consent_note:
+                  type: "string"
+                  maxLength: 1000
+                  description: "Plain text; HTML is refused"
+      responses:
+        "200":
+          description: "The partner"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
+        - "NOT_FOUND (404: partner)"
+        - "CONSENT_REQUIRED (422)"
+        - "MEDIA_NOT_USABLE (422: details.files [{ file_id, reason: not_found, not_website_media, failed_virus_check, not_an_image }]; use POST /admin/cms/media)"
+    delete:
+      summary: "Remove a partner"
+      tags:
+        - "Admin and Staff Portal"
+      x-access: "content:edit"
+      x-phase: 1
+      description: "Never deletes anything that was visible: an item that is (or, per the audit log, ever was) visible is hidden instead ({ deleted: false, hidden: true, message }); an item that was never visible is deleted ({ deleted: true, hidden: false }). Audited."
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "200":
+          description: "Hidden or deleted"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
+        - "NOT_FOUND (404: partner)"
   /admin/cms/testimonials:
     get:
-      summary: List testimonials
+      summary: "List testimonials"
       tags:
-      - Admin and Staff Portal
-      x-access: content:view
+        - "Admin and Staff Portal"
+      x-access: "content:view"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Paginated: { count, page, page_size, next, previous, results }. Testimonial: { id, author_name, author_role, organisation_name, quote { en, ny }, rating, avatar_file_id, avatar_url, portfolio_item, consent_record_id, has_consent, is_visible, sort_order, missing_translations, created_at, updated_at }."
       parameters:
-      - $ref: '#/components/parameters/Page'
-      - $ref: '#/components/parameters/PageSize'
-    post:
-      summary: Add a testimonial
-      tags:
-      - Admin and Staff Portal
-      x-access: content:edit
-      x-phase: 1
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: "q"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+          description: "Search text"
+        - name: "visible"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            enum:
+              - "true"
+              - "false"
+        - name: "sort"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+          description: "One of sort_order, created_at, updated_at; prefix - for descending. Default sort_order."
       responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+        "200":
+          description: "Page of testimonials"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
+    post:
+      summary: "Add a testimonial"
+      tags:
+        - "Admin and Staff Portal"
+      x-access: "content:edit"
+      x-phase: 1
+      description: "Adds a testimonial (hidden by default). Visible needs the client's consent: consent { user_id of a client, note } appends a portfolio_use consent record; or consent_record_id of an existing granted record; or a linked case study with consent. The public API also shows only consented testimonials. Audited with before and after values. Testimonial: { id, author_name, author_role, organisation_name, quote { en, ny }, rating, avatar_file_id, avatar_url, portfolio_item, consent_record_id, has_consent, is_visible, sort_order, missing_translations, created_at, updated_at }."
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              type: object
+              type: "object"
+              additionalProperties: false
+              required:
+                - "author_name"
+                - "quote"
+              properties:
+                author_name:
+                  type: "string"
+                  maxLength: 150
+                  description: "Plain text; HTML is refused"
+                author_role:
+                  type: "string"
+                  maxLength: 150
+                  description: "Plain text; HTML is refused"
+                  nullable: true
+                organisation_name:
+                  type: "string"
+                  maxLength: 150
+                  description: "Plain text; HTML is refused"
+                  nullable: true
+                quote:
+                  type: "object"
+                  additionalProperties: false
+                  required:
+                    - "en"
+                  properties:
+                    en:
+                      type: "string"
+                      maxLength: 1000
+                    ny:
+                      type: "string"
+                      maxLength: 1000
+                  description: "Plain text in English (required) and Chichewa (optional; the public API falls back to English). HTML is refused."
+                rating:
+                  type: "integer"
+                  minimum: 1
+                  maximum: 5
+                  nullable: true
+                avatar_file_id:
+                  type: "string"
+                  format: "uuid"
+                  nullable: true
+                portfolio_item_id:
+                  type: "string"
+                  format: "uuid"
+                  nullable: true
+                consent_record_id:
+                  type: "string"
+                  format: "uuid"
+                  nullable: true
+                  description: "A granted, not withdrawn portfolio_use or marketing consent record"
+                consent:
+                  type: "object"
+                  additionalProperties: false
+                  required:
+                    - "user_id"
+                    - "note"
+                  properties:
+                    user_id:
+                      type: "string"
+                      format: "uuid"
+                    note:
+                      type: "string"
+                      maxLength: 1000
+                      description: "Plain text; HTML is refused"
+                is_visible:
+                  type: "boolean"
+                sort_order:
+                  type: "integer"
+      responses:
+        "201":
+          description: "The testimonial"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400): both consent and consent_record_id"
+        - "CONSENT_REQUIRED (422)"
+        - "INVALID_CONSENT_RECORD (422)"
+        - "INVALID_CONSENT_USER (422)"
+        - "UNKNOWN_PORTFOLIO_ITEM (422)"
+        - "MEDIA_NOT_USABLE (422: details.files [{ file_id, reason: not_found, not_website_media, failed_virus_check, not_an_image }]; use POST /admin/cms/media)"
   /admin/cms/testimonials/{id}:
     patch:
-      summary: Edit a testimonial
+      summary: "Edit a testimonial"
       tags:
-      - Admin and Staff Portal
-      x-access: content:edit
+        - "Admin and Staff Portal"
+      x-access: "content:edit"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Edits a testimonial. Audited with before and after values. Testimonial: { id, author_name, author_role, organisation_name, quote { en, ny }, rating, avatar_file_id, avatar_url, portfolio_item, consent_record_id, has_consent, is_visible, sort_order, missing_translations, created_at, updated_at }."
       parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       requestBody:
-        content:
-          application/json:
-            schema:
-              type: object
-    delete:
-      summary: Remove a testimonial
-      tags:
-      - Admin and Staff Portal
-      x-access: content:edit
-      x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
-      parameters:
-      - name: id
-        in: path
         required: true
-        schema:
-          type: string
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              additionalProperties: false
+              properties:
+                author_name:
+                  type: "string"
+                  maxLength: 150
+                  description: "Plain text; HTML is refused"
+                author_role:
+                  type: "string"
+                  maxLength: 150
+                  description: "Plain text; HTML is refused"
+                  nullable: true
+                organisation_name:
+                  type: "string"
+                  maxLength: 150
+                  description: "Plain text; HTML is refused"
+                  nullable: true
+                quote:
+                  type: "object"
+                  additionalProperties: false
+                  required:
+                    - "en"
+                  properties:
+                    en:
+                      type: "string"
+                      maxLength: 1000
+                    ny:
+                      type: "string"
+                      maxLength: 1000
+                  description: "Plain text in English (required) and Chichewa (optional; the public API falls back to English). HTML is refused."
+                rating:
+                  type: "integer"
+                  minimum: 1
+                  maximum: 5
+                  nullable: true
+                avatar_file_id:
+                  type: "string"
+                  format: "uuid"
+                  nullable: true
+                portfolio_item_id:
+                  type: "string"
+                  format: "uuid"
+                  nullable: true
+                consent_record_id:
+                  type: "string"
+                  format: "uuid"
+                  nullable: true
+                  description: "A granted, not withdrawn portfolio_use or marketing consent record"
+                consent:
+                  type: "object"
+                  additionalProperties: false
+                  required:
+                    - "user_id"
+                    - "note"
+                  properties:
+                    user_id:
+                      type: "string"
+                      format: "uuid"
+                    note:
+                      type: "string"
+                      maxLength: 1000
+                      description: "Plain text; HTML is refused"
+                is_visible:
+                  type: "boolean"
+                sort_order:
+                  type: "integer"
+      responses:
+        "200":
+          description: "The testimonial"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
+        - "NOT_FOUND (404: testimonial)"
+        - "CONSENT_REQUIRED (422)"
+        - "INVALID_CONSENT_RECORD (422)"
+        - "INVALID_CONSENT_USER (422)"
+        - "UNKNOWN_PORTFOLIO_ITEM (422)"
+        - "MEDIA_NOT_USABLE (422: details.files [{ file_id, reason: not_found, not_website_media, failed_virus_check, not_an_image }]; use POST /admin/cms/media)"
+    delete:
+      summary: "Remove a testimonial"
+      tags:
+        - "Admin and Staff Portal"
+      x-access: "content:edit"
+      x-phase: 1
+      description: "Never deletes anything that was visible: an item that is (or, per the audit log, ever was) visible is hidden instead ({ deleted: false, hidden: true, message }); an item that was never visible is deleted ({ deleted: true, hidden: false }). Audited."
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "200":
+          description: "Hidden or deleted"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
+        - "NOT_FOUND (404: testimonial)"
   /admin/cms/faqs:
     get:
-      summary: List FAQs
+      summary: "List FAQs"
       tags:
-      - Admin and Staff Portal
-      x-access: content:view
+        - "Admin and Staff Portal"
+      x-access: "content:view"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "FAQs. q searches the English question. Paginated: { count, page, page_size, next, previous, results }. FAQ: { id, category, question { en, ny }, answer { en, ny }, is_published, sort_order, missing_translations, created_at, updated_at }."
       parameters:
-      - $ref: '#/components/parameters/Page'
-      - $ref: '#/components/parameters/PageSize'
-    post:
-      summary: Add a FAQ
-      tags:
-      - Admin and Staff Portal
-      x-access: content:edit
-      x-phase: 1
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: "q"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+          description: "Search text"
+        - name: "category"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        - name: "published"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            enum:
+              - "true"
+              - "false"
+        - name: "sort"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+          description: "One of sort_order, created_at, updated_at; prefix - for descending. Default sort_order."
       responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+        "200":
+          description: "Page of FAQs"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
+    post:
+      summary: "Add a FAQ"
+      tags:
+        - "Admin and Staff Portal"
+      x-access: "content:edit"
+      x-phase: 1
+      description: "Adds a FAQ (unpublished by default; no publish step: is_published true is public at once). Audited with before and after values. FAQ: { id, category, question { en, ny }, answer { en, ny }, is_published, sort_order, missing_translations, created_at, updated_at }."
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              type: object
+              type: "object"
+              additionalProperties: false
+              required:
+                - "category"
+                - "question"
+                - "answer"
+              properties:
+                category:
+                  type: "string"
+                  pattern: "^[a-z0-9_]{2,30}$"
+                question:
+                  type: "object"
+                  additionalProperties: false
+                  required:
+                    - "en"
+                  properties:
+                    en:
+                      type: "string"
+                      maxLength: 300
+                    ny:
+                      type: "string"
+                      maxLength: 300
+                  description: "Plain text in English (required) and Chichewa (optional; the public API falls back to English). HTML is refused."
+                answer:
+                  type: "object"
+                  additionalProperties: false
+                  required:
+                    - "en"
+                  properties:
+                    en:
+                      type: "string"
+                      maxLength: 5000
+                    ny:
+                      type: "string"
+                      maxLength: 5000
+                  description: "Plain text in English (required) and Chichewa (optional; the public API falls back to English). HTML is refused."
+                is_published:
+                  type: "boolean"
+                sort_order:
+                  type: "integer"
+      responses:
+        "201":
+          description: "The FAQ"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
   /admin/cms/faqs/{id}:
     patch:
-      summary: Edit a FAQ
+      summary: "Edit a FAQ"
       tags:
-      - Admin and Staff Portal
-      x-access: content:edit
+        - "Admin and Staff Portal"
+      x-access: "content:edit"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Edits a FAQ. Audited with before and after values. FAQ: { id, category, question { en, ny }, answer { en, ny }, is_published, sort_order, missing_translations, created_at, updated_at }."
       parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       requestBody:
-        content:
-          application/json:
-            schema:
-              type: object
-    delete:
-      summary: Remove a FAQ
-      tags:
-      - Admin and Staff Portal
-      x-access: content:edit
-      x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
-      parameters:
-      - name: id
-        in: path
         required: true
-        schema:
-          type: string
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              additionalProperties: false
+              properties:
+                category:
+                  type: "string"
+                  pattern: "^[a-z0-9_]{2,30}$"
+                question:
+                  type: "object"
+                  additionalProperties: false
+                  required:
+                    - "en"
+                  properties:
+                    en:
+                      type: "string"
+                      maxLength: 300
+                    ny:
+                      type: "string"
+                      maxLength: 300
+                  description: "Plain text in English (required) and Chichewa (optional; the public API falls back to English). HTML is refused."
+                answer:
+                  type: "object"
+                  additionalProperties: false
+                  required:
+                    - "en"
+                  properties:
+                    en:
+                      type: "string"
+                      maxLength: 5000
+                    ny:
+                      type: "string"
+                      maxLength: 5000
+                  description: "Plain text in English (required) and Chichewa (optional; the public API falls back to English). HTML is refused."
+                is_published:
+                  type: "boolean"
+                sort_order:
+                  type: "integer"
+      responses:
+        "200":
+          description: "The FAQ"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
+        - "NOT_FOUND (404: FAQ)"
+    delete:
+      summary: "Remove a FAQ"
+      tags:
+        - "Admin and Staff Portal"
+      x-access: "content:edit"
+      x-phase: 1
+      description: "Never deletes anything that was published: an item that is (or, per the audit log, ever was) published is hidden instead ({ deleted: false, hidden: true, message }); an item that was never published is deleted ({ deleted: true, hidden: false }). Audited."
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "200":
+          description: "Hidden or deleted"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
+        - "NOT_FOUND (404: FAQ)"
   /admin/cms/faqs/order:
     put:
-      summary: Reorder FAQs
+      summary: "Reorder FAQs"
       tags:
-      - Admin and Staff Portal
-      x-access: content:edit
+        - "Admin and Staff Portal"
+      x-access: "content:edit"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Reorders in one transaction (rows locked). ids must be exactly the FAQs of the category (or every FAQ when category is left out), each once; they get sort_order 1, 2, 3... Audited as faq.reorder with the old and new order. Response: { results [FAQ] } in the new order."
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              type: object
+              type: "object"
+              additionalProperties: false
+              required:
+                - "ids"
+              properties:
+                category:
+                  type: "string"
+                ids:
+                  type: "array"
+                  minItems: 1
+                  maxItems: 1000
+                  items:
+                    type: "string"
+                    format: "uuid"
+      responses:
+        "200":
+          description: "New order"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400): an id twice"
+        - "FAQ_SET_MISMATCH (422: details.missing, details.unknown)"
   /admin/cms/blog:
     get:
       summary: List posts
@@ -8606,112 +10229,306 @@ paths:
               type: object
   /admin/cms/team:
     get:
-      summary: List team members
+      summary: "List team members"
       tags:
-      - Admin and Staff Portal
-      x-access: content:view
+        - "Admin and Staff Portal"
+      x-access: "content:view"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Paginated: { count, page, page_size, next, previous, results }. Member: { id, user_id, name, role_title { en, ny }, bio, photo_file_id, photo_url, is_public, sort_order, missing_translations, created_at, updated_at }."
       parameters:
-      - $ref: '#/components/parameters/Page'
-      - $ref: '#/components/parameters/PageSize'
-    post:
-      summary: Add a team member
-      tags:
-      - Admin and Staff Portal
-      x-access: content:edit
-      x-phase: 1
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: "q"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+          description: "Search text"
+        - name: "public"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            enum:
+              - "true"
+              - "false"
+        - name: "sort"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+          description: "One of sort_order, created_at, updated_at; prefix - for descending. Default sort_order."
       responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+        "200":
+          description: "Page of members"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
+    post:
+      summary: "Add a team member"
+      tags:
+        - "Admin and Staff Portal"
+      x-access: "content:edit"
+      x-phase: 1
+      description: "Adds a team member (not public by default). Audited with before and after values. Member: { id, user_id, name, role_title { en, ny }, bio, photo_file_id, photo_url, is_public, sort_order, missing_translations, created_at, updated_at }."
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              type: object
+              type: "object"
+              additionalProperties: false
+              required:
+                - "name"
+                - "role_title"
+              properties:
+                user_id:
+                  type: "string"
+                  format: "uuid"
+                  nullable: true
+                name:
+                  type: "string"
+                  maxLength: 150
+                  description: "Plain text; HTML is refused"
+                role_title:
+                  type: "object"
+                  additionalProperties: false
+                  required:
+                    - "en"
+                  properties:
+                    en:
+                      type: "string"
+                      maxLength: 150
+                    ny:
+                      type: "string"
+                      maxLength: 150
+                  description: "Plain text in English (required) and Chichewa (optional; the public API falls back to English). HTML is refused."
+                bio:
+                  type: "object"
+                  additionalProperties: false
+                  required:
+                    - "en"
+                  properties:
+                    en:
+                      type: "string"
+                      maxLength: 2000
+                    ny:
+                      type: "string"
+                      maxLength: 2000
+                  description: "Plain text in English (required) and Chichewa (optional; the public API falls back to English). HTML is refused."
+                  nullable: true
+                photo_file_id:
+                  type: "string"
+                  format: "uuid"
+                  nullable: true
+                is_public:
+                  type: "boolean"
+                sort_order:
+                  type: "integer"
+      responses:
+        "201":
+          description: "The member"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
+        - "UNKNOWN_USER (422)"
+        - "MEDIA_NOT_USABLE (422: details.files [{ file_id, reason: not_found, not_website_media, failed_virus_check, not_an_image }]; use POST /admin/cms/media)"
   /admin/cms/team/{id}:
     patch:
-      summary: Edit a team member
+      summary: "Edit a team member"
       tags:
-      - Admin and Staff Portal
-      x-access: content:edit
+        - "Admin and Staff Portal"
+      x-access: "content:edit"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Edits a team member. Audited with before and after values. Member: { id, user_id, name, role_title { en, ny }, bio, photo_file_id, photo_url, is_public, sort_order, missing_translations, created_at, updated_at }."
       parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       requestBody:
-        content:
-          application/json:
-            schema:
-              type: object
-    delete:
-      summary: Remove a team member
-      tags:
-      - Admin and Staff Portal
-      x-access: content:edit
-      x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
-      parameters:
-      - name: id
-        in: path
         required: true
-        schema:
-          type: string
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              additionalProperties: false
+              properties:
+                user_id:
+                  type: "string"
+                  format: "uuid"
+                  nullable: true
+                name:
+                  type: "string"
+                  maxLength: 150
+                  description: "Plain text; HTML is refused"
+                role_title:
+                  type: "object"
+                  additionalProperties: false
+                  required:
+                    - "en"
+                  properties:
+                    en:
+                      type: "string"
+                      maxLength: 150
+                    ny:
+                      type: "string"
+                      maxLength: 150
+                  description: "Plain text in English (required) and Chichewa (optional; the public API falls back to English). HTML is refused."
+                bio:
+                  type: "object"
+                  additionalProperties: false
+                  required:
+                    - "en"
+                  properties:
+                    en:
+                      type: "string"
+                      maxLength: 2000
+                    ny:
+                      type: "string"
+                      maxLength: 2000
+                  description: "Plain text in English (required) and Chichewa (optional; the public API falls back to English). HTML is refused."
+                  nullable: true
+                photo_file_id:
+                  type: "string"
+                  format: "uuid"
+                  nullable: true
+                is_public:
+                  type: "boolean"
+                sort_order:
+                  type: "integer"
+      responses:
+        "200":
+          description: "The member"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
+        - "NOT_FOUND (404: member)"
+        - "UNKNOWN_USER (422)"
+        - "MEDIA_NOT_USABLE (422: details.files [{ file_id, reason: not_found, not_website_media, failed_virus_check, not_an_image }]; use POST /admin/cms/media)"
+    delete:
+      summary: "Remove a team member"
+      tags:
+        - "Admin and Staff Portal"
+      x-access: "content:edit"
+      x-phase: 1
+      description: "Never deletes anything that was public: an item that is (or, per the audit log, ever was) public is hidden instead ({ deleted: false, hidden: true, message }); an item that was never public is deleted ({ deleted: true, hidden: false }). Audited."
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "200":
+          description: "Hidden or deleted"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
+        - "NOT_FOUND (404: member)"
   /admin/cms/stats:
     put:
-      summary: Update headline statistics
+      summary: "Update headline statistics"
       tags:
-      - Admin and Staff Portal
-      x-access: content:edit
+        - "Admin and Staff Portal"
+      x-access: "content:edit"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "Sets manual headline statistics in one transaction (creates a key when new: label required). Automatic statistics are refused. Each change audited (site_stat.update). Response: { results [{ key, label, value (2 decimals), is_automatic, updated_at }] } (all statistics)."
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              type: object
+              type: "object"
+              additionalProperties: false
+              required:
+                - "stats"
+              properties:
+                stats:
+                  type: "array"
+                  minItems: 1
+                  maxItems: 30
+                  items:
+                    type: "object"
+                    additionalProperties: false
+                    required:
+                      - "key"
+                      - "value"
+                    properties:
+                      key:
+                        type: "string"
+                        pattern: "^[a-z0-9_]{2,40}$"
+                      label:
+                        type: "object"
+                        additionalProperties: false
+                        required:
+                          - "en"
+                        properties:
+                          en:
+                            type: "string"
+                            maxLength: 80
+                          ny:
+                            type: "string"
+                            maxLength: 80
+                        description: "Plain text in English (required) and Chichewa (optional; the public API falls back to English). HTML is refused."
+                      value:
+                        type: "string"
+                        description: "Number of 0 or more, at most 2 decimals (a JSON number is also accepted)"
+      responses:
+        "200":
+          description: "All statistics"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400): negative value, new key without label, key twice"
+        - "STAT_IS_AUTOMATIC (409)"
   /admin/support/tickets:
     get:
       summary: "List tickets"

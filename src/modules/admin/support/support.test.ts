@@ -15,6 +15,7 @@ import {
   createUserWithRoles,
   type SignedInUser,
 } from '../../../../tests/helpers/staff.js';
+import { seedNotificationTemplates } from '../../../../prisma/notification-templates.js';
 import { app } from '../../../app.js';
 import { prisma } from '../../../lib/prisma.js';
 import { notificationsSettled } from '../../../services/notification.service.js';
@@ -31,6 +32,8 @@ let ownAgent: SignedInUser;
 let viewer: SignedInUser;
 
 beforeAll(async () => {
+  // Reply emails need the new_message template (a fresh test database has none).
+  await seedNotificationTemplates(prisma);
   [client, agent, ownAgent, viewer] = await Promise.all([
     newClient(),
     staffWith(SUPPORT),

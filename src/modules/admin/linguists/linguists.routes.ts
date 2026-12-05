@@ -13,7 +13,7 @@ import {
  * API_Endpoints.md "Users, linguists and voice artists": /admin/linguists (Phase 1).
  * Mounted under /admin, after authenticate and requireStaff.
  * TODO(phase-2): GET /linguists/{userId}/performance.
- * TODO: /admin/voice-artists comes in a later step.
+ * /admin/voice-artists: see ../voice-artists/voice-artists.routes.ts.
  */
 export const adminLinguistsRouter = Router();
 
