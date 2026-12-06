@@ -228,7 +228,7 @@ function notReady(request: RequestForTasks, allowed: Set<string>): AppError {
 }
 
 const notEligible = (message: string, reason: string, assigneeId: string) =>
-  new AppError(422, 'ASSIGNEE_NOT_ELIGIBLE', message, { assignee_id: assigneeId, reason });
+  new AppError(409, 'ASSIGNEE_NOT_ELIGIBLE', message, { assignee_id: assigneeId, reason });
 
 /**
  * Checks the person can take the task and works out their pay rate.

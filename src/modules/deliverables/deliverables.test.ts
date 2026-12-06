@@ -93,6 +93,8 @@ describe('seeing deliverables', () => {
     expect(one.body.delivered_at).not.toBeNull();
     expect(one.body.approved_at).toBeNull();
     expect(one.body.file.size_bytes).toBeGreaterThan(0);
+    // No change requests yet: embedded as an empty list.
+    expect(one.body).toMatchObject({ revisions: [], revision_count: 0 });
   });
 
   it('hides draft and pending_review deliverables and their files from clients', async () => {
@@ -397,6 +399,10 @@ describe('revisions', () => {
     );
     const revisions = await get(owner, `/deliverables/${deliverable.id}/revisions`);
     expect(revisions.body.count).toBe(1);
+    // The same change request is embedded in the deliverable itself.
+    const detail = await get(owner, `/deliverables/${deliverable.id}`);
+    expect(detail.body.revision_count).toBe(1);
+    expect(detail.body.revisions[0].id).toBe(revisions.body.results[0].id);
     expect((await post(owner, `/deliverables/${v2.id}/approve`)).status).toBe(200);
   });
 

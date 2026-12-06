@@ -13,7 +13,7 @@ const params = (req: Request) => req.params as { taskId: string; trackId: string
 
 export const subtitlesController = {
   open: (async (req, res) => {
-    res.json(await service.openForTask(requireUser(req), params(req).taskId));
+    res.json(await service.openForTask(requireUser(req), params(req).taskId, auditContext(req)));
   }) satisfies RequestHandler,
 
   bulkSave: (async (req, res) => {

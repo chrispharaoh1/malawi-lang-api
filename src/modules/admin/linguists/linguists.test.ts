@@ -120,6 +120,88 @@ describe('skills', () => {
   });
 });
 
+describe('suitable_for_task', () => {
+  it('keeps only linguists who could be assigned, ranked by availability then workload', async () => {
+    // A confidential transcription in Tumbuka (no other test gives tum skills).
+    const tum = (extra: Parameters<typeof linguistWith>[1] = {}) =>
+      linguistWith([{ service: 'transcription', language: 'tum' }], { ndaSigned: true, ...extra });
+    const [free, loaded, busy, away, noNda, wrongLanguage] = await Promise.all([
+      tum(),
+      tum(),
+      tum({ availability: 'busy' }),
+      tum({ availability: 'away' }),
+      tum({ ndaSigned: false }),
+      linguistWith([{ service: 'transcription', language: 'en' }], { ndaSigned: true }),
+    ]);
+    const client = await newClient();
+    const { requestId } = await queuedRequest(client.id, 'transcription', {
+      confidential: true,
+      source: 'tum',
+    });
+    const task = await prisma.tasks.create({
+      data: { service_request_id: requestId, task_type: 'transcribe' },
+      select: { id: true },
+    });
+    await prisma.tasks.create({
+      data: { service_request_id: requestId, task_type: 'proofread', assignee_id: loaded.id },
+    });
+
+    const res = await adminGet(viewer, `/linguists?page_size=100&suitable_for_task=${task.id}`);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const ids = idsOf(res.body.results);
+    // Available with no work, then available with one open task, then busy.
+    expect(ids.filter((id) => [free.id, loaded.id, busy.id].includes(id))).toEqual([
+      free.id,
+      loaded.id,
+      busy.id,
+    ]);
+    for (const excluded of [away, noNda, wrongLanguage]) expect(ids).not.toContain(excluded.id);
+    const busyRow = (res.body.results as { id: string; suitability: object }[]).find(
+      (r) => r.id === busy.id,
+    );
+    expect(busyRow?.suitability).toMatchObject({ warnings: ['LINGUIST_BUSY'] });
+    expect(res.body.results[0].suitability.rank).toBe(1);
+
+    // Whoever ranks first can really be assigned.
+    const assigner = await staffWith(['tasks:assign', 'tasks:view']);
+    const assigned = await api
+      .post(`/api/v1/admin/tasks/${task.id}/assign`)
+      .set(assigner.auth)
+      .send({ assignee_id: free.id });
+    expect(assigned.status, JSON.stringify(assigned.body)).toBe(200);
+  });
+
+  it('rejects staff-only tasks, unknown tasks and a bad id', async () => {
+    const client = await newClient();
+    const { requestId } = await queuedRequest(client.id, 'transcription');
+    const intake = await prisma.tasks.create({
+      data: { service_request_id: requestId, task_type: 'intake_check' },
+      select: { id: true },
+    });
+    expectError(
+      await adminGet(viewer, `/linguists?suitable_for_task=${intake.id}`),
+      400,
+      'VALIDATION_ERROR',
+    );
+    expectError(
+      await adminGet(viewer, '/linguists?suitable_for_task=00000000-0000-4000-8000-000000000000'),
+      404,
+      'NOT_FOUND',
+    );
+    expectError(
+      await adminGet(viewer, '/linguists?suitable_for_task=nope'),
+      400,
+      'VALIDATION_ERROR',
+    );
+    const outsider = await staffWith(['tasks:view']);
+    expectError(
+      await adminGet(outsider, `/linguists?suitable_for_task=${intake.id}`),
+      403,
+      'PERMISSION_DENIED',
+    );
+  });
+});
+
 describe('listing, detail and editing', () => {
   it('filters by service, language, tier, availability and search, with open task counts', async () => {
     const senior = await linguistWith([{ service: 'voice_over', language: 'ny' }], {

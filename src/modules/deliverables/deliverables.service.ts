@@ -37,6 +37,8 @@ import { BOM, parseSubtitles } from './subtitle-parser.js';
 /** Largest file shown in the browser preview. */
 export const PREVIEW_MAX_BYTES = 1024 * 1024;
 export const MAX_OPEN_REVISIONS = 3;
+/** Revision requests embedded in GET /deliverables/{id}, newest first. */
+export const EMBEDDED_REVISIONS = 20;
 const TEXT_FORMATS = new Set(['txt']);
 const SUBTITLE_FORMATS = new Set(['srt', 'vtt']);
 
@@ -254,8 +256,22 @@ export const deliverablesService = {
 
   async get(user: AuthUser, scope: Scope, deliverableId: string) {
     const row = await loadDeliverable(user, scope, deliverableId);
-    const latest = await deliverablesRepository.latestVersion(row.service_request_id);
-    return toDeliverableResponse(row, latest);
+    const [latest, revisions] = await Promise.all([
+      deliverablesRepository.latestVersion(row.service_request_id),
+      // The review screen shows the change requests with the deliverable; the full list (and
+      // older ones) stays at GET /deliverables/{id}/revisions.
+      deliverablesRepository.listRevisions({
+        deliverableId: row.id,
+        orderBy: [{ created_at: 'desc' }],
+        skip: 0,
+        take: EMBEDDED_REVISIONS,
+      }),
+    ]);
+    return {
+      ...toDeliverableResponse(row, latest),
+      revisions: revisions.rows.map(toRevisionResponse),
+      revision_count: revisions.count,
+    };
   },
 
   /**

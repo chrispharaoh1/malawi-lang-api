@@ -105,8 +105,8 @@ describe('PUT /me/password', () => {
         .put('/api/v1/me/password')
         .set(bearer(access_token))
         .send({ current_password: 'wrong-password', new_password: 'new-password-123' }),
-      400,
-      'INVALID_CURRENT_PASSWORD',
+      403,
+      'REAUTH_REQUIRED',
     );
 
     const res = await api

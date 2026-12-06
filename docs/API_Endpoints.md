@@ -1,6 +1,6 @@
 # API Endpoints
 
-Total endpoints: 499.
+Total endpoints: 502 (Phase 1: 303, Phase 2: 172, Phase 3: 12, Phase 4: 15), plus 5 operations-only routes outside `/api/v1` (see Webhooks and Operations).
 Base path: `/api/v1`. Access column: a permission (module:action) or a role. Phase 1 = MVP, 2 = finance and team features, 3 = AI, 4 = partner API. Build Phase 1 first; mark later endpoints `TODO(phase-N)`.
 
 ## Authentication and Account
@@ -13,7 +13,7 @@ Sign-in, registration, password and security settings, and the signed-in user's 
 |---|---|---|---|---|
 | POST | `/auth/register` | Create a client account with email or phone and password (Sends verification email or SMS) | Public | 1 |
 | POST | `/auth/login` | Sign in with email or phone and password; returns tokens or a two-factor challenge | Public | 1 |
-| POST | `/auth/google` | Sign in or register with a Google ID token | Public | 1 |
+| POST | `/auth/google` | Sign in or register with a Google ID token (503 PROVIDER_NOT_CONFIGURED when GOOGLE_CLIENT_ID is not set; GET /public/config auth_methods.google tells the login screen) | Public | 1 |
 | POST | `/auth/2fa/verify` | Complete sign-in with a two-factor code | Public (challenge token) | 2 |
 | POST | `/auth/refresh` | Exchange a refresh token for a new access token (Rotates the refresh token) | Public (refresh token) | 1 |
 | POST | `/auth/logout` | End the current session | Any user | 1 |
@@ -39,7 +39,7 @@ Sign-in, registration, password and security settings, and the signed-in user's 
 | PATCH | `/me` | Update name, phone, language and time zone | Any user | 1 |
 | POST | `/me/avatar` | Upload or replace profile photo (Uses the file upload flow) | Any user | 1 |
 | DELETE | `/me/avatar` | Remove profile photo | Any user | 1 |
-| PUT | `/me/password` | Change password (requires current password) | Any user | 1 |
+| PUT | `/me/password` | Change password (requires current password) (A wrong current_password gives 403 REAUTH_REQUIRED, as every re-authentication; it was 400 INVALID_CURRENT_PASSWORD) | Any user | 1 |
 | GET | `/me/sessions` | List active sessions and devices | Any user | 2 |
 | DELETE | `/me/sessions/{sessionId}` | End one session | Any user | 2 |
 | POST | `/me/2fa/setup` | Start two-factor setup; returns secret and QR code | Any user | 2 |
@@ -66,10 +66,10 @@ Endpoints used by the public website and its forms. No sign-in needed. Responses
 | GET | `/public/services/{code}` | One service with options, formats and sample output | Public | 1 |
 | GET | `/public/languages` | Active languages | Public | 1 |
 | GET | `/public/turnaround-options` | Delivery speed choices (Optional service filter) | Public | 1 |
-| GET | `/public/pricing` | Rate cards by service and currency (currency=MWK or USD) | Public | 1 |
+| GET | `/public/pricing` | Rate cards by service and currency (currency=MWK or USD) (Lookup list, unpaginated: { results } with every item; no page, page_size, count, next or previous) | Public | 1 |
 | POST | `/public/estimates` | Instant price estimate for a service and quantity (Used by the quick estimate card) | Public | 1 |
-| GET | `/public/payment-methods` | Payment methods currently offered | Public | 1 |
-| GET | `/public/config` | Public settings: currencies, file limits, supported formats, contact details | Public | 1 |
+| GET | `/public/payment-methods` | Payment methods currently offered (Lookup list, unpaginated: { results } with every item; no page, page_size, count, next or previous) | Public | 1 |
+| GET | `/public/config` | Public settings: currencies, file limits, supported formats, contact details (Also auth_methods: { password, google }, the sign-in methods this server accepts) | Public | 1 |
 
 ### Showcase content
 
@@ -83,7 +83,7 @@ Endpoints used by the public website and its forms. No sign-in needed. Responses
 | GET | `/public/partners` | Partner and client logos | Public | 1 |
 | GET | `/public/testimonials` | Approved testimonials | Public | 1 |
 | GET | `/public/team` | Team members | Public | 1 |
-| GET | `/public/stats` | Headline statistics | Public | 1 |
+| GET | `/public/stats` | Headline statistics (Lookup list, unpaginated: { results } with every item; no page, page_size, count, next or previous) | Public | 1 |
 | GET | `/public/faqs` | FAQs (Filter: category) | Public | 1 |
 | GET | `/public/blog` | Blog posts (Filters: tag) | Public | 2 |
 | GET | `/public/blog/{slug}` | One blog post | Public | 2 |
@@ -125,7 +125,7 @@ Everything a signed-in client does. Clients see only their own records, or their
 | POST | `/projects/{projectId}/submit` | Submit the project for review (Validates files, services and terms) | Client | 1 |
 | POST | `/projects/{projectId}/cancel` | Cancel a project that has not started | Client | 1 |
 | POST | `/projects/{projectId}/duplicate` | Create a new draft from this project (repeat order) | Client | 2 |
-| GET | `/projects/{projectId}/timeline` | Status history shown on the project page | Client | 1 |
+| GET | `/projects/{projectId}/timeline` | Status history shown on the project page (Lookup list, unpaginated: { results } with every item; no page, page_size, count, next or previous) | Client | 1 |
 | GET | `/projects/{projectId}/summary` | Price, payment, due date and assigned officer | Client | 1 |
 
 ### Files and uploads
@@ -162,7 +162,7 @@ Everything a signed-in client does. Clients see only their own records, or their
 
 | Method | Path | Description | Access | Phase |
 |---|---|---|---|---|
-| GET | `/projects/{projectId}/quotes` | Quotes for a project | Client | 1 |
+| GET | `/projects/{projectId}/quotes` | Quotes for a project (Lookup list, unpaginated: { results } with every item; no page, page_size, count, next or previous) | Client | 1 |
 | GET | `/quotes/{quoteId}` | Quote with items and totals | Client | 1 |
 | POST | `/quotes/{quoteId}/accept` | Accept a quote and create the invoice (Records the terms version) | Client | 1 |
 | POST | `/quotes/{quoteId}/decline` | Decline a quote with a reason | Client | 1 |
@@ -178,7 +178,7 @@ Everything a signed-in client does. Clients see only their own records, or their
 | GET | `/invoices/{invoiceId}/pdf` | Download the invoice as a PDF | Client | 1 |
 | POST | `/invoices/{invoiceId}/promo` | Apply a promo code | Client | 1 |
 | DELETE | `/invoices/{invoiceId}/promo` | Remove a promo code | Client | 1 |
-| POST | `/invoices/{invoiceId}/payments` | Start a payment (mobile money, card, bank transfer, wallet) (Requires Idempotency-Key header) | Client | 1 |
+| POST | `/invoices/{invoiceId}/payments` | Start a payment (mobile money, card, bank transfer, wallet) (Requires Idempotency-Key header) (Response, and every payment response, includes next_action { type: redirect, approve_on_phone, upload_proof, wait, retry or none; url; poll_url; poll_after_seconds } next to status) | Client | 1 |
 | GET | `/payments` | List payments | Client | 1 |
 | GET | `/payments/{paymentId}` | Payment status (Polled while a mobile money request is pending) | Client | 1 |
 | POST | `/payments/{paymentId}/retry` | Retry a failed payment | Client | 2 |
@@ -194,7 +194,7 @@ Everything a signed-in client does. Clients see only their own records, or their
 | Method | Path | Description | Access | Phase |
 |---|---|---|---|---|
 | GET | `/service-requests/{requestId}/deliverables` | Versions of the deliverable | Client | 1 |
-| GET | `/deliverables/{deliverableId}` | Deliverable detail | Client | 1 |
+| GET | `/deliverables/{deliverableId}` | Deliverable detail (Includes revisions, its 20 newest revision requests, and revision_count) | Client | 1 |
 | GET | `/deliverables/{deliverableId}/content` | Text, subtitles or audio list for in-browser preview | Client | 1 |
 | GET | `/deliverables/{deliverableId}/download` | Signed download URL | Client | 1 |
 | POST | `/deliverables/{deliverableId}/approve` | Approve and complete | Client | 1 |
@@ -271,7 +271,7 @@ Used by Super Admin, Admin, Moderator, Officer and custom roles. Every endpoint 
 | POST | `/admin/requests/{requestId}/cancel` | Cancel with a reason | requests:change_status | 1 |
 | POST | `/admin/requests/{requestId}/generate-tasks` | Create tasks from the service pipeline | tasks:create | 1 |
 | POST | `/admin/requests/bulk` | Bulk assign or change status (Body: ids, action) | requests:change_status | 1 |
-| GET | `/admin/requests/{requestId}/history` | Status history | requests:view | 1 |
+| GET | `/admin/requests/{requestId}/history` | Status history (Lookup list, unpaginated: { results } with every item; no page, page_size, count, next or previous) | requests:view | 1 |
 | GET | `/admin/requests/export` | Export the filtered list as CSV | requests:view | 2 |
 
 ### Deliverables
@@ -281,7 +281,7 @@ Finished work sent to the client. A draft is made from the request's transcript,
 | Method | Path | Description | Access | Phase |
 |---|---|---|---|---|
 | POST | `/admin/requests/{requestId}/deliverables` | Create a draft deliverable (Body: source transcript, subtitles or upload; transcript_id + format txt/srt/csv/docx, track_id + format srt/vtt, or file_id; notes) | requests:edit | 1 |
-| GET | `/admin/requests/{requestId}/deliverables` | All versions with status and signed download links | requests:view | 1 |
+| GET | `/admin/requests/{requestId}/deliverables` | All versions with status and signed download links (Lookup list, unpaginated: { results } with every item; no page, page_size, count, next or previous) | requests:view | 1 |
 | POST | `/admin/deliverables/{deliverableId}/publish` | Deliver to the client: needs intake check and QA approved (409 NOT_READY_TO_DELIVER); a super admin may override with a reason (Body: override, reason) | requests:change_status | 1 |
 
 ### Projects
@@ -317,8 +317,8 @@ Finished work sent to the client. A draft is made from the request's transcript,
 | GET | `/admin/tasks/{taskId}` | Task detail | tasks:view | 1 |
 | POST | `/admin/requests/{requestId}/tasks` | Add a task to a request | tasks:create | 1 |
 | PATCH | `/admin/tasks/{taskId}` | Edit deadline, instructions, rate | tasks:edit | 1 |
-| POST | `/admin/tasks/{taskId}/assign` | Assign to a linguist | tasks:assign | 1 |
-| POST | `/admin/tasks/{taskId}/reassign` | Reassign with a reason | tasks:assign | 1 |
+| POST | `/admin/tasks/{taskId}/assign` | Assign to a linguist (Someone who cannot take the task: 409 ASSIGNEE_NOT_ELIGIBLE with details.reason, 409 LINGUIST_UNAVAILABLE or 409 NDA_REQUIRED) | tasks:assign | 1 |
+| POST | `/admin/tasks/{taskId}/reassign` | Reassign with a reason (Someone who cannot take the task: 409 ASSIGNEE_NOT_ELIGIBLE with details.reason, 409 LINGUIST_UNAVAILABLE or 409 NDA_REQUIRED) | tasks:assign | 1 |
 | POST | `/admin/tasks/{taskId}/status` | Change status | tasks:edit | 1 |
 | DELETE | `/admin/tasks/{taskId}` | Cancel a task | tasks:edit | 1 |
 | POST | `/admin/tasks/bulk-assign` | Assign several tasks | tasks:assign | 2 |
@@ -369,7 +369,7 @@ Finished work sent to the client. A draft is made from the request's transcript,
 | GET | `/admin/users/{userId}/sessions` | Active sessions | users:view | 2 |
 | GET | `/admin/users/{userId}/login-history` | Sign-in attempts | users:view | 2 |
 | DELETE | `/admin/users/{userId}` | Anonymise and delete | users:delete | 2 |
-| GET | `/admin/linguists` | List linguists with skills and performance | users:view | 1 |
+| GET | `/admin/linguists` | List linguists with skills and performance (Filter suitable_for_task={taskId}: only linguists the task could be assigned to, as assign checks: skill for the service in the needed language, not away, NDA for confidential projects; ranked available before busy, then fewest open tasks; each item adds suitability { rank, warnings }; sort is ignored) | users:view | 1 |
 | GET | `/admin/linguists/{userId}` | Linguist profile | users:view | 1 |
 | PATCH | `/admin/linguists/{userId}` | Edit tier, availability and notes | users:edit | 1 |
 | PUT | `/admin/linguists/{userId}/skills` | Replace skills | users:edit | 1 |
@@ -393,7 +393,7 @@ Finished work sent to the client. A draft is made from the request's transcript,
 | PUT | `/admin/roles/{roleId}/permissions` | Replace the permission matrix (Re-authentication for sensitive permissions) | roles:manage | 1 |
 | POST | `/admin/roles/{roleId}/duplicate` | Copy a role | roles:manage | 1 |
 | GET | `/admin/roles/{roleId}/users` | Users holding the role | roles:view | 1 |
-| GET | `/admin/permissions` | Permission catalogue by module | roles:view | 1 |
+| GET | `/admin/permissions` | Permission catalogue by module (Lookup list, unpaginated: { results } with every item; no page, page_size, count, next or previous) | roles:view | 1 |
 
 ### Pricing, services and languages
 
@@ -401,22 +401,22 @@ Every change is written to the audit log with before and after values. There is 
 
 | Method | Path | Description | Access | Phase |
 |---|---|---|---|---|
-| GET | `/admin/services` | List services | pricing:view | 1 |
+| GET | `/admin/services` | List services (Lookup list, unpaginated: { results } with every item; no page, page_size, count, next or previous) | pricing:view | 1 |
 | POST | `/admin/services` | Add a service | pricing:edit | 2 |
 | PATCH | `/admin/services/{serviceId}` | Edit a service (Body: name, description, is_active, sort_order; code and unit are fixed) | pricing:edit | 1 |
 | PUT | `/admin/services/{serviceId}/options-schema` | Define wizard options | pricing:edit | 2 |
 | PUT | `/admin/services/{serviceId}/languages` | Set supported language pairs (Body: pairs [{source, target or null}]); pairs not listed are deactivated, never deleted; 422 UNKNOWN_LANGUAGE | pricing:edit | 1 |
-| GET | `/admin/languages` | List languages (Filter: active) | pricing:view | 1 |
+| GET | `/admin/languages` | List languages (Filter: active) (Lookup list, unpaginated: { results } with every item; no page, page_size, count, next or previous) | pricing:view | 1 |
 | POST | `/admin/languages` | Add a language | pricing:edit | 2 |
 | PATCH | `/admin/languages/{languageId}` | Activate, rename or order (Body: name, native_name, is_active, sort_order, text_direction) | pricing:edit | 1 |
-| GET | `/admin/turnaround-options` | List options (Filters: service, active) | pricing:view | 1 |
+| GET | `/admin/turnaround-options` | List options (Filters: service, active) (Lookup list, unpaginated: { results } with every item; no page, page_size, count, next or previous) | pricing:view | 1 |
 | POST | `/admin/turnaround-options` | Add an option (Body: service, code, name, hours, price_multiplier 0–10, is_default, is_active); one default per service; 409 TURNAROUND_CODE_EXISTS | pricing:edit | 1 |
 | PATCH | `/admin/turnaround-options/{id}` | Edit an option | pricing:edit | 1 |
 | GET | `/admin/price-rules` | List price rules (Filters: service, currency, active) | pricing:view | 1 |
 | POST | `/admin/price-rules` | Create a price rule (Body: service, source_language, target_language, currency MWK/USD, unit_price, min_charge, effective_from, effective_to, is_active); 409 PRICE_RULE_OVERLAP when an active rule for the same service, languages and currency covers the dates | pricing:edit | 1 |
 | PATCH | `/admin/price-rules/{ruleId}` | Edit a price rule (Body: unit_price, min_charge, effective_from, effective_to, is_active); same overlap check | pricing:edit | 1 |
 | DELETE | `/admin/price-rules/{ruleId}` | Deactivate a rule: never deletes; sets is_active false and ends a running rule today; returns deleted false, deactivated true | pricing:edit | 1 |
-| GET | `/admin/price-modifiers` | List modifiers | pricing:view | 1 |
+| GET | `/admin/price-modifiers` | List modifiers (Lookup list, unpaginated: { results } with every item; no page, page_size, count, next or previous) | pricing:view | 1 |
 | POST | `/admin/price-modifiers` | Create a modifier (Body: code, name, service, modifier_type percent/fixed/fixed_per_unit, value, condition, is_active); percent −100 to 100, fixed amounts in MWK and not negative; 409 MODIFIER_CODE_EXISTS | pricing:edit | 1 |
 | PATCH | `/admin/price-modifiers/{id}` | Edit a modifier (Body: name, value, condition, is_active) | pricing:edit | 1 |
 | POST | `/admin/pricing/test` | Calculate a price for sample inputs: same body and same calculation as POST /public/estimates; writes nothing | pricing:view | 1 |
@@ -609,7 +609,7 @@ Scope "own" (and "team", which is own for now) means tickets and enquiries assig
 
 **Settings** come from a registry (`src/config/settings-registry.ts`): each key has a type, a schema, a default, a description and a group. Unknown keys are 400 UNKNOWN_SETTING; values are checked against the key's schema (400 VALIDATION_ERROR). A change is audited with before and after values and clears the settings cache (other API processes see it within 60 s). `payments.bank_details` needs `current_password` and every active super admin is told (in-app and email, template `critical_setting_changed`); its value is shown and audited in full so a change can be checked. Keys marked `sensitive` (none yet) would be masked in responses and audit and need the password.
 
-**Integrations: secrets live only in environment variables.** The database keeps only non-secret choices (`enabled`, `mode`, `config`, last test) in the setting `integrations.<provider>`; responses list which variables are set, never their values. In Phase 1 the adapters still choose themselves from the environment; the stored mode is shown next to the effective one. Switching to live needs a super admin and `current_password`, and is refused with **409 PROVIDER_NOT_CONFIGURED** (details.missing lists unset variables) when the environment or the code cannot run the provider live.
+**Integrations: secrets live only in environment variables.** The database keeps only non-secret choices (`enabled`, `mode`, `config`, last test) in the setting `integrations.<provider>`; responses list which variables are set, never their values. In Phase 1 the adapters still choose themselves from the environment; the stored mode is shown next to the effective one. Switching to live needs a super admin and `current_password`, and is refused with **503 PROVIDER_NOT_CONFIGURED** (details.missing lists unset variables) when the environment or the code cannot run the provider live.
 
 | Provider | Environment variables (secrets in bold) | Live possible today |
 |---|---|---|
@@ -626,8 +626,8 @@ Scope "own" (and "team", which is own for now) means tickets and enquiries assig
 | GET | `/admin/audit-logs/export` | Export as CSV | audit:view | 2 |
 | GET | `/admin/settings` | All registered settings by group, with value or default, who changed it last, and per-service patterns | settings:view | 1 |
 | PUT | `/admin/settings/{key}` | Change a setting (Body: value, current_password when the key needs it); 400 UNKNOWN_SETTING, VALIDATION_ERROR; 403 REAUTH_REQUIRED; 422 UNKNOWN_SERVICE | settings:edit | 1 |
-| GET | `/admin/integrations` | Integration status for payment, sms, whatsapp, email and storage: stored choice, effective adapter and mode, which variables are set (never values), last test | settings:view | 1 |
-| PUT | `/admin/integrations/{provider}` | Configure an integration (Body: enabled, mode, non-secret config); live needs a super admin and current_password; 409 PROVIDER_NOT_CONFIGURED | settings:edit | 1 |
+| GET | `/admin/integrations` | Integration status for payment, sms, whatsapp, email and storage: stored choice, effective adapter and mode, which variables are set (never values), last test (Lookup list, unpaginated: { results } with every item; no page, page_size, count, next or previous) | settings:view | 1 |
+| PUT | `/admin/integrations/{provider}` | Configure an integration (Body: enabled, mode, non-secret config); live needs a super admin and current_password; 503 PROVIDER_NOT_CONFIGURED | settings:edit | 1 |
 | POST | `/admin/integrations/{provider}/test` | Test connection safely: email or message only to you, never a payment; result stored and audited (200 with ok false when it fails; 409 NO_EMAIL or NO_PHONE) | settings:edit | 1 |
 | POST | `/admin/maintenance-mode` | Switch maintenance mode on or off | settings:edit | 2 |
 | GET | `/admin/legal-documents` | List legal document versions | settings:view | 2 |
@@ -677,7 +677,7 @@ For transcribers, translators, subtitlers, proofreaders and voice artists. Lingu
 | POST | `/work/tasks/{taskId}/start` | Start work | Linguist | 1 |
 | POST | `/work/tasks/{taskId}/time` | Record time spent | Linguist | 2 |
 | POST | `/work/tasks/{taskId}/submit` | Submit for review (Runs automatic checks first) | Linguist | 1 |
-| GET | `/work/tasks/{taskId}/files` | Files for the task | Linguist | 1 |
+| GET | `/work/tasks/{taskId}/files` | Files for the task (Lookup list, unpaginated: { results } with every item; no page, page_size, count, next or previous) | Linguist | 1 |
 | GET | `/work/tasks/{taskId}/brief` | Instructions, glossary and style guide together | Linguist | 1 |
 | GET | `/work/calendar` | Deadlines in calendar form | Linguist | 2 |
 | GET | `/work/profile` | My linguist profile | Linguist | 1 |
@@ -698,14 +698,14 @@ For transcribers, translators, subtitlers, proofreaders and voice artists. Lingu
 
 | Method | Path | Description | Access | Phase |
 |---|---|---|---|---|
-| GET | `/work/tasks/{taskId}/transcript` | Transcript with segments and speakers | Linguist | 1 |
+| GET | `/work/tasks/{taskId}/transcript` | Transcript with segments and speakers (Also brief { instructions, client_notes, glossaries with term_count, style_guides } and media { file_id, url, expires_at }, a short-lived stream URL of the source, or null; the full brief stays at GET /work/tasks/{taskId}/brief) | Linguist | 1 |
 | PUT | `/work/transcripts/{transcriptId}/segments` | Save many segments at once (auto-save) (Optimistic version check) | Linguist | 1 |
 | POST | `/work/transcripts/{transcriptId}/segments` | Insert a segment | Linguist | 1 |
 | PATCH | `/work/transcripts/{transcriptId}/segments/{segmentId}` | Edit text, time or speaker | Linguist | 1 |
 | DELETE | `/work/transcripts/{transcriptId}/segments/{segmentId}` | Delete a segment | Linguist | 1 |
 | POST | `/work/transcripts/{transcriptId}/segments/{segmentId}/split` | Split a segment at a time | Linguist | 2 |
 | POST | `/work/transcripts/{transcriptId}/segments/merge` | Merge adjacent segments | Linguist | 2 |
-| GET | `/work/transcripts/{transcriptId}/speakers` | List speakers | Linguist | 1 |
+| GET | `/work/transcripts/{transcriptId}/speakers` | List speakers (Lookup list, unpaginated: { results } with every item; no page, page_size, count, next or previous) | Linguist | 1 |
 | POST | `/work/transcripts/{transcriptId}/speakers` | Add a speaker | Linguist | 1 |
 | PATCH | `/work/transcripts/{transcriptId}/speakers/{speakerId}` | Rename a speaker | Linguist | 1 |
 | GET | `/work/transcripts/{transcriptId}/waveform` | Waveform peaks for display | Linguist | 1 |
@@ -717,7 +717,7 @@ For transcribers, translators, subtitlers, proofreaders and voice artists. Lingu
 
 | Method | Path | Description | Access | Phase |
 |---|---|---|---|---|
-| GET | `/work/tasks/{taskId}/subtitles` | Subtitle track with cues | Linguist | 1 |
+| GET | `/work/tasks/{taskId}/subtitles` | Subtitle track with cues (Also brief and media, as for the transcript editor) | Linguist | 1 |
 | PUT | `/work/subtitle-tracks/{trackId}/cues` | Save many cues at once | Linguist | 1 |
 | POST | `/work/subtitle-tracks/{trackId}/cues` | Add a cue | Linguist | 1 |
 | PATCH | `/work/subtitle-tracks/{trackId}/cues/{cueId}` | Edit text or timing | Linguist | 1 |
@@ -779,6 +779,11 @@ Inbound callbacks from payment, SMS, WhatsApp and email providers, plus operatio
 | GET | `/health` | Liveness check | Public | 1 |
 | GET | `/health/ready` | Readiness check: database, cache, storage | Public (network restricted) | 1 |
 | GET | `/version` | Application and API version | Public | 1 |
+
+Operations only, outside `/api/v1` (not counted above, not for the frontend):
+
+- `GET /health`, `GET /health/ready` and `GET /version` also answer at the root, for load balancers and deployment checks. Same responses as under `/api/v1`.
+- `PUT /dev-storage/part` and `GET /dev-storage/object`: development only. Signed upload and download URLs point here when `STORAGE_DRIVER=local`; never mounted in production. The browser uses them only through the signed URLs the API returns.
 
 ## Partner API
 

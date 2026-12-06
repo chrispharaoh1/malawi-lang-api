@@ -24,6 +24,7 @@ import {
   type PriceBreakdown,
   type PriceRuleData,
 } from '../../services/pricing.service.js';
+import { googleService } from '../auth/google.service.js';
 import { publicRepository } from './public.repository.js';
 import type {
   CastingRequestBody,
@@ -398,6 +399,8 @@ export const publicService = {
         whatsapp: text('contact.whatsapp'),
         address: text('contact.address'),
       },
+      // Sign-in methods this server accepts, so the login screen can hide the others.
+      auth_methods: { password: true, google: googleService.isConfigured() },
     };
   },
 

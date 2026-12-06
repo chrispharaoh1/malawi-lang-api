@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import express from 'express';
 import request from 'supertest';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
@@ -18,6 +19,7 @@ import { requestId } from '../../middleware/request-id.js';
 import { prisma } from '../../lib/prisma.js';
 import { notificationService } from '../../services/notification.service.js';
 import { MAX_FAILED_LOGINS } from './auth.service.js';
+import { googleService } from './google.service.js';
 import { tokenService } from './token.service.js';
 
 afterEach(() => {
@@ -381,10 +383,54 @@ describe('POST /auth/invitations/accept', () => {
 });
 
 describe('POST /auth/google', () => {
-  it('returns 501 when GOOGLE_CLIENT_ID is not set', async () => {
+  it('returns 503 PROVIDER_NOT_CONFIGURED when GOOGLE_CLIENT_ID is not set', async () => {
     const res = await api.post('/api/v1/auth/google').send({ id_token: 'anything' });
-    const error = expectError(res, 501, 'NOT_IMPLEMENTED');
+    const error = expectError(res, 503, 'PROVIDER_NOT_CONFIGURED');
     expect(error.message).toMatch(/GOOGLE_CLIENT_ID/);
+    // The login screen can hide the Google button.
+    const config = await api.get('/api/v1/public/config').expect(200);
+    expect(config.body.auth_methods).toEqual({ password: true, google: false });
+  });
+
+  it('creates a client account from a verified Google identity, then signs it in', async () => {
+    // Stubbed verifier: the real one checks Google's signature against GOOGLE_CLIENT_ID.
+    const sub = `google-${randomUUID()}`;
+    const email = uniqueEmail();
+    vi.spyOn(googleService, 'isConfigured').mockReturnValue(true);
+    vi.spyOn(googleService, 'verifyIdToken').mockResolvedValue({
+      sub,
+      email,
+      emailVerified: true,
+      name: 'Chikondi Banda',
+    });
+
+    // New to us: terms are required.
+    expectError(
+      await api.post('/api/v1/auth/google').send({ id_token: 'stub' }),
+      400,
+      'VALIDATION_ERROR',
+    );
+    const created = await api.post('/api/v1/auth/google').send({
+      id_token: 'stub',
+      terms_version: '2026-01',
+      accept_terms: true,
+      accept_privacy: true,
+    });
+    expect(created.status, JSON.stringify(created.body)).toBe(200);
+    expect(created.body).toMatchObject({
+      access_token: expect.any(String),
+      refresh_token: expect.any(String),
+      user: { email, full_name: 'Chikondi Banda', user_type: 'client' },
+    });
+    expect(created.body.user).not.toHaveProperty('google_sub');
+
+    // Same Google account again: signs in to the same user, no terms needed.
+    const again = await api.post('/api/v1/auth/google').send({ id_token: 'stub' });
+    expect(again.status).toBe(200);
+    expect(again.body.user.id).toBe(created.body.user.id);
+
+    const config = await api.get('/api/v1/public/config').expect(200);
+    expect(config.body.auth_methods.google).toBe(true);
   });
 });
 

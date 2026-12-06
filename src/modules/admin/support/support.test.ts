@@ -326,7 +326,15 @@ describe('enquiries', () => {
   it('lists untrusted text verbatim as plain text; patch adds status, assignee and a note', async () => {
     const email = uniqueEmail();
     const html = '<script>alert("x")</script><b>Hello</b>';
-    const sent = await submit({ email, subject: 'Quote <i>please</i>', message: html });
+    // Every utm key, so the reference documents them all.
+    const utm = {
+      utm_source: 'facebook',
+      utm_medium: 'social',
+      utm_campaign: 'launch',
+      utm_term: 'transcription',
+      utm_content: 'banner',
+    };
+    const sent = await submit({ email, subject: 'Quote <i>please</i>', message: html, utm });
     expect(sent.status, JSON.stringify(sent.body)).toBe(201);
     const list = await adminGet(viewer, `/enquiries?q=${encodeURIComponent(email)}`);
     expect(list.status).toBe(200);
@@ -335,6 +343,7 @@ describe('enquiries', () => {
       message: html,
       message_format: 'text',
       status: 'new',
+      utm,
     });
 
     const id = sent.body.id as string;

@@ -29,7 +29,7 @@ import {
  * In Phase 1 the adapters still choose themselves from the environment (e.g.
  * PAYMENT_PROVIDER_MODE, SMTP_HOST, STORAGE_DRIVER); the stored mode is the recorded choice,
  * shown next to the effective one ("matches_environment"). Switching to live needs a super
- * admin and the password again, and is refused (409 PROVIDER_NOT_CONFIGURED) when the
+ * admin and the password again, and is refused (503 PROVIDER_NOT_CONFIGURED) when the
  * environment cannot run the provider live (variables missing, or no live adapter yet).
  */
 
@@ -329,7 +329,7 @@ export const adminIntegrationsService = {
       }
       const environment = environmentStatus(provider);
       if (!environment.live_available) {
-        throw new AppError(409, 'PROVIDER_NOT_CONFIGURED', environment.live_unavailable_reason!, {
+        throw new AppError(503, 'PROVIDER_NOT_CONFIGURED', environment.live_unavailable_reason!, {
           provider,
           missing: environment.variables.filter((v) => !v.set).map((v) => v.name),
         });

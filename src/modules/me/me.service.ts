@@ -149,7 +149,10 @@ export const meService = {
         });
       }
       if (!(await verifyPassword(user.password_hash, body.current_password))) {
-        throw new AppError(400, 'INVALID_CURRENT_PASSWORD', 'Your current password is incorrect');
+        // Same answer as every other current_password check (middleware/require-reauth.ts).
+        throw new AppError(403, 'REAUTH_REQUIRED', 'Your current password is incorrect', {
+          field: 'current_password',
+        });
       }
       if (body.current_password === body.new_password) {
         throw new ValidationError('The new password must be different from the current one');

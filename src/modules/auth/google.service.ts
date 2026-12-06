@@ -4,7 +4,7 @@
  * issuer and expiry with jsonwebtoken. Certificates are cached as Google's headers allow.
  */
 import jwt from 'jsonwebtoken';
-import { AppError, NotImplementedError, UnauthorizedError } from '../../common/errors.js';
+import { AppError, UnauthorizedError } from '../../common/errors.js';
 import { env } from '../../config/env.js';
 
 const CERTS_URL = 'https://www.googleapis.com/oauth2/v1/certs';
@@ -45,8 +45,11 @@ export const googleService = {
   async verifyIdToken(idToken: string): Promise<GoogleIdentity> {
     const clientId = env.GOOGLE_CLIENT_ID;
     if (!clientId) {
-      throw new NotImplementedError(
+      throw new AppError(
+        503,
+        'PROVIDER_NOT_CONFIGURED',
         'Google sign-in is not configured on this server (GOOGLE_CLIENT_ID is not set)',
+        { provider: 'google' },
       );
     }
 

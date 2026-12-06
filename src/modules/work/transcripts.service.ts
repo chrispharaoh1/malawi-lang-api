@@ -23,6 +23,7 @@ import type {
   PatchSpeakerBody,
 } from './transcripts.schema.js';
 import { waveformTool, type WaveformPeaks } from './waveform.js';
+import { editorContext } from './editor-context.js';
 import { workRepository } from './work.repository.js';
 
 /** Task statuses in which the linguist may change the transcript. */
@@ -169,7 +170,7 @@ export const transcriptsService = {
    * GET /work/tasks/{id}/transcript: the current transcript of the task's request and file,
    * created as a draft (version 1, origin human) the first time.
    */
-  async openForTask(user: AuthUser, taskId: string) {
+  async openForTask(user: AuthUser, taskId: string, context: AuditContext) {
     const task = await workRepository.findOwn(user.id, taskId);
     if (!task) throw new NotFoundError('Task not found');
     const request = task.service_requests;
@@ -201,7 +202,11 @@ export const transcriptsService = {
       await repo.copyToNextVersion(transcript, user.id);
       transcript = await repo.findCurrent(request.id, request.file_id);
     }
-    return state(transcript!.id, EDITABLE_TASK_STATUSES.includes(task.status));
+    const [current, extras] = await Promise.all([
+      state(transcript!.id, EDITABLE_TASK_STATUSES.includes(task.status)),
+      editorContext(user, task, request.file_id, context),
+    ]);
+    return { ...current, ...extras };
   },
 
   /** What the submit checks need, or null when there is no transcript yet. */

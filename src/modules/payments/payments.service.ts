@@ -130,6 +130,44 @@ function instructionsFor(row: PaymentRow): string | null {
   }
 }
 
+/** Seconds between status polls the API answers with a fresh provider check. */
+const POLL_AFTER_SECONDS = 3;
+
+/**
+ * What the client should do next, so the payment screen needs no method-specific logic:
+ *  - redirect: open `url` (card checkout), then poll;
+ *  - approve_on_phone: the payer approves on their phone (mobile money); poll;
+ *  - upload_proof: bank transfer made, send the proof to `url` (POST /payments/{id}/proof);
+ *  - wait: nothing to do but poll (provider still starting, or proof under review);
+ *  - retry: the payment failed or was rejected; start a new one with a new Idempotency-Key;
+ *  - none: paid.
+ */
+function nextAction(row: PaymentRow, checkoutUrl: string | null) {
+  const poll = `/api/v1/payments/${row.id}`;
+  const action = (
+    type: 'redirect' | 'approve_on_phone' | 'upload_proof' | 'wait' | 'retry' | 'none',
+    url: string | null = null,
+    polling = true,
+  ) => ({
+    type,
+    url,
+    poll_url: polling ? poll : null,
+    poll_after_seconds: polling ? POLL_AFTER_SECONDS : null,
+  });
+  if (row.status === 'confirmed' || row.status === 'refunded') return action('none', null, false);
+  if (row.status === 'failed' || row.status === 'rejected') {
+    return action('retry', `/api/v1/invoices/${row.invoices.id}/payments`, false);
+  }
+  if (row.method === 'bank_transfer') {
+    return row.payment_proofs.some((p) => p.status === 'pending')
+      ? action('wait')
+      : action('upload_proof', `/api/v1/payments/${row.id}/proof`);
+  }
+  if (row.method === 'card') return checkoutUrl ? action('redirect', checkoutUrl) : action('wait');
+  if (MOBILE_MONEY_METHODS.includes(row.method)) return action('approve_on_phone');
+  return action('wait');
+}
+
 async function toPaymentResponse(row: PaymentRow) {
   const response = storedResponse(row);
   const checkoutUrl = typeof response.checkout_url === 'string' ? response.checkout_url : null;
@@ -158,6 +196,7 @@ async function toPaymentResponse(row: PaymentRow) {
     payer_phone: maskPhone(row.payer_phone),
     checkout_url: row.status === 'pending' ? checkoutUrl : null,
     instructions: instructionsFor(row),
+    next_action: nextAction(row, row.status === 'pending' ? checkoutUrl : null),
     bank_transfer:
       row.method === 'bank_transfer'
         ? { payment_reference: row.reference, bank_details: await settingsService.bankDetails() }

@@ -575,6 +575,67 @@ describe('partners, testimonials, team', () => {
   });
 });
 
+describe('reading and editing single items', () => {
+  it('GET /cms/pages/{id} returns the draft page with its sections', async () => {
+    const page = await newPage([section('Our services')]);
+    const res = await adminGet(viewer, `/cms/pages/${page.id}`);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body).toMatchObject({
+      id: page.id,
+      slug: page.slug,
+      status: 'draft',
+      title: { en: 'About us', ny: 'Za ife' },
+    });
+    expect(res.body.sections).toHaveLength(1);
+    expect(res.body.sections[0]).toMatchObject({ section_type: 'content' });
+  });
+
+  it('GET /cms/testimonials lists them; PATCH edits one and is audited', async () => {
+    const created = await adminPost(editor, '/cms/testimonials', {
+      author_name: 'Mphatso',
+      author_role: 'Producer',
+      quote: tr('Fast and accurate', 'Mwachangu komanso molondola'),
+    });
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+
+    const list = await adminGet(viewer, '/cms/testimonials?page_size=100');
+    expect(list.status, JSON.stringify(list.body)).toBe(200);
+    expect(list.body).toMatchObject({ count: expect.any(Number), previous: null });
+    expect((list.body.results as { id: string }[]).map((t) => t.id)).toContain(created.body.id);
+
+    const audits = await auditCount(created.body.id, 'testimonial.update');
+    const patched = await adminPatch(editor, `/cms/testimonials/${created.body.id}`, {
+      rating: 5,
+      organisation_name: '[DEMO] Lilongwe Media Ltd',
+    });
+    expect(patched.status, JSON.stringify(patched.body)).toBe(200);
+    expect(patched.body).toMatchObject({
+      id: created.body.id,
+      rating: 5,
+      organisation_name: '[DEMO] Lilongwe Media Ltd',
+      author_name: 'Mphatso',
+    });
+    expect(await auditCount(created.body.id, 'testimonial.update')).toBe(audits + 1);
+  });
+
+  it('PATCH /cms/team/{id} edits a team member', async () => {
+    const member = await adminPost(editor, '/cms/team', {
+      name: 'Tiwonge',
+      role_title: tr('Translator', 'Womasulira'),
+    });
+    expect(member.status, JSON.stringify(member.body)).toBe(201);
+    const patched = await adminPatch(editor, `/cms/team/${member.body.id}`, {
+      role_title: tr('Lead translator', 'Mtsogoleri wa omasulira'),
+    });
+    expect(patched.status, JSON.stringify(patched.body)).toBe(200);
+    expect(patched.body).toMatchObject({
+      id: member.body.id,
+      name: 'Tiwonge',
+      role_title: { en: 'Lead translator', ny: 'Mtsogoleri wa omasulira' },
+    });
+  });
+});
+
 describe('faqs and stats', () => {
   it('reorders exactly the FAQs of a category in one go', async () => {
     const category = `c${randomUUID().slice(0, 8).replace(/-/g, '')}`;

@@ -16,7 +16,7 @@ const params = (req: Request) =>
 
 export const transcriptsController = {
   open: (async (req, res) => {
-    res.json(await service.openForTask(requireUser(req), params(req).taskId));
+    res.json(await service.openForTask(requireUser(req), params(req).taskId, auditContext(req)));
   }) satisfies RequestHandler,
 
   bulkSave: (async (req, res) => {
