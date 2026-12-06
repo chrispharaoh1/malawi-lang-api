@@ -71,7 +71,11 @@ describe('opening the subtitles', () => {
       },
       editable: false,
       cues: [],
+      brief: { glossaries: expect.any(Array), style_guides: expect.any(Array) },
     });
+    // The source media to time against, as a short-lived stream URL (or null without one).
+    expect(first.body).toHaveProperty('media');
+    if (first.body.media) expect(first.body.media.url).toEqual(expect.any(String));
     const again = await workGet(linguist, `/tasks/${order.timingId}/subtitles`);
     expect(again.body.track.id).toBe(first.body.track.id);
     expect(

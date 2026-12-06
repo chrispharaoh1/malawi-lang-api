@@ -323,13 +323,13 @@ describe('integrations', () => {
     // Tests run without SMTP_HOST and with local storage: neither can go live.
     const email = expectError(
       await put(superAdmin, '/integrations/email', { mode: 'live', current_password: PASSWORD }),
-      409,
+      503,
       'PROVIDER_NOT_CONFIGURED',
     );
     expect((email.details as { missing: string[] }).missing).toContain('SMTP_HOST');
     expectError(
       await put(superAdmin, '/integrations/payment', { mode: 'live', current_password: PASSWORD }),
-      409,
+      503,
       'PROVIDER_NOT_CONFIGURED',
     );
     const rows = await prisma.audit_logs.findMany({

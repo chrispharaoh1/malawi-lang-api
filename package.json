@@ -20,6 +20,7 @@
     "db:seed:demo": "tsx prisma/seed-demo.ts",
     "db:matrix": "tsx prisma/permission-matrix.ts",
     "db:test:setup": "tsx prisma/test-db.ts",
+    "docs:api": "tsx scripts/docs-api/generate.ts",
     "dev:make-quote": "tsx scripts/dev-make-quote.ts",
     "dev:make-deliverable": "tsx scripts/dev-make-deliverable.ts",
     "worker": "tsx watch src/jobs/worker.ts",

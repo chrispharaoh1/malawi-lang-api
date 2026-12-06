@@ -11,6 +11,6 @@
     "types": ["node"],
     "sourceMap": true
   },
-  "include": ["src/**/*", "prisma/**/*.ts", "scripts/**/*.ts", "tests/**/*.ts", "*.ts"],
+  "include": ["src/**/*", "prisma/**/*.ts", "scripts/**/*.ts", "tests/**/*.ts", "docs/api-reference/types/*.ts", "*.ts"],
   "exclude": ["node_modules", "dist"]
 }

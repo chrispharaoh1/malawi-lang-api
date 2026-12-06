@@ -76,7 +76,11 @@ describe('opening the transcript', () => {
       editable: false,
       speakers: [],
       segments: [],
+      // The editor opens with one call: the brief summary and a stream URL of the media.
+      brief: { glossaries: expect.any(Array), style_guides: expect.any(Array) },
+      media: { file_id: order.fileId, url: expect.any(String), expires_at: expect.any(String) },
     });
+    expect(first.body.brief).toHaveProperty('instructions');
     const again = await workGet(linguist, `/tasks/${order.taskId}/transcript`);
     expect(again.body.transcript.id).toBe(first.body.transcript.id);
     expect(await prisma.transcripts.count({ where: { service_request_id: order.requestId } })).toBe(

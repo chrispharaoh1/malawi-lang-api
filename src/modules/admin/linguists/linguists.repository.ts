@@ -78,6 +78,25 @@ export const linguistsRepository = {
     return { rows, count };
   },
 
+  /** The facts of a task that decide who can take it (suitable_for_task). */
+  findTaskForMatching(taskId: string) {
+    return prisma.tasks.findUnique({
+      where: { id: taskId },
+      select: {
+        id: true,
+        task_type: true,
+        service_requests: {
+          select: {
+            service_id: true,
+            source_language_id: true,
+            target_language_id: true,
+            projects: { select: { is_confidential: true } },
+          },
+        },
+      },
+    });
+  },
+
   /** Open task counts for several assignees in one grouped query. */
   async openTaskCounts(userIds: readonly string[]): Promise<Map<string, number>> {
     if (!userIds.length) return new Map();

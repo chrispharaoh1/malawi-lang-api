@@ -4,6 +4,7 @@ import { NotFoundError, ValidationError } from '../../../common/errors.js';
 import { buildPage, orderByArgs, pageArgs } from '../../../common/pagination.js';
 import type { Scope } from '../../../config/permissions.js';
 import { auditService, type AuditContext } from '../../../services/audit.service.js';
+import { isStaffTaskType, TASK_LANGUAGE_SIDE, type TaskType } from '../../../config/pipelines.js';
 import { formatUnitPrice } from '../../invoices/invoices.mapper.js';
 import {
   linguistsRepository as repo,
@@ -22,6 +23,73 @@ import type {
  * limit as /admin/users).
  * TODO(phase-2): GET /admin/linguists/{userId}/performance.
  */
+
+/** Most candidates ranked for one task; more is not useful on an assignment screen. */
+const MAX_RANKED = 500;
+
+/**
+ * Who can take the task: the rules of POST /admin/tasks/{id}/assign (checkAssignee in
+ * admin/tasks/tasks.service.ts) as a query: an active linguist with a skill for the
+ * request's service in the language the task type needs, not "away", and with a signed NDA
+ * when the project is confidential.
+ */
+async function suitableFor(taskId: string): Promise<Prisma.usersWhereInput> {
+  const task = await repo.findTaskForMatching(taskId);
+  if (!task) throw new NotFoundError('Task not found');
+  if (isStaffTaskType(task.task_type)) {
+    throw new ValidationError('The request is not valid', {
+      issues: [
+        {
+          path: 'suitable_for_task',
+          code: 'invalid_value',
+          message: `A ${task.task_type} task is done by staff, not a linguist`,
+        },
+      ],
+    });
+  }
+  const request = task.service_requests;
+  const side = TASK_LANGUAGE_SIDE[task.task_type as TaskType];
+  const languages = [
+    ...(side !== 'target' ? [request.source_language_id] : []),
+    ...(side !== 'source' ? [request.target_language_id] : []),
+  ].filter((id): id is string => Boolean(id));
+  return {
+    status: 'active',
+    linguist_profiles: {
+      availability: { not: 'away' },
+      ...(request.projects.is_confidential && { nda_signed_at: { not: null } }),
+      linguist_skills: { some: { service_id: request.service_id, language_id: { in: languages } } },
+    },
+  };
+}
+
+/** suitable_for_task: available before busy, then the fewest open tasks, then by name. */
+async function rankedPage(where: Prisma.usersWhereInput, query: ListLinguistsQuery, url: string) {
+  const { rows, count } = await repo.list({
+    where,
+    orderBy: [{ full_name: 'asc' }],
+    skip: 0,
+    take: MAX_RANKED,
+  });
+  const open = await repo.openTaskCounts(rows.map((r) => r.id));
+  const busy = (r: LinguistRow) => (r.linguist_profiles?.availability === 'busy' ? 1 : 0);
+  const ranked = [...rows].sort(
+    (a, b) => busy(a) - busy(b) || (open.get(a.id) ?? 0) - (open.get(b.id) ?? 0),
+  );
+  const { skip, take } = pageArgs(query);
+  return buildPage(
+    ranked.slice(skip, skip + take).map((r, i) => ({
+      ...toLinguist(r, open.get(r.id) ?? 0),
+      suitability: {
+        rank: skip + i + 1,
+        warnings: busy(r) ? ['LINGUIST_BUSY'] : [],
+      },
+    })),
+    Math.min(count, MAX_RANKED),
+    query,
+    url,
+  );
+}
 
 function linguistsWhere(scope: Scope): Prisma.usersWhereInput {
   return {
@@ -93,6 +161,7 @@ const skillKey = (s: { service_id: string; language_id: string }) =>
 
 export const adminLinguistsService = {
   async list(scope: Scope, query: ListLinguistsQuery, url: string) {
+    const suitable = query.suitable_for_task ? await suitableFor(query.suitable_for_task) : null;
     const contains = query.q ? { contains: query.q, mode: 'insensitive' as const } : undefined;
     const skill =
       query.service || query.language
@@ -114,12 +183,14 @@ export const adminLinguistsService = {
       AND: [
         linguistsWhere(scope),
         ...(Object.keys(profile).length ? [{ linguist_profiles: profile }] : []),
+        ...(suitable ? [suitable] : []),
         ...(contains
           ? [{ OR: [{ full_name: contains }, { email: contains }, { phone: contains }] }]
           : []),
       ],
     };
     const orderBy = orderByArgs<Prisma.usersOrderByWithRelationInput>(query.sort);
+    if (suitable) return rankedPage(where, query, url);
     const { rows, count } = await repo.list({ where, orderBy, ...pageArgs(query) });
     const open = await repo.openTaskCounts(rows.map((r) => r.id));
     return buildPage(

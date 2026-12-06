@@ -124,6 +124,13 @@ describe('POST /invoices/{id}/payments: validation and idempotency', () => {
       payer_phone: '**********567',
     });
     expect(first.body.provider_reference).toMatch(/^SIM-m-/);
+    // The screen follows next_action: approve on the phone, then poll the payment.
+    expect(first.body.next_action).toEqual({
+      type: 'approve_on_phone',
+      url: null,
+      poll_url: `/api/v1/payments/${first.body.id}`,
+      poll_after_seconds: 3,
+    });
 
     const again = await payApi(owner, invoiceId, airtel('+265991234567'), key);
     expect(again.status).toBe(201);
@@ -330,6 +337,10 @@ describe('bank transfers and proofs', () => {
     expect(start.body.bank_transfer.payment_reference).toBe(start.body.reference);
     expect('bank_details' in start.body.bank_transfer).toBe(true);
     const paymentId = start.body.id as string;
+    expect(start.body.next_action).toMatchObject({
+      type: 'upload_proof',
+      url: `/api/v1/payments/${paymentId}/proof`,
+    });
     const proof = (client: Client, fileId: string) =>
       api.post(`/api/v1/payments/${paymentId}/proof`).set(client.auth).send({ file_id: fileId });
 
@@ -351,6 +362,9 @@ describe('bank transfers and proofs', () => {
       await prisma.payment_proofs.count({ where: { payment_id: paymentId, status: 'pending' } }),
     ).toBe(1);
     expectError(await proof(owner, file.id), 409, 'PROOF_ALREADY_SUBMITTED');
+    // Proof under review: nothing to do but wait.
+    const waiting = await api.get(`/api/v1/payments/${paymentId}`).set(owner.auth);
+    expect(waiting.body.next_action.type).toBe('wait');
 
     // Proof under review: a new payment is blocked.
     expectError(await payApi(owner, invoiceId, airtel(), newKey()), 409, 'PAYMENT_IN_PROGRESS');

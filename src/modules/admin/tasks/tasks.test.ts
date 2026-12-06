@@ -191,7 +191,7 @@ describe('assigning', () => {
     for (const who of [sourceOnly, otherService]) {
       const err = expectError(
         await adminPost(admin, `/tasks/${translate.id}/assign`, { assignee_id: who.id }),
-        422,
+        409,
         'ASSIGNEE_NOT_ELIGIBLE',
       );
       expect(err.details).toMatchObject({ reason: 'no_skill' });
@@ -249,12 +249,12 @@ describe('assigning', () => {
     const worker = await staffWith(['tasks:work']);
     expectError(
       await adminPost(admin, `/tasks/${intake.id}/assign`, { assignee_id: linguist.id }),
-      422,
+      409,
       'ASSIGNEE_NOT_ELIGIBLE',
     );
     const missing = expectError(
       await adminPost(admin, `/tasks/${intake.id}/assign`, { assignee_id: noTasks.id }),
-      422,
+      409,
       'ASSIGNEE_NOT_ELIGIBLE',
     );
     expect(missing.details).toMatchObject({ reason: 'missing_permission' });
@@ -266,7 +266,7 @@ describe('assigning', () => {
       await adminPost(admin, `/tasks/${byType('transcribe').id}/assign`, {
         assignee_id: worker.id,
       }),
-      422,
+      409,
       'ASSIGNEE_NOT_ELIGIBLE',
     );
     expectError(

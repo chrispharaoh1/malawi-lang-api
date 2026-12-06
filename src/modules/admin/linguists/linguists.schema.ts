@@ -24,6 +24,11 @@ export const listLinguistsQuery = pageQuerySchema
     language: z.preprocess(emptyToUndefined, code('language').optional()),
     tier: z.preprocess(emptyToUndefined, z.enum(LINGUIST_TIERS).optional()),
     availability: z.preprocess(emptyToUndefined, z.enum(AVAILABILITY).optional()),
+    /**
+     * Only linguists who can take this task (as POST /admin/tasks/{id}/assign checks), ranked:
+     * available before busy, then fewest open tasks. `sort` is ignored when set.
+     */
+    suitable_for_task: z.preprocess(emptyToUndefined, z.uuid('Not a valid task id').optional()),
     sort: sortParam(['full_name', 'created_at'] as const, 'full_name'),
   })
   .strict();

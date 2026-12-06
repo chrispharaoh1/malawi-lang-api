@@ -17,6 +17,7 @@ import type {
   PatchCueBody,
   SubtitleExportQuery,
 } from './subtitles.schema.js';
+import { editorContext } from './editor-context.js';
 import { workRepository } from './work.repository.js';
 
 /** Task statuses in which the linguist may change the track. */
@@ -152,7 +153,7 @@ export const subtitlesService = {
    * final and the task is being worked on, version + 1 is created with the same cues. No
    * cues are made from the transcript here (POST .../auto-segment is Phase 2).
    */
-  async openForTask(user: AuthUser, taskId: string) {
+  async openForTask(user: AuthUser, taskId: string, context: AuditContext) {
     const task = await workRepository.findOwn(user.id, taskId);
     if (!task) throw new NotFoundError('Task not found');
     if (!hasSubtitles(task)) {
@@ -175,7 +176,11 @@ export const subtitlesService = {
       await repo.copyToNextVersion({ id: track.id, version: track.version, requestId: request.id });
       track = await repo.findCurrent(request.id);
     }
-    return state(track!.id, editable);
+    const [current, extras] = await Promise.all([
+      state(track!.id, editable),
+      editorContext(user, task, request.file_id, context),
+    ]);
+    return { ...current, ...extras };
   },
 
   /** What submit needs: the current track's cues, or null when there is no track. */

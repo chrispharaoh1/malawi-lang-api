@@ -58,6 +58,8 @@ paths:
   /auth/google:
     post:
       summary: Sign in or register with a Google ID token
+      description: 'GET /public/config auth_methods.google says whether it is enabled.
+        503 PROVIDER_NOT_CONFIGURED when GOOGLE_CLIENT_ID is not set (was 501 NOT_IMPLEMENTED).'
       tags:
       - Authentication and Account
       x-access: Public
@@ -70,6 +72,8 @@ paths:
         '401':
           $ref: '#/components/responses/Error'
         '403':
+          $ref: '#/components/responses/Error'
+        '503':
           $ref: '#/components/responses/Error'
       requestBody:
         content:
@@ -413,6 +417,8 @@ paths:
   /me/password:
     put:
       summary: Change password (requires current password)
+      description: 'A wrong current_password gives 403 REAUTH_REQUIRED (details.field
+        current_password), as on every other re-authentication; it was 400 INVALID_CURRENT_PASSWORD.'
       tags:
       - Authentication and Account
       x-access: Any user
@@ -832,7 +838,7 @@ paths:
   /public/config:
     get:
       summary: 'Public settings: currencies, file limits, supported formats, contact
-        details'
+        details, enabled sign-in methods (auth_methods)'
       tags:
       - Public Website
       x-access: Public
@@ -4375,6 +4381,8 @@ paths:
   /admin/tasks/{taskId}/assign:
     post:
       summary: Assign to a linguist
+      description: 'A person who cannot take the task gives 409: ASSIGNEE_NOT_ELIGIBLE
+        (details.reason), LINGUIST_UNAVAILABLE or NDA_REQUIRED.'
       tags:
       - Admin and Staff Portal
       x-access: tasks:assign
@@ -4387,6 +4395,8 @@ paths:
         '401':
           $ref: '#/components/responses/Error'
         '403':
+          $ref: '#/components/responses/Error'
+        '409':
           $ref: '#/components/responses/Error'
       parameters:
       - name: taskId
@@ -4402,6 +4412,8 @@ paths:
   /admin/tasks/{taskId}/reassign:
     post:
       summary: Reassign with a reason
+      description: 'A person who cannot take the task gives 409: ASSIGNEE_NOT_ELIGIBLE
+        (details.reason), LINGUIST_UNAVAILABLE or NDA_REQUIRED.'
       tags:
       - Admin and Staff Portal
       x-access: tasks:assign
@@ -4414,6 +4426,8 @@ paths:
         '401':
           $ref: '#/components/responses/Error'
         '403':
+          $ref: '#/components/responses/Error'
+        '409':
           $ref: '#/components/responses/Error'
       parameters:
       - name: taskId
@@ -5153,6 +5167,10 @@ paths:
   /admin/linguists:
     get:
       summary: List linguists with skills and performance
+      description: 'suitable_for_task={taskId}: only linguists the task could be assigned
+        to (skill for the service in the needed language, not away, NDA for confidential
+        projects), ranked available before busy, then fewest open tasks; each item gets
+        suitability { rank, warnings }. sort is ignored then.'
       tags:
       - Admin and Staff Portal
       x-access: users:view
@@ -5169,6 +5187,12 @@ paths:
       parameters:
       - $ref: '#/components/parameters/Page'
       - $ref: '#/components/parameters/PageSize'
+      - name: suitable_for_task
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
   /admin/linguists/{userId}:
     get:
       summary: Linguist profile
@@ -12072,7 +12096,7 @@ paths:
           $ref: "#/components/responses/Error"
         "403":
           $ref: "#/components/responses/Error"
-        "409":
+        "503":
           $ref: "#/components/responses/Error"
       x-error-codes:
         - "UNAUTHORIZED (401)"
@@ -12080,7 +12104,7 @@ paths:
         - "VALIDATION_ERROR (400): empty body, unknown provider, unknown config field"
         - "REAUTH_REQUIRED (403: mode live without the right current_password)"
         - "FORBIDDEN (403: mode live needs a super admin)"
-        - "PROVIDER_NOT_CONFIGURED (409)"
+        - "PROVIDER_NOT_CONFIGURED (503)"
   /admin/integrations/{provider}/test:
     post:
       summary: "Test connection"
