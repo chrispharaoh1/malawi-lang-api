@@ -122,6 +122,7 @@ describe('GET /dashboard/client', () => {
     expect(empty.body.attention).toEqual({
       quotes_awaiting_decision: [],
       unpaid_invoices: [],
+      revisions_awaiting_answer: [],
       deliverables_to_review: [],
     });
   });

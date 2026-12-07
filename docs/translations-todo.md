@@ -12,22 +12,23 @@ Used in project lists, project detail, the timeline and the client dashboard.
 
 | Key | English | Chichewa |
 |---|---|---|
-| draft | Draft | |
-| submitted | Submitted | |
-| under_review | Under review | |
-| quote_sent | Quote sent | |
-| awaiting_payment | Awaiting payment | |
-| queued | Queued | |
-| in_progress | In progress | |
-| quality_review | Quality review | |
-| delivered | Delivered | |
-| revision_requested | Revision requested | |
-| completed | Completed | |
-| on_hold | On hold | |
-| cancelled | Cancelled | |
-| refunded | Refunded | |
-| project (entity) | Project | |
-| service_request (entity) | Service request | |
+| draft | Draft | Siinathe |
+| submitted | Submitted | Yatumizidwa |
+| under_review | Under review | Ikuwunikidwa |
+| quote_sent | Quote sent | Mtengo watumizidwa |
+| awaiting_payment | Awaiting payment | Ikuyembekezera kulipilidwa |
+| queued | Queued | Yaikidwa pa ndandanda|
+| in_progress | In progress | Ikuchitika |
+| quality_review | Quality review | Kuunika kolite|
+| delivered | Delivered | Yaperekedwa|
+| revision_requested | Revision requested | Kunsintha kwapemphedwa|
+| completed | Completed | Yamalizika |
+| on_hold | On hold | Yayimitsidwa kaye |
+| cancelled | Cancelled | Yathetsedwa |
+| refunded | Refunded | Ndalama zabwezedwa |
+| project (entity) | Project | Ntchito (project) |
+| service_request (entity) | Service request | Pempho la ntchito  |
+
 
 The timeline label combines them, for example "Project: Submitted".
 
@@ -41,21 +42,21 @@ the admin pricing screens once they exist).
 
 | Field / choice | English | Chichewa |
 |---|---|---|
-| difficulty (label) | Audio quality | |
-| difficulty: normal | Clear audio | |
-| difficulty: difficult | Difficult (noise, accents, overlap) | |
-| difficulty (help) | Difficult audio takes longer and costs more. | |
-| speakers (label) | Number of speakers | |
-| speakers (help) | Three or more speakers may cost extra. | |
+| difficulty (label) | Audio quality | Kolite ya mawu|
+| difficulty: normal | Clear audio | Mawu onveka bwino|
+| difficulty: difficult | Difficult (noise, accents, overlap) | kuvuta kunva (phokoso, manvekedwe, kukolanakolana)|
+| difficulty (help) | Difficult audio takes longer and costs more. | Mawu osanveka bwino amatenga nthawi kuti timalize choncho akamakhala okwelerako mtengo |
+| speakers (label) | Number of speakers | Nambala ya anthu oyankhula|
+| speakers (help) | Three or more speakers may cost extra. | Oyankhura akakhala atatu kapena kuposera apo mtengo umatha kukwera |
 
 ### Transcription
 
 | Field / choice | English | Chichewa |
 |---|---|---|
-| timestamps (label) | Timestamps | |
-| timestamps: none | No timestamps | |
-| timestamps: 30s | Every 30 seconds | |
-| verbatim (label) | Verbatim (keep every um, ah and repetition) | |
+| timestamps (label) | Timestamps | Nthawi|
+| timestamps: none | No timestamps | Popanda nthawi|
+| timestamps: 30s | Every 30 seconds | Pa masekandi 30 aliwonse |
+| verbatim (label) | Verbatim (keep every um, ah and repetition) |  |
 | output_format (label) | Output format | |
 | output_format: docx | Word (.docx) | |
 | output_format: txt | Plain text (.txt) | |
@@ -371,3 +372,49 @@ API messages (error `message` texts):
   is missing" / "The webhook signature is not valid" / "The webhook is older than 5 minutes; it
   may be a replay" / "Unknown payment provider"
 - "The request body is nested too deeply"
+
+## Prompt B1: frontend requests (public, auth, projects, payments)
+
+Service names and descriptions (Accept-Language: ny on GET /public/services). Fill the `ny`
+texts in `src/modules/public/service-text.ts`; until then the English text from the
+`services` table is shown:
+
+- transcription, translation, subtitling, voice_over: name and description (copy the English
+  from the services table, Admin > Services)
+
+Payment methods (GET /public/payment-methods, GET /invoices/{invoiceId}/payment-options; ny in
+`src/services/payment-methods.service.ts`):
+
+- Method names: "Airtel Money", "TNM Mpamba", "Card", "Bank transfer", "PayPal" (brand names
+  may stay as they are; "Card" and "Bank transfer" need ny)
+- Field label: "Mobile money number"
+- Payment instruction: "Continue to PayPal to approve the payment. This page updates when it is
+  confirmed."
+
+Notification template:
+
+- `quote_changes_requested` (staff: the project officer, else the quote's preparer, else
+  staff who can prepare quotes), email, in-app and SMS: subject "Changes requested to quote
+  {{quote_reference}}"; email "Hi {{name}}," / "{{client_name}} asked for changes to quote
+  {{quote_reference}} for project {{project_reference}}:" / "{{message}}" / "The quote is still
+  open. Send a revised quote, or reply in the project messages." / button "Open the project";
+  in-app "{{client_name}} asked for changes to quote {{quote_reference}}
+  ({{project_reference}}): {{message}}"; SMS "Changes requested to quote {{quote_reference}}
+  for {{project_reference}}."
+
+API messages (error `message` texts):
+
+- ACCOUNT_SUSPENDED: "This account has been suspended. Please contact support."
+- INVITATION_NOT_ACCEPTED: "Accept your invitation before signing in. Use the link in the
+  invitation email."
+- TERMS_VERSION_REQUIRED: "Send terms_version: the version of the terms you accepted"
+- TERMS_VERSION_OUTDATED: "The terms have changed. Please read and accept the current version."
+- IDEMPOTENCY_KEY_INVALID: "Send an Idempotency-Key header of 8 to 64 characters (for example a
+  UUID), or none"
+- IDEMPOTENCY_KEY_REUSED: "This Idempotency-Key was already used for a different request; use
+  a new key"
+- IDEMPOTENCY_REQUEST_IN_PROGRESS: "Please try again"
+- METHOD_NOT_AVAILABLE: "This payment method is not available for {{currency}} invoices" /
+  "PayPal takes USD invoices only"
+- FILES_PENDING_SCAN: "Some files are still being checked for viruses. Please try again in a
+  few minutes."

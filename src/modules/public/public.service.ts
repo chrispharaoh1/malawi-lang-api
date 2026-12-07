@@ -6,6 +6,7 @@ import { formatMoney, type Currency } from '../../common/money.js';
 import { buildPage, pageArgs, type Page } from '../../common/pagination.js';
 import { env } from '../../config/env.js';
 import { supportedFormats } from '../../config/file-types.js';
+import { businessHoursSchema, socialLinksSchema } from '../../config/settings-registry.js';
 import type { Language } from '../../middleware/language.js';
 import { storage, storageKeys } from '../../lib/storage.js';
 import { storeSmallFile, type ReceivedFile } from '../../services/small-file.service.js';
@@ -18,14 +19,23 @@ import {
 } from '../../services/cms-render.js';
 import { publicMediaUrls } from '../../services/public-media.js';
 import { notificationService } from '../../services/notification.service.js';
+import { offeredMethods } from '../../services/payment-methods.service.js';
 import { pricingRepository } from '../../services/pricing.repository.js';
 import {
+  PROJECT_STATUSES,
+  SERVICE_REQUEST_STATUSES,
+  type StatusEntity,
+} from '../../services/status-machine.js';
+import { entityLabel, STATUS_LABELS, statusLabel } from '../projects/status-display.js';
+import {
+  currentTaxRate,
   pricingService,
   type PriceBreakdown,
   type PriceRuleData,
 } from '../../services/pricing.service.js';
 import { googleService } from '../auth/google.service.js';
 import { publicRepository } from './public.repository.js';
+import { localizeService } from './service-text.js';
 import type {
   CastingRequestBody,
   ContactBody,
@@ -44,24 +54,6 @@ import type {
 /* Settings and defaults                                                     */
 /* ------------------------------------------------------------------------- */
 
-const DEFAULT_PAYMENT_METHODS = [
-  { code: 'airtel_money', name: 'Airtel Money', enabled: true },
-  { code: 'tnm_mpamba', name: 'TNM Mpamba', enabled: true },
-  { code: 'card', name: 'Card', enabled: true },
-  { code: 'bank_transfer', name: 'Bank transfer', enabled: true },
-];
-
-/** settings."payments.methods": [{ code, name?, enabled? }] or ["airtel_money", ...]. */
-const paymentMethodsSetting = z.array(
-  z.union([
-    z.string().min(1),
-    z.object({
-      code: z.string().min(1),
-      name: z.unknown().optional(),
-      enabled: z.boolean().optional(),
-    }),
-  ]),
-);
 const stringSetting = z.string();
 const numberSetting = z.coerce.number().positive();
 
@@ -79,8 +71,13 @@ const CONFIG_KEYS = [
   'contact.phone',
   'contact.whatsapp',
   'contact.address',
+  'contact.social_links',
+  'contact.business_hours',
   'business.name',
 ] as const;
+
+/** Business hours are in Malawi time. */
+const BUSINESS_TIMEZONE = 'Africa/Blantyre';
 
 /* ------------------------------------------------------------------------- */
 /* Mapping                                                                   */
@@ -230,19 +227,26 @@ function joinMessage(details: string, message: string | undefined): string | nul
 export const publicService = {
   /* ---- Catalogue and pricing ---- */
 
-  async listServices(query: ListQuery, url: string) {
+  /** Names and descriptions follow Accept-Language (ny, English fallback). */
+  async listServices(query: ListQuery, url: string, language: Language) {
     const { rows, count } = await publicRepository.listServices({ q: query.q, ...pageArgs(query) });
-    return buildPage(rows, count, query, url);
+    return buildPage(
+      rows.map((r) => localizeService(r, language)),
+      count,
+      query,
+      url,
+    );
   },
 
   async getService(code: string, language: Language) {
     const service = await publicRepository.findService(code);
     if (!service) throw new NotFoundError('Service not found');
     const turnarounds = await publicRepository.listTurnarounds(service.id);
+    const text = localizeService(service, language);
     return {
       code: service.code,
-      name: service.name,
-      description: service.description,
+      name: text.name,
+      description: text.description,
       unit: service.unit,
       options: localizeDeep(service.options_schema, language),
       language_pairs: service.service_languages.map((pair) => ({
@@ -359,29 +363,50 @@ export const publicService = {
     return toEstimateResponse(breakdown);
   },
 
-  async paymentMethods(language: Language) {
-    const settings = await publicRepository.settings(['payments.methods']);
-    const configured = setting(settings, 'payments.methods', paymentMethodsSetting);
-    const methods = configured
-      ? configured.map((m) =>
-          typeof m === 'string'
-            ? { code: m, name: defaultMethodName(m), enabled: true }
-            : {
-                code: m.code,
-                name: pickText(m.name, language) ?? defaultMethodName(m.code),
-                enabled: m.enabled ?? true,
-              },
-        )
-      : DEFAULT_PAYMENT_METHODS;
+  /**
+   * Methods offered now (payment-methods.service.ts): name, flow, currencies, fields and
+   * logo. With ?currency, only those taking that currency. PayPal (USD) appears only when it
+   * is configured and listed in settings "payments.methods".
+   */
+  async paymentMethods(language: Language, currency?: Currency) {
+    return { results: await offeredMethods({ language, currency }) };
+  },
+
+  /** Every status label (en and ny with English fallback) for projects and service requests. */
+  statusLabels(language: Language, entityType?: StatusEntity) {
+    const entities: StatusEntity[] = entityType ? [entityType] : ['project', 'service_request'];
     return {
-      results: methods.filter((m) => m.enabled).map(({ code, name }) => ({ code, name })),
+      results: entities.map((entity) => ({
+        entity_type: entity,
+        entity_label: entityLabel(entity, language),
+        statuses: (entity === 'project' ? PROJECT_STATUSES : SERVICE_REQUEST_STATUSES).map(
+          (status) => {
+            const labels = STATUS_LABELS[status];
+            return {
+              status,
+              label: statusLabel(status, language),
+              label_en: labels?.en ?? status,
+              // null until a Chichewa label exists; label then falls back to English.
+              label_ny: labels?.ny ?? null,
+            };
+          },
+        ),
+      })),
     };
   },
 
   async config() {
-    const settings = await publicRepository.settings(CONFIG_KEYS);
+    const today = businessToday();
+    const [settings, taxRates, terms] = await Promise.all([
+      publicRepository.settings(CONFIG_KEYS),
+      pricingRepository.defaultTaxRates(),
+      publicRepository.findCurrentLegal('terms', today),
+    ]);
     const maxSizeGb = setting(settings, 'files.max_size_gb', numberSetting) ?? 5;
     const text = (key: string) => setting(settings, key, stringSetting);
+    const socialLinks = setting(settings, 'contact.social_links', socialLinksSchema) ?? {};
+    const hours = setting(settings, 'contact.business_hours', businessHoursSchema) ?? [];
+    const tax = currentTaxRate(taxRates, today);
     return {
       business_name: text('business.name'),
       currencies: ['MWK', 'USD'],
@@ -399,6 +424,17 @@ export const publicService = {
         whatsapp: text('contact.whatsapp'),
         address: text('contact.address'),
       },
+      // Only the networks that are set, e.g. { "facebook": "https://..." }.
+      social_links: Object.fromEntries(
+        Object.entries(socialLinks).filter((entry): entry is [string, string] => Boolean(entry[1])),
+      ),
+      // Days not listed are closed; times are in business_hours.timezone.
+      business_hours: { timezone: BUSINESS_TIMEZONE, periods: hours },
+      // The default tax applied to quotes and invoices today (e.g. "VAT"); null when none.
+      tax_name: tax?.name ?? null,
+      tax_rate_percent: tax ? tax.ratePercent.toFixed(2) : null,
+      // Send this as terms_version when registering; null until terms are published.
+      terms_version: terms?.version ?? null,
       // Sign-in methods this server accepts, so the login screen can hide the others.
       auth_methods: { password: true, google: googleService.isConfigured() },
     };
@@ -724,10 +760,6 @@ function pickRateRule(rules: PriceRuleData[], currency: string): PriceRuleData |
     rules[0] ??
     null
   );
-}
-
-function defaultMethodName(code: string): string {
-  return DEFAULT_PAYMENT_METHODS.find((m) => m.code === code)?.name ?? code;
 }
 
 async function assertServiceExists(code: string): Promise<void> {

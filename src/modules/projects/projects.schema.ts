@@ -55,6 +55,17 @@ const isoDate = z.preprocess(emptyToUndefined, z.iso.date('Use YYYY-MM-DD').opti
 export const listProjectsQuery = pageQuerySchema
   .extend({
     status: z.preprocess(emptyToUndefined, z.enum(PROJECT_STATUSES).optional()),
+    /** Only projects with a (not cancelled) service request for this service code. */
+    service: z.preprocess(
+      emptyToUndefined,
+      z
+        .string()
+        .trim()
+        .toLowerCase()
+        .max(30)
+        .regex(/^[a-z0-9_]+$/, 'Use a service code such as "transcription"')
+        .optional(),
+    ),
     from: isoDate,
     to: isoDate,
     sort: sortParam(['created_at', 'updated_at', 'title', 'deadline_at'] as const, '-created_at'),

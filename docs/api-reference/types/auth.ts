@@ -252,7 +252,7 @@ export type AuthRegisterRequest = {
   password: string;
   language?: "en" | "ny";
   /** min length 1; max length 20 */
-  terms_version: string;
+  terms_version?: string;
   accept_terms: true;
   accept_privacy: true;
   marketing_opt_in?: boolean;
@@ -309,6 +309,14 @@ export type AuthVerifyEmailRequest = {
  */
 export type AuthVerifyEmailResponse = {
   email_verified: boolean;
+};
+
+/**
+ * Request body of POST /api/v1/auth/verify-email/resend.
+ */
+export type AuthResendVerifyEmailRequest = {
+  /** max length 254 */
+  email?: string;
 };
 
 /**

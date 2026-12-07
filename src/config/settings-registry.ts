@@ -37,6 +37,63 @@ export interface SettingDefinition {
 }
 
 const days = (max: number, min = 1) => z.number().int().min(min).max(max);
+
+const httpsUrl = z
+  .string()
+  .trim()
+  .max(500)
+  .pipe(z.url({ protocol: /^https$/, message: 'Use an https:// link' }));
+
+/** Social networks shown on the website (GET /public/config social_links). */
+export const SOCIAL_NETWORKS = [
+  'facebook',
+  'instagram',
+  'x',
+  'linkedin',
+  'youtube',
+  'tiktok',
+] as const;
+export const socialLinksSchema = z
+  .object(Object.fromEntries(SOCIAL_NETWORKS.map((n) => [n, httpsUrl.optional()])))
+  .strict();
+
+export const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
+const clockTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use HH:MM (24-hour)');
+/** Opening hours in Malawi time: one entry per group of days; days not listed are closed. */
+export const businessHoursSchema = z
+  .array(
+    z
+      .object({
+        days: z
+          .array(z.enum(WEEKDAYS))
+          .min(1)
+          .max(7)
+          .refine((d) => new Set(d).size === d.length, 'A day is listed twice'),
+        opens: clockTime,
+        closes: clockTime,
+      })
+      .strict()
+      .refine((p) => p.opens < p.closes, { message: 'closes must be after opens', path: ['closes'] }),
+  )
+  .max(7)
+  .refine(
+    (periods) => {
+      const all = periods.flatMap((p) => p.days);
+      return new Set(all).size === all.length;
+    },
+    { message: 'Each day may appear in one entry only' },
+  );
+
+/**
+ * Environment variables that may hold the PayPal client secret (payments.paypal.secret_ref).
+ * Only names declared in src/config/env.ts are accepted, so a setting can never point at
+ * another secret.
+ */
+export const PAYPAL_SECRET_VARIABLES = [
+  'PAYPAL_CLIENT_SECRET',
+  'PAYPAL_SANDBOX_CLIENT_SECRET',
+  'PAYPAL_LIVE_CLIENT_SECRET',
+] as const;
 const decimalText = (pattern: RegExp, message: string) =>
   z.union([z.number().nonnegative().finite(), z.string().trim().regex(pattern, message)]);
 
@@ -90,6 +147,23 @@ const DEFINITIONS: SettingDefinition[] = [
     schema: z.string().trim().min(1).max(500),
     default: null,
   },
+  {
+    key: 'contact.social_links',
+    group: 'contact',
+    type: 'object',
+    description: `Social media links shown on the website, by network (${SOCIAL_NETWORKS.join(', ')}); https links only`,
+    schema: socialLinksSchema,
+    default: null,
+  },
+  {
+    key: 'contact.business_hours',
+    group: 'contact',
+    type: 'array',
+    description:
+      'Opening hours (Malawi time) shown on the website: [{ "days": ["mon", ...], "opens": "08:00", "closes": "17:00" }]; days not listed are closed',
+    schema: businessHoursSchema,
+    default: null,
+  },
   /* Files ---------------------------------------------------------------------- */
   {
     key: 'files.max_size_gb',
@@ -127,6 +201,16 @@ const DEFINITIONS: SettingDefinition[] = [
     default: false,
     requiresReauth: true,
     alertSuperAdmins: true,
+  },
+  {
+    key: 'files.allow_unscanned_submit',
+    group: 'files',
+    type: 'boolean',
+    description:
+      'Allow submitting a project whose files are not virus-scanned yet (scan pending or failed). Default: on in development and test, off in production. Infected files are always refused.',
+    schema: z.boolean(),
+    default: null,
+    requiresReauth: true,
   },
   {
     key: 'revisions.free_window_days',
@@ -215,6 +299,10 @@ const DEFINITIONS: SettingDefinition[] = [
                 .union([z.string().max(60), z.record(z.string(), z.string().max(60))])
                 .optional(),
               enabled: z.boolean().optional(),
+              /** Narrow the currencies the method is offered in (default: all it supports). */
+              currencies: z.array(z.enum(CURRENCIES)).min(1).max(2).optional(),
+              /** Logo shown on the payment screen (https). */
+              logo_url: httpsUrl.optional(),
             })
             .strict(),
         ]),
@@ -222,6 +310,53 @@ const DEFINITIONS: SettingDefinition[] = [
       .min(1)
       .max(20),
     default: null,
+  },
+  /*
+   * PayPal (USD only). Off unless every key below is set, "paypal" is listed and enabled in
+   * payments.methods, and the secret variable named by secret_ref is set. mode "live" works
+   * only with PAYMENT_PROVIDER_MODE=live, mode "sandbox" only with PAYMENT_PROVIDER_MODE=sandbox.
+   */
+  {
+    key: 'payments.paypal.client_id',
+    group: 'finance',
+    type: 'string',
+    description: 'PayPal REST app client id (not secret). The secret stays in the environment.',
+    schema: z.string().trim().min(10).max(200),
+    default: null,
+    requiresReauth: true,
+    alertSuperAdmins: true,
+  },
+  {
+    key: 'payments.paypal.secret_ref',
+    group: 'finance',
+    type: 'string',
+    description: `Name of the environment variable holding the PayPal client secret: ${PAYPAL_SECRET_VARIABLES.join(', ')}. The secret itself is never stored in the database.`,
+    schema: z.enum(PAYPAL_SECRET_VARIABLES),
+    default: 'PAYPAL_CLIENT_SECRET',
+    requiresReauth: true,
+    alertSuperAdmins: true,
+  },
+  {
+    key: 'payments.paypal.mode',
+    group: 'finance',
+    type: 'string',
+    description:
+      'sandbox (PayPal test accounts, no real money) or live. Must match PAYMENT_PROVIDER_MODE, otherwise PayPal is off.',
+    schema: z.enum(['sandbox', 'live']),
+    default: 'sandbox',
+    requiresReauth: true,
+    alertSuperAdmins: true,
+  },
+  {
+    key: 'payments.paypal.webhook_id',
+    group: 'finance',
+    type: 'string',
+    description:
+      'Id of the webhook created in the PayPal app for POST /api/v1/webhooks/payments/paypal; used to verify webhook signatures',
+    schema: z.string().trim().min(5).max(100),
+    default: null,
+    requiresReauth: true,
+    alertSuperAdmins: true,
   },
   /* Support ----------------------------------------------------------------------- */
   {

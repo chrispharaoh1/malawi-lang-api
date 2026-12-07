@@ -128,6 +128,17 @@ const CONTENT: Record<EventKey, { subject: string; email: string; inApp: string;
     inApp: 'Quote {{quote_reference}} ({{project_reference}}) was declined: {{reason}}',
     sms: 'Quote {{quote_reference}} for {{project_reference}} declined.',
   },
+  quote_changes_requested: {
+    subject: 'Changes requested to quote {{quote_reference}}',
+    email:
+      p('Hi {{name}},') +
+      p('{{client_name}} asked for changes to quote {{quote_reference}} for project {{project_reference}}:') +
+      p('{{message}}') +
+      p('The quote is still open. Send a revised quote, or reply in the project messages.') +
+      button('project_link', 'Open the project'),
+    inApp: '{{client_name}} asked for changes to quote {{quote_reference}} ({{project_reference}}): {{message}}',
+    sms: 'Changes requested to quote {{quote_reference}} for {{project_reference}}.',
+  },
   quote_sent: {
     subject: 'Your quote {{quote_reference}} is ready',
     email:

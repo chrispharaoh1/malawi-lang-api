@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import { env, runWorkerInApi } from './config/env.js';
+import { signInLimits } from './config/rate-limits.js';
 import { app } from './app.js';
 import { startQueues, stopQueues } from './jobs/queues.js';
 import { registerProcessors } from './jobs/register.js';
@@ -17,6 +18,14 @@ const server = app.listen(env.PORT, (error?: Error) => {
   }
   logger.info(`API running on http://localhost:${env.PORT} (${env.NODE_ENV})`);
 });
+
+const ignoredLimits = signInLimits(env).ignored;
+if (ignoredLimits.length) {
+  logger.warn(
+    { variables: ignoredLimits },
+    'Sign-in rate limit variables are ignored in production; the default limits apply',
+  );
+}
 
 // The API always starts the job queue so it can add jobs; it runs the processors itself only
 // when RUN_WORKER_IN_API is on (default in development). Otherwise run: npm run worker

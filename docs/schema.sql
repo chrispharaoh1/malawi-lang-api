@@ -949,13 +949,15 @@ CREATE TABLE payments (
   amount numeric(14,2) NOT NULL,
   currency varchar(3) NOT NULL,
   status varchar(10) NOT NULL DEFAULT 'initiated',
-  CONSTRAINT ck_payments_status CHECK (status IN ('initiated', 'pending', 'confirmed', 'failed', 'rejected', 'refunded')),
+  CONSTRAINT ck_payments_status CHECK (status IN ('initiated', 'pending', 'confirmed', 'failed', 'rejected', 'refunded', 'cancelled', 'expired')),
   payer_phone varchar(20),
   initiated_at timestamptz NOT NULL DEFAULT now(),
   confirmed_at timestamptz,
   confirmed_by uuid,
   failure_reason text,
   provider_response jsonb NOT NULL DEFAULT '{}'::jsonb,
+  -- Pending payments not confirmed by then are marked expired by the housekeeping job.
+  expires_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
@@ -1586,6 +1588,23 @@ CREATE TABLE webhook_events (
   CONSTRAINT uq_webhook_events_provider_event_id UNIQUE (provider, event_id)
 );
 
+-- Idempotency-Key replay store for client endpoints that create or change orders. The first
+-- response is kept so a retry with the same key and body gets it again; removed after expiry.
+CREATE TABLE idempotency_keys (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL,
+  scope varchar(120) NOT NULL,
+  key_hash varchar(64) NOT NULL,
+  request_hash varchar(64) NOT NULL,
+  status varchar(10) NOT NULL DEFAULT 'pending',
+  CONSTRAINT ck_idempotency_keys_status CHECK (status IN ('pending', 'completed')),
+  response_status smallint,
+  response_body jsonb,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  expires_at timestamptz NOT NULL,
+  CONSTRAINT uq_idempotency_keys_user_id_scope_key_hash UNIQUE (user_id, scope, key_hash)
+);
+
 -- Filters that staff save in the admin portal.
 CREATE TABLE saved_views (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -1699,6 +1718,8 @@ CREATE INDEX ix_invoice_items_invoice_id ON invoice_items (invoice_id);
 CREATE INDEX ix_payments_invoice_id ON payments (invoice_id);
 CREATE INDEX ix_payments_status ON payments (status);
 CREATE INDEX ix_payments_invoice_id_status ON payments (invoice_id, status);
+CREATE INDEX ix_payments_status_expires_at ON payments (status, expires_at);
+CREATE INDEX ix_idempotency_keys_expires_at ON idempotency_keys (expires_at);
 CREATE INDEX ix_payment_proofs_payment_id ON payment_proofs (payment_id);
 CREATE INDEX ix_refunds_payment_id ON refunds (payment_id);
 CREATE INDEX ix_wallet_transactions_wallet_id ON wallet_transactions (wallet_id);
@@ -1856,6 +1877,7 @@ ALTER TABLE invoice_items ADD CONSTRAINT fk_invoice_items_service_request_id FOR
 ALTER TABLE payments ADD CONSTRAINT fk_payments_invoice_id FOREIGN KEY (invoice_id) REFERENCES invoices (id) ON DELETE RESTRICT;
 ALTER TABLE payments ADD CONSTRAINT fk_payments_client_user_id FOREIGN KEY (client_user_id) REFERENCES users (id) ON DELETE RESTRICT;
 ALTER TABLE payments ADD CONSTRAINT fk_payments_confirmed_by FOREIGN KEY (confirmed_by) REFERENCES users (id) ON DELETE SET NULL;
+ALTER TABLE idempotency_keys ADD CONSTRAINT fk_idempotency_keys_user_id FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE;
 ALTER TABLE payment_proofs ADD CONSTRAINT fk_payment_proofs_payment_id FOREIGN KEY (payment_id) REFERENCES payments (id) ON DELETE CASCADE;
 ALTER TABLE payment_proofs ADD CONSTRAINT fk_payment_proofs_file_id FOREIGN KEY (file_id) REFERENCES files (id) ON DELETE RESTRICT;
 ALTER TABLE payment_proofs ADD CONSTRAINT fk_payment_proofs_submitted_by FOREIGN KEY (submitted_by) REFERENCES users (id) ON DELETE RESTRICT;

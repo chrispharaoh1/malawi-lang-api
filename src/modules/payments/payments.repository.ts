@@ -21,6 +21,7 @@ export const paymentSelect = {
   confirmed_at: true,
   failure_reason: true,
   provider_response: true,
+  expires_at: true,
   created_at: true,
   updated_at: true,
   invoices: {
@@ -111,6 +112,7 @@ export const paymentsRepository = {
       currency: string;
       status: 'initiated' | 'pending';
       payerPhone: string | null;
+      expiresAt: Date;
     },
   ) {
     return tx.payments.create({
@@ -124,6 +126,7 @@ export const paymentsRepository = {
         currency: data.currency,
         status: data.status,
         payer_phone: data.payerPhone,
+        expires_at: data.expiresAt,
       },
       select: { id: true, reference: true, status: true },
     });
@@ -164,16 +167,33 @@ export const paymentsRepository = {
     return { from: invoice.status, to: status, paid, amountPaid };
   },
 
-  /** Pending mobile money and card payments with a provider reference, oldest first. */
+  /** Pending mobile money, card and PayPal payments with a provider reference, oldest first. */
   findPollable(limit: number) {
     return prisma.payments.findMany({
       where: {
         status: 'pending',
-        method: { in: ['airtel_money', 'tnm_mpamba', 'card'] },
+        method: { in: ['airtel_money', 'tnm_mpamba', 'card', 'paypal'] },
         provider_reference: { not: null },
       },
       select: { id: true, provider: true, provider_reference: true },
       orderBy: { initiated_at: 'asc' },
+      take: limit,
+    });
+  },
+
+  /**
+   * Open payments whose expires_at has passed, oldest first. A bank transfer whose proof is
+   * being reviewed never expires (staff decide it).
+   */
+  findExpired(now: Date, limit: number) {
+    return prisma.payments.findMany({
+      where: {
+        status: { in: [...OPEN_PAYMENT_STATUSES] },
+        expires_at: { lt: now },
+        payment_proofs: { none: { status: 'pending' } },
+      },
+      select: { id: true, status: true, provider: true, provider_reference: true },
+      orderBy: { expires_at: 'asc' },
       take: limit,
     });
   },

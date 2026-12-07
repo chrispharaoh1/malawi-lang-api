@@ -18,3 +18,16 @@ export const authenticate: RequestHandler = async (req, _res, next) => {
   req.user = await authService.authenticateAccessToken(token.trim());
   next();
 };
+
+/**
+ * For endpoints that also work signed out: with an Authorization header it behaves exactly
+ * like authenticate (an invalid or expired token is still 401); without one, req.user stays
+ * unset.
+ */
+export const authenticateIfPresent: RequestHandler = async (req, res, next) => {
+  if (!req.get('Authorization')) {
+    next();
+    return;
+  }
+  await authenticate(req, res, next);
+};

@@ -194,6 +194,18 @@ const unprocessable = (
 /* Helpers                                                                   */
 /* ------------------------------------------------------------------------- */
 
+/** The default tax rate in effect on `today` (newest first), or null when none is set up. */
+export function currentTaxRate(
+  rates: readonly TaxRateData[],
+  today: Date,
+): TaxRateData | null {
+  return (
+    [...rates]
+      .filter((t) => isEffective(t.effectiveFrom, t.effectiveTo, today))
+      .sort((a, b) => b.effectiveFrom.getTime() - a.effectiveFrom.getTime())[0] ?? null
+  );
+}
+
 function isEffective(from: Date, to: Date | null, today: Date): boolean {
   return from <= today && (to === null || to >= today);
 }

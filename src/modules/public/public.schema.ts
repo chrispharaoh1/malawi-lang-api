@@ -65,6 +65,27 @@ export const pricingQuery = z.object({
 });
 export type PricingQuery = z.infer<typeof pricingQuery>;
 
+export const paymentMethodsQuery = z
+  .object({
+    /** Only methods that take this currency (PayPal: USD). */
+    currency: z.preprocess(
+      (v) => (typeof v === 'string' && v.trim() ? v.trim().toUpperCase() : undefined),
+      z.enum(CURRENCIES).optional(),
+    ),
+  })
+  .strict();
+export type PaymentMethodsQuery = z.infer<typeof paymentMethodsQuery>;
+
+export const statusLabelsQuery = z
+  .object({
+    entity_type: z.preprocess(
+      emptyToUndefined,
+      z.enum(['project', 'service_request']).optional(),
+    ),
+  })
+  .strict();
+export type StatusLabelsQuery = z.infer<typeof statusLabelsQuery>;
+
 export const portfolioQuery = pageQuerySchema.extend({
   service: optionalQuery(serviceCode),
   sector: optionalQuery(text(40)),

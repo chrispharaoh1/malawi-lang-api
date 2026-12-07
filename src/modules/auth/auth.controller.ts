@@ -9,6 +9,7 @@ import type {
   PasswordResetBody,
   RefreshBody,
   RegisterBody,
+  ResendVerificationBody,
   VerifyEmailBody,
 } from './auth.schema.js';
 
@@ -53,8 +54,10 @@ export const authController = {
     res.json(await authService.verifyEmail(token));
   }) satisfies RequestHandler,
 
+  /** Signed in: the account's own address. Signed out: by email, same answer either way. */
   resendVerification: (async (req, res) => {
-    await authService.resendVerification(requireUser(req));
+    if (req.user) await authService.resendVerification(req.user);
+    else await authService.resendVerificationByEmail((req.body as ResendVerificationBody).email!);
     res
       .status(202)
       .json({ message: 'If your email is not verified yet, a new link has been sent' });

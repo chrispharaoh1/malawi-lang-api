@@ -195,7 +195,7 @@ paths:
       summary: Send a new verification email
       tags:
       - Authentication and Account
-      x-access: Any user
+      x-access: Public or any user
       x-phase: 1
       responses:
         '200':
@@ -206,12 +206,21 @@ paths:
           $ref: '#/components/responses/Error'
         '403':
           $ref: '#/components/responses/Error'
-      description: Rate limited
+      description: 'Rate limited. Signed in: no body, the account''s own address. Signed
+        out: { email }; always the same 202 answer whether or not the account exists,
+        limited per IP and per address.'
       requestBody:
         content:
           application/json:
             schema:
               type: object
+              properties:
+                email:
+                  type: string
+                  format: email
+      security:
+      - {}
+      - bearerAuth: []
   /auth/verify-phone/send:
     post:
       summary: Send a verification code by SMS
@@ -831,14 +840,25 @@ paths:
           $ref: '#/components/responses/Error'
         '403':
           $ref: '#/components/responses/Error'
+      description: Each method has code, name, flow (redirect, phone or bank), currency,
+        currencies, requires_payer_phone, fields and logo_url. PayPal (USD only) is listed
+        only when configured. Lookup list, unpaginated.
       parameters:
-      - $ref: '#/components/parameters/Page'
-      - $ref: '#/components/parameters/PageSize'
+      - name: currency
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - MWK
+          - USD
       security: []
   /public/config:
     get:
       summary: 'Public settings: currencies, file limits, supported formats, contact
         details, enabled sign-in methods (auth_methods)'
+      description: Also social_links, business_hours { timezone, periods }, tax_name,
+        tax_rate_percent and terms_version (send it as terms_version when registering).
       tags:
       - Public Website
       x-access: Public
@@ -855,6 +875,34 @@ paths:
       parameters:
       - $ref: '#/components/parameters/Page'
       - $ref: '#/components/parameters/PageSize'
+      security: []
+  /public/status-labels:
+    get:
+      summary: Every status label for projects and service requests
+      tags:
+      - Public Website
+      x-access: Public
+      x-phase: 1
+      responses:
+        '200':
+          description: Success
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      description: Labels follow Accept-Language (ny with English fallback); each status
+        has label, label_en and label_ny. Lookup list, unpaginated.
+      parameters:
+      - name: entity_type
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - project
+          - service_request
       security: []
   /public/pages/{slug}:
     get:
@@ -1370,7 +1418,8 @@ paths:
           $ref: '#/components/responses/Error'
         '403':
           $ref: '#/components/responses/Error'
-      description: 'Filters: status, q, from, to'
+      description: 'Filters: status, service, q, from, to. Each row has services, unread_message_count
+        and allowed_actions.'
       parameters:
       - $ref: '#/components/parameters/Page'
       - $ref: '#/components/parameters/PageSize'
@@ -2162,6 +2211,42 @@ paths:
           application/json:
             schema:
               type: object
+  /quotes/{quoteId}/request-changes:
+    post:
+      summary: Ask for changes to a sent quote
+      tags:
+      - Client Portal
+      x-access: Client
+      x-phase: 1
+      responses:
+        '200':
+          description: Success
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      description: 'Body: message. The quote stays open; the project officer is notified;
+        audited.'
+      parameters:
+      - name: quoteId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - message
+              properties:
+                message:
+                  type: string
+                  minLength: 10
+                  maxLength: 5000
   /projects/{projectId}/quote-requests:
     post:
       summary: Ask for a custom quote
@@ -2227,10 +2312,16 @@ paths:
           $ref: '#/components/responses/Error'
         '403':
           $ref: '#/components/responses/Error'
-      description: 'Filter: status'
+      description: 'Filters: status, project_id'
       parameters:
       - $ref: '#/components/parameters/Page'
       - $ref: '#/components/parameters/PageSize'
+      - name: project_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
   /invoices/{invoiceId}:
     get:
       summary: Invoice detail
@@ -2247,6 +2338,31 @@ paths:
           $ref: '#/components/responses/Error'
         '403':
           $ref: '#/components/responses/Error'
+      parameters:
+      - name: invoiceId
+        in: path
+        required: true
+        schema:
+          type: string
+  /invoices/{invoiceId}/payment-options:
+    get:
+      summary: How the invoice can be paid now
+      tags:
+      - Client Portal
+      x-access: Client
+      x-phase: 1
+      responses:
+        '200':
+          description: Success
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+      description: Each method offered in the invoice currency with the amount it would
+        charge (never converted), flow, fields, logo_url and (bank transfer) bank_details.
+        PayPal only for USD invoices.
       parameters:
       - name: invoiceId
         in: path
@@ -2339,7 +2455,10 @@ paths:
           $ref: '#/components/responses/Error'
         '403':
           $ref: '#/components/responses/Error'
-      description: Requires Idempotency-Key header
+      description: 'Requires Idempotency-Key header. method is any code offered for the invoice
+        (GET /invoices/{invoiceId}/payment-options); 422 METHOD_NOT_AVAILABLE otherwise.
+        Redirect methods answer next_action { type: redirect, url } with server-built return
+        URLs. Responses include expires_at, invoice_amount, invoice_currency, exchange_rate.'
       parameters:
       - name: invoiceId
         in: path

@@ -90,6 +90,16 @@ const sessionData = (s: NewSession) => ({
 });
 
 export const authRepository = {
+  /** Version of the terms in force today (is_current and effective), or null when none. */
+  async currentTermsVersion(today: Date): Promise<string | null> {
+    const doc = await prisma.legal_documents.findFirst({
+      where: { doc_type: 'terms', is_current: true, effective_from: { lte: today } },
+      select: { version: true },
+      orderBy: [{ effective_from: 'desc' }, { created_at: 'desc' }],
+    });
+    return doc?.version ?? null;
+  },
+
   /* ---- Users ---- */
 
   findUserById(id: string): Promise<UserRecord | null> {

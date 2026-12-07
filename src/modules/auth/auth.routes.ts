@@ -1,5 +1,6 @@
-import { Router } from 'express';
-import { authenticate } from '../../middleware/authenticate.js';
+import { Router, type Request, type RequestHandler } from 'express';
+import { ValidationError } from '../../common/errors.js';
+import { authenticate, authenticateIfPresent } from '../../middleware/authenticate.js';
 import {
   invitationAcceptLimiter,
   passwordForgotAccountLimiter,
@@ -7,7 +8,9 @@ import {
   passwordResetLimiter,
   refreshLimiter,
   registerLimiter,
+  resendVerificationAccountLimiter,
   resendVerificationLimiter,
+  resendVerificationPublicLimiter,
   signInAccountLimiter,
   signInLimiter,
   verifyEmailLimiter,
@@ -23,8 +26,33 @@ import {
   passwordResetBody,
   refreshBody,
   registerBody,
+  resendVerificationBody,
   verifyEmailBody,
 } from './auth.schema.js';
+
+/** Runs `handler` only when `test` holds (a limiter for signed-in or signed-out callers). */
+const when =
+  (test: (req: Request) => boolean, handler: RequestHandler): RequestHandler =>
+  (req, res, next) =>
+    test(req) ? handler(req, res, next) : next();
+const signedIn = (req: Request) => req.user !== undefined;
+const signedOut = (req: Request) => req.user === undefined;
+
+/** Signed in: no body. Signed out: { email } is required. */
+const resendShape: RequestHandler = (req, _res, next) => {
+  const email = (req.body as { email?: string }).email;
+  if (req.user && email !== undefined) {
+    throw new ValidationError('Signed in: send no email; your account address is used', {
+      issues: [{ path: 'email', code: 'unrecognized', message: 'Not allowed when signed in' }],
+    });
+  }
+  if (!req.user && !email) {
+    throw new ValidationError('Send your email address', {
+      issues: [{ path: 'email', code: 'required', message: 'Required when signed out' }],
+    });
+  }
+  next();
+};
 
 /** /api/v1/auth: API_Endpoints.md "Authentication and Account". */
 export const authRouter = Router();
@@ -68,9 +96,12 @@ authRouter.post(
 );
 authRouter.post(
   '/verify-email/resend',
-  authenticate,
-  resendVerificationLimiter,
-  validate({ body: emptyBody }),
+  authenticateIfPresent,
+  when(signedIn, resendVerificationLimiter),
+  when(signedOut, resendVerificationPublicLimiter),
+  validate({ body: resendVerificationBody }),
+  resendShape,
+  when(signedOut, resendVerificationAccountLimiter),
   authController.resendVerification,
 );
 // TODO(phase-2): POST /auth/verify-phone/send and POST /auth/verify-phone/confirm (SMS)

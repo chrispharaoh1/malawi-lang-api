@@ -10,7 +10,10 @@ export const ABANDONED_AFTER_MS = 10 * 60_000;
 type OpenPayment = Awaited<ReturnType<typeof invoicesRepository.openPayments>>[number];
 
 /** Why an open payment no longer blocks a new one, or null when it still does. */
-function releaseReason(payment: OpenPayment, now: number): 'abandoned' | 'replaced' | null {
+function releaseReason(
+  payment: OpenPayment,
+  now: number,
+): 'abandoned' | 'replaced' | 'paypal_replaced' | null {
   if (
     payment.status === 'initiated' &&
     !payment.provider_reference &&
@@ -26,6 +29,9 @@ function releaseReason(payment: OpenPayment, now: number): 'abandoned' | 'replac
   ) {
     return 'replaced';
   }
+  // A PayPal order the payer left (or cancelled) at PayPal: never captured once replaced, so
+  // approving it later takes no money (the capture happens only on our side).
+  if (payment.method === 'paypal' && payment.status === 'pending') return 'paypal_replaced';
   return null;
 }
 
@@ -54,20 +60,15 @@ export async function releaseOrBlockOpenPayments(
         status: payment.status,
       });
     }
+    // Replaced PayPal orders are "cancelled" (the payer stopped); others keep "failed".
+    const to = reason === 'paypal_replaced' ? 'cancelled' : 'failed';
+    const why = reason === 'paypal_replaced' ? 'replaced' : reason;
     const changed = await paymentsRepository.updateIfOpen(tx, payment.id, {
-      status: 'failed',
-      failure_reason: reason,
+      status: to,
+      failure_reason: why,
     });
     if (changed) {
-      await recordStatusHistory(
-        tx,
-        'payment',
-        payment.id,
-        payment.status,
-        'failed',
-        changedBy,
-        reason,
-      );
+      await recordStatusHistory(tx, 'payment', payment.id, payment.status, to, changedBy, why);
     }
   }
 }

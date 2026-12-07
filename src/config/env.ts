@@ -125,6 +125,20 @@ export const envSchema = z
      */
     PAYMENT_SIMULATOR_WEBHOOK_SECRET: optionalString,
 
+    /**
+     * Raise the sign-in rate limits (POST /auth/login and /auth/google), e.g. for end-to-end
+     * test runs. Honoured only when NODE_ENV is development or test; ignored, with a warning at
+     * startup, in production (src/config/rate-limits.ts signInLimits).
+     */
+    SIGN_IN_RATE_LIMIT_PER_MINUTE: z.preprocess(
+      emptyToUndefined,
+      z.coerce.number().int().min(1).max(100_000).optional(),
+    ),
+    SIGN_IN_RATE_LIMIT_PER_ACCOUNT: z.preprocess(
+      emptyToUndefined,
+      z.coerce.number().int().min(1).max(100_000).optional(),
+    ),
+
     // Background jobs (pg-boss, stored in PostgreSQL). Default: on in development, off elsewhere.
     RUN_WORKER_IN_API: optionalBoolean,
 
@@ -172,6 +186,13 @@ export const envSchema = z
     CARD_GATEWAY_PUBLIC_KEY: optionalString,
     CARD_GATEWAY_SECRET_KEY: optionalString,
     CARD_GATEWAY_WEBHOOK_SECRET: optionalString,
+
+    // Payments: PayPal (USD only). The client id, mode and webhook id are admin settings
+    // (payments.paypal.*); the secret is only ever here. payments.paypal.secret_ref names which
+    // of these variables to use (default PAYPAL_CLIENT_SECRET).
+    PAYPAL_CLIENT_SECRET: optionalString,
+    PAYPAL_SANDBOX_CLIENT_SECRET: optionalString,
+    PAYPAL_LIVE_CLIENT_SECRET: optionalString,
   })
   .superRefine((env, ctx) => {
     const required = (key: keyof typeof env, message: string) => {

@@ -16,6 +16,17 @@ export const declineQuoteBody = z
   .strict();
 export type DeclineQuoteBody = z.infer<typeof declineQuoteBody>;
 
+export const requestQuoteChangesBody = z
+  .object({
+    message: z
+      .string()
+      .trim()
+      .min(10, 'Tell us what should change (at least 10 characters)')
+      .max(5000),
+  })
+  .strict();
+export type RequestQuoteChangesBody = z.infer<typeof requestQuoteChangesBody>;
+
 export const quoteRequestBody = z
   .object({
     message: z.string().trim().min(10, 'Tell us what you need (at least 10 characters)').max(5000),

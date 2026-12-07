@@ -31,7 +31,7 @@ export type AdminListAuditLogsQuery = {
  */
 export type AdminListAuditLogsItem = {
   id: string;
-  /** values seen: setting.update, t6ed09412.create, t6ed09412.secret, t6ed09412.update */
+  /** values seen: setting.update, t3d7de522.create, t3d7de522.secret, t3d7de522.update */
   action: string;
   /** values seen: fixture, setting */
   entity_type: string;
@@ -64,7 +64,7 @@ export type AdminListAuditLogsResponse = Page<AdminListAuditLogsItem>;
  */
 export type AdminGetAuditLogResponse = {
   id: string;
-  /** values seen: t6ed09412.secret */
+  /** values seen: t3d7de522.secret */
   action: string;
   /** values seen: fixture */
   entity_type: string;
@@ -121,11 +121,7 @@ export type AdminListConversationsItem = {
     /** values seen: closed, in_progress, open */
     status: string;
   };
-  assignee: null | {
-    /** format: uuid */
-    id: string;
-    full_name: string;
-  };
+  assignee: null;
   last_message: {
     /** format: uuid */
     id: string;
@@ -133,7 +129,7 @@ export type AdminListConversationsItem = {
       /** format: uuid */
       id: string;
       name: string;
-      /** values seen: client, staff */
+      /** values seen: client, linguist, staff */
       user_type: string;
     };
     /** values seen: deleted, sent */
@@ -251,12 +247,12 @@ export type AdminListEnquiriesItem = {
   }[];
   source: null | string;
   utm: {
-    utm_term?: string;
-    utm_medium?: string;
     /** values seen: facebook */
     utm_source?: string;
-    utm_content?: string;
     utm_campaign?: string;
+    utm_term?: string;
+    utm_medium?: string;
+    utm_content?: string;
   };
   consent_privacy: boolean;
   assignee: null | {

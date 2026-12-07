@@ -16,7 +16,7 @@ Sign-up, sign-in, tokens, email verification, passwords and invitations.
 <a id="post-auth-register"></a>
 ### POST /auth/register
 
-**Purpose:** Create a client account with email or phone and password (Sends verification email or SMS)
+**Purpose:** Create a client account with email or phone and password (Sends verification email or SMS) (terms_version must be the current terms version from GET /public/config: 400 TERMS_VERSION_REQUIRED when missing, 409 TERMS_VERSION_OUTDATED with details.current_version when old; any version is accepted while no terms are published)
 
 **Who can call it:** Anyone, no sign-in. Access: `Public`. Scope: None.
 
@@ -36,7 +36,7 @@ Body (JSON):
 | `phone` | string | no |  |
 | `password` | string | yes | min length 8; max length 256 |
 | `language` | "en" \| "ny" | no |  |
-| `terms_version` | string | yes | min length 1; max length 20 |
+| `terms_version` | string | no | min length 1; max length 20 |
 | `accept_terms` | true | yes |  |
 | `accept_privacy` | true | yes |  |
 | `marketing_opt_in` | boolean | no |  |
@@ -94,7 +94,7 @@ Example (recorded, ids fake, personal data replaced):
   "access_token": "eyJhbGciOi…(shortened)",
   "expires_in": 900,
   "refresh_token": "eyJhbGciOi…(shortened)",
-  "refresh_token_expires_at": "2027-01-04T21:32:59.564Z",
+  "refresh_token_expires_at": "2027-01-06T03:42:38.483Z",
   "user": {
     "id": "00000000-0000-4000-8000-000000000001",
     "email": "transcriber.demo@example.com",
@@ -110,8 +110,8 @@ Example (recorded, ids fake, personal data replaced):
     "two_factor_enabled": false,
     "marketing_opt_in": false,
     "avatar_file_id": null,
-    "last_login_at": "2026-12-05T21:32:59.569Z",
-    "created_at": "2026-12-05T21:32:59.571Z"
+    "last_login_at": "2026-12-07T03:42:38.485Z",
+    "created_at": "2026-12-07T03:42:38.488Z"
   }
 }
 ```
@@ -120,8 +120,10 @@ Example (recorded, ids fake, personal data replaced):
 
 | Status | Code | When | Source |
 | --- | --- | --- | --- |
+| 400 | `TERMS_VERSION_REQUIRED` | Send terms_version: the version of the terms you accepted | seen in tests |
 | 400 | `VALIDATION_ERROR` | The request is not valid | seen in tests |
 | 409 | `CONFLICT` | An account with this email address already exists | seen in tests |
+| 409 | `TERMS_VERSION_OUTDATED` | The terms have changed. Please read and accept the current version. | seen in tests |
 | 429 | `RATE_LIMITED` | Too many requests | middleware |
 
 Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLOAD_TOO_LARGE or 400 JSON_TOO_DEEP for a bad JSON body. See [README](README.md#errors).
@@ -140,7 +142,7 @@ Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLO
 <a id="post-auth-login"></a>
 ### POST /auth/login
 
-**Purpose:** Sign in with email or phone and password; returns tokens or a two-factor challenge
+**Purpose:** Sign in with email or phone and password; returns tokens or a two-factor challenge (401 INVALID_CREDENTIALS for a wrong password or a locked account; after a correct password, 403 ACCOUNT_SUSPENDED or 403 INVITATION_NOT_ACCEPTED)
 
 **Who can call it:** Anyone, no sign-in. Access: `Public`. Scope: None.
 
@@ -164,7 +166,7 @@ Example (recorded):
 
 ```json
 {
-  "email": "client.demo@example.com",
+  "email": "officer.demo@example.com",
   "password": "S3cure-example-passw0rd"
 }
 ```
@@ -208,7 +210,7 @@ Example (recorded, ids fake, personal data replaced):
   "access_token": "eyJhbGciOi…(shortened)",
   "expires_in": 900,
   "refresh_token": "eyJhbGciOi…(shortened)",
-  "refresh_token_expires_at": "2027-01-04T21:32:59.813Z",
+  "refresh_token_expires_at": "2027-01-06T03:42:38.594Z",
   "user": {
     "id": "00000000-0000-4000-8000-000000000001",
     "email": "transcriber.demo@example.com",
@@ -224,8 +226,8 @@ Example (recorded, ids fake, personal data replaced):
     "two_factor_enabled": false,
     "marketing_opt_in": false,
     "avatar_file_id": null,
-    "last_login_at": "2026-12-05T21:32:59.569Z",
-    "created_at": "2026-12-05T21:32:59.571Z"
+    "last_login_at": "2026-12-07T03:42:38.485Z",
+    "created_at": "2026-12-07T03:42:38.488Z"
   }
 }
 ```
@@ -236,7 +238,8 @@ Example (recorded, ids fake, personal data replaced):
 | --- | --- | --- | --- |
 | 400 | `VALIDATION_ERROR` | The request is not valid (details.issues lists the fields) | middleware |
 | 401 | `INVALID_CREDENTIALS` | Incorrect email, phone or password | seen in tests |
-| 403 | `FORBIDDEN` | This account has been suspended. Please contact support. | seen in tests |
+| 403 | `ACCOUNT_SUSPENDED` | This account has been suspended. Please contact support. | seen in tests |
+| 403 | `INVITATION_NOT_ACCEPTED` | Accept your invitation before signing in. Use the link in the invitation email. | seen in tests |
 | 429 | `RATE_LIMITED` | Too many requests | middleware |
 
 Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLOAD_TOO_LARGE or 400 JSON_TOO_DEEP for a bad JSON body. See [README](README.md#errors).
@@ -326,10 +329,10 @@ Example (recorded, ids fake, personal data replaced):
   "access_token": "eyJhbGciOi…(shortened)",
   "expires_in": 900,
   "refresh_token": "eyJhbGciOi…(shortened)",
-  "refresh_token_expires_at": "2027-01-04T21:33:07.607Z",
+  "refresh_token_expires_at": "2027-01-06T03:42:42.111Z",
   "user": {
     "id": "00000000-0000-4000-8000-000000000001",
-    "email": "translator.demo@example.com",
+    "email": "orgclient.demo@example.com",
     "phone": null,
     "full_name": "Chikondi Banda",
     "display_name": null,
@@ -342,8 +345,8 @@ Example (recorded, ids fake, personal data replaced):
     "two_factor_enabled": false,
     "marketing_opt_in": false,
     "avatar_file_id": null,
-    "last_login_at": "2026-12-05T21:33:07.611Z",
-    "created_at": "2026-12-05T21:33:07.613Z"
+    "last_login_at": "2026-12-07T03:42:42.113Z",
+    "created_at": "2026-12-07T03:42:42.116Z"
   }
 }
 ```
@@ -447,10 +450,10 @@ Example (recorded, ids fake, personal data replaced):
   "access_token": "eyJhbGciOi…(shortened)",
   "expires_in": 900,
   "refresh_token": "eyJhbGciOi…(shortened)",
-  "refresh_token_expires_at": "2027-01-04T21:33:04.020Z",
+  "refresh_token_expires_at": "2027-01-06T03:42:40.657Z",
   "user": {
     "id": "00000000-0000-4000-8000-000000000001",
-    "email": "transcriber.demo@example.com",
+    "email": "orgclient.demo@example.com",
     "phone": null,
     "full_name": "Takondwa Mbewe",
     "display_name": null,
@@ -463,8 +466,8 @@ Example (recorded, ids fake, personal data replaced):
     "two_factor_enabled": false,
     "marketing_opt_in": false,
     "avatar_file_id": null,
-    "last_login_at": "2026-12-05T21:33:03.969Z",
-    "created_at": "2026-12-05T21:33:03.971Z"
+    "last_login_at": "2026-12-07T03:42:40.633Z",
+    "created_at": "2026-12-07T03:42:40.635Z"
   }
 }
 ```
@@ -658,22 +661,29 @@ Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLO
 <a id="post-auth-verify-email-resend"></a>
 ### POST /auth/verify-email/resend
 
-**Purpose:** Send a new verification email (Rate limited)
+**Purpose:** Send a new verification email (Rate limited) (Signed in: no body, the account's address; signed out: { email }, always the same 202 answer whether or not the account exists, limited per IP and per address)
 
-**Who can call it:** Any signed-in user (client, staff or linguist). Access: `Any user`. Scope: The signed-in user.
+**Who can call it:** Anyone (or any user). Access: `Public or any user`. Scope: None.
 
 **Phase:** 1 · **Status:** Implemented (example observed in tests)
 
 #### Request
 
-Authentication: Bearer access token.
-Rate limit: 3 requests per 15 minutes per signed-in user (`resendVerification`).
+Authentication: None.
 
-Headers:
+Body (JSON):
 
-| Header | Required | Value |
-| --- | --- | --- |
-| Authorization | yes | Bearer <access token> |
+| Field | Type | Required | Constraints |
+| --- | --- | --- | --- |
+| `email` | string | no | max length 254 |
+
+Example (recorded):
+
+```json
+{
+  "email": "orgclient.demo@example.com"
+}
+```
 
 #### Response
 
@@ -697,11 +707,8 @@ Example (recorded, ids fake, personal data replaced):
 
 | Status | Code | When | Source |
 | --- | --- | --- | --- |
-| 400 | `VALIDATION_ERROR` | The request is not valid (details.issues lists the fields) | middleware |
-| 401 | `TOKEN_EXPIRED` | The access token has expired: refresh it | middleware |
-| 401 | `UNAUTHORIZED` | Authentication is required | seen in tests |
+| 400 | `VALIDATION_ERROR` | Send your email address | seen in tests |
 | 409 | `CONFLICT` | Your email address is already verified | seen in tests |
-| 429 | `RATE_LIMITED` | Too many requests | middleware |
 
 Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLOAD_TOO_LARGE or 400 JSON_TOO_DEEP for a bad JSON body. See [README](README.md#errors).
 
@@ -712,7 +719,7 @@ Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLO
 #### UI notes
 
 - Screen: email verification landing page (link from the email).
-- Types: `AuthResendVerifyEmailResponse` (response).
+- Types: `AuthResendVerifyEmailRequest` (body), `AuthResendVerifyEmailResponse` (response).
 
 <a id="post-auth-verify-phone-send"></a>
 ### POST /auth/verify-phone/send
@@ -941,10 +948,10 @@ Example (recorded, ids fake, personal data replaced):
   "access_token": "eyJhbGciOi…(shortened)",
   "expires_in": 900,
   "refresh_token": "eyJhbGciOi…(shortened)",
-  "refresh_token_expires_at": "2027-01-04T21:34:12.003Z",
+  "refresh_token_expires_at": "2027-01-06T03:43:46.900Z",
   "user": {
     "id": "00000000-0000-4000-8000-000000000001",
-    "email": "client.demo@example.com",
+    "email": "translator.demo@example.com",
     "phone": null,
     "full_name": "Limbani Gondwe",
     "display_name": null,
@@ -957,8 +964,8 @@ Example (recorded, ids fake, personal data replaced):
     "two_factor_enabled": false,
     "marketing_opt_in": false,
     "avatar_file_id": null,
-    "last_login_at": "2026-12-05T21:34:12.302Z",
-    "created_at": "2026-12-05T21:34:11.870Z"
+    "last_login_at": "2026-12-07T03:43:46.976Z",
+    "created_at": "2026-12-07T03:43:46.850Z"
   }
 }
 ```

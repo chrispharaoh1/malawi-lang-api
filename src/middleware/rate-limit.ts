@@ -1,8 +1,8 @@
 import type { RequestHandler } from 'express';
 import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 import { RateLimitError } from '../common/errors.js';
-import { isTest } from '../config/env.js';
-import { RATE_LIMITS } from '../config/rate-limits.js';
+import { env, isTest } from '../config/env.js';
+import { RATE_LIMITS, signInLimits } from '../config/rate-limits.js';
 
 interface LimiterOptions {
   /** Requests allowed per window. */
@@ -47,8 +47,13 @@ export function createRateLimiter(options: LimiterOptions): RequestHandler {
 /** Limits: src/config/rate-limits.ts. */
 const L = RATE_LIMITS;
 
-export const signInLimiter = createRateLimiter(L.signIn);
-export const signInAccountLimiter = createRateLimiter({ ...L.signInPerAccount, perAccount: true });
+/** Sign-in limits may be raised outside production (SIGN_IN_RATE_LIMIT_* variables). */
+const signIn = signInLimits(env);
+export const signInLimiter = createRateLimiter(signIn.signIn);
+export const signInAccountLimiter = createRateLimiter({
+  ...signIn.signInPerAccount,
+  perAccount: true,
+});
 export const registerLimiter = createRateLimiter(L.register);
 export const passwordForgotLimiter = createRateLimiter(L.passwordForgot);
 export const passwordForgotAccountLimiter = createRateLimiter({
@@ -60,6 +65,12 @@ export const verifyEmailLimiter = createRateLimiter(L.verifyEmail);
 export const resendVerificationLimiter = createRateLimiter({
   ...L.resendVerification,
   perUser: true,
+});
+/** Signed-out resend (by email address): per IP and per account. */
+export const resendVerificationPublicLimiter = createRateLimiter(L.resendVerificationPublic);
+export const resendVerificationAccountLimiter = createRateLimiter({
+  ...L.resendVerificationPerAccount,
+  perAccount: true,
 });
 export const refreshLimiter = createRateLimiter(L.refresh);
 export const invitationAcceptLimiter = createRateLimiter(L.invitationAccept);

@@ -8,7 +8,10 @@
  *   linguists                     a transcriber; a translator and subtitler (both available)
  *   voice artist                  public consent recorded, one 2-second silent WAV sample
  *   projects                      draft, quote_sent, awaiting_payment, queued, in_progress,
- *                                 delivered
+ *                                 delivered; the individual client also has an unpaid invoice
+ *                                 (awaiting_payment) and a paid one with a confirmed payment
+ *                                 (queued), so receipts can be downloaded
+ *   notifications                 a few in-app notifications for the individual client
  *
  * Password: DEMO_PASSWORD (12+ characters) for every demo account, otherwise one random
  * password, printed once when accounts are created. Emails: <role>.demo@example.com
@@ -470,6 +473,63 @@ async function seedProject(
   return true;
 }
 
+/**
+ * In-app notifications for the individual client (the bell and notification list), one of
+ * them already read. Skipped when the client has any notification.
+ */
+async function seedClientNotifications(db: Db, clientId: string): Promise<Result> {
+  if (await db.notifications.findFirst({ where: { user_id: clientId }, select: { id: true } })) {
+    return { table: 'notifications (demo client)', inserted: 0 };
+  }
+  const now = Date.now();
+  const rows = [
+    {
+      event_type: 'quote_sent',
+      title: 'Your quote is ready',
+      body: `${DEMO} Your quote for "Interview recording" is ready to review.`,
+      ageDays: 9,
+      read: true,
+    },
+    {
+      event_type: 'invoice_issued',
+      title: 'Invoice issued',
+      body: `${DEMO} An invoice for "Interview recording" is waiting for payment.`,
+      ageDays: 3,
+      read: false,
+    },
+    {
+      event_type: 'payment_confirmed',
+      title: 'Payment received',
+      body: `${DEMO} We received your payment. Thank you.`,
+      ageDays: 2,
+      read: false,
+    },
+    {
+      event_type: 'new_message',
+      title: 'New message',
+      body: `${DEMO} The project officer sent you a message.`,
+      ageDays: 1,
+      read: false,
+    },
+  ];
+  for (const row of rows) {
+    const createdAt = new Date(now - row.ageDays * DAY);
+    await db.notifications.create({
+      data: {
+        user_id: clientId,
+        event_type: row.event_type,
+        title: row.title,
+        body: row.body,
+        data: { demo: true },
+        is_read: row.read,
+        read_at: row.read ? createdAt : null,
+        created_at: createdAt,
+      } satisfies Prisma.notificationsUncheckedCreateInput,
+    });
+  }
+  return { table: 'notifications (demo client)', inserted: rows.length };
+}
+
 /** Accounts, organisation, linguists, voice artist and one project per state. */
 export async function seedDemoAccounts(
   db: Db,
@@ -499,5 +559,18 @@ export async function seedDemoAccounts(
     if (created) projects += 1;
   }
   results.push({ table: 'projects (one per state)', inserted: projects });
+
+  // The individual client also gets an unpaid invoice (the per-state awaiting_payment project
+  // belongs to the organisation client); their queued project already has a paid invoice.
+  const unpaid = await seedProject(db, 'awaiting_payment', {
+    clientId: ids.get('client')!,
+    organisationId: null,
+    transcriberId: ids.get('transcriber')!,
+    staffId: ids.get('officer')!,
+    serviceId: services.get('transcription')!,
+    languageId: languages.get('ny')!,
+  });
+  results.push({ table: 'projects (client unpaid invoice)', inserted: unpaid ? 1 : 0 });
+  results.push(await seedClientNotifications(db, ids.get('client')!));
   return results;
 }

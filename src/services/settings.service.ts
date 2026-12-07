@@ -48,6 +48,42 @@ export const settingsService = {
       : null;
   },
 
+  /** settings "payments.methods" as stored (null when not set); read by payment-methods.service. */
+  async paymentMethodsValue(): Promise<unknown> {
+    return (await cachedValue('payments.methods')) ?? null;
+  },
+
+  /** The payments.paypal.* settings as stored (null for each key that is not set). */
+  async paypalValues(): Promise<{
+    clientId: unknown;
+    secretRef: unknown;
+    mode: unknown;
+    webhookId: unknown;
+  }> {
+    const [clientId, secretRef, mode, webhookId] = await Promise.all([
+      cachedValue('payments.paypal.client_id'),
+      cachedValue('payments.paypal.secret_ref'),
+      cachedValue('payments.paypal.mode'),
+      cachedValue('payments.paypal.webhook_id'),
+    ]);
+    return {
+      clientId: clientId ?? null,
+      secretRef: secretRef ?? null,
+      mode: mode ?? null,
+      webhookId: webhookId ?? null,
+    };
+  },
+
+  /**
+   * Whether a project may be submitted with files whose virus scan is pending or failed,
+   * from settings "files.allow_unscanned_submit". Not set: allowed in development and test,
+   * refused in production.
+   */
+  async allowUnscannedSubmit(nodeEnv: string): Promise<boolean> {
+    const value = await cachedValue('files.allow_unscanned_submit');
+    return typeof value === 'boolean' ? value : nodeEnv !== 'production';
+  },
+
   /**
    * Days after delivery before a deliverable the client has not answered is approved
    * automatically, from settings "deliverables.auto_complete_days" (default 14).

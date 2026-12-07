@@ -20,8 +20,8 @@ export type AdminGetDashboardResponse = {
     on_hold?: number;
     completed?: number;
     in_progress?: number;
-    delivered?: number;
     awaiting_payment?: number;
+    delivered?: number;
   };
   requests_by_status: {
     quote_sent: number;
@@ -33,8 +33,8 @@ export type AdminGetDashboardResponse = {
     on_hold?: number;
     completed?: number;
     in_progress?: number;
-    delivered?: number;
     awaiting_payment?: number;
+    delivered?: number;
   };
   submissions: {
     today: number;
@@ -45,14 +45,14 @@ export type AdminGetDashboardResponse = {
   requests_in_quality_review: number;
   quotes_awaiting_client: number;
   unpaid_invoices: {
-    /** values seen: MWK */
+    /** values seen: MWK, USD */
     currency: string;
     count: number;
     /** format: decimal */
     balance_due: string;
   }[];
   payments_confirmed_this_month: {
-    /** values seen: MWK */
+    /** values seen: MWK, USD */
     currency: string;
     count: number;
     /** format: decimal */
@@ -119,7 +119,7 @@ export type AdminListDashboardAlertsResponse = {
       /** format: uuid */
       id: string;
       reference: string;
-      /** values seen: awaiting_payment, queued, quote_sent, submitted */
+      /** values seen: awaiting_payment, queued, quote_sent, revision_requested, submitted */
       status: string;
       /** values seen: normal */
       priority: string;
@@ -1366,7 +1366,7 @@ export type AdminListRequestsItem = {
   /** format: uuid */
   id: string;
   reference: string;
-  /** values seen: awaiting_payment, delivered, queued, quote_sent, submitted */
+  /** values seen: awaiting_payment, queued, quote_sent, submitted */
   status: string;
   /** values seen: normal, urgent */
   priority: string;
@@ -1394,7 +1394,7 @@ export type AdminListRequestsItem = {
     id: string;
     reference: string;
     title: string;
-    /** values seen: completed, draft, in_progress, queued, quote_sent, submitted */
+    /** values seen: completed, draft, queued, quote_sent, submitted */
     status: string;
   };
   client: {

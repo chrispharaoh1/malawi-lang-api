@@ -1,4 +1,4 @@
-import type { Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { prisma } from '../../lib/prisma.js';
 import { requestSelect } from '../service-requests/service-requests.repository.js';
 
@@ -30,10 +30,13 @@ export const projectSelect = {
 
 export type ProjectRow = Prisma.projectsGetPayload<{ select: typeof projectSelect }>;
 
-/** A project with what the list and dashboard need for progress. */
+/** A project with what the list and dashboard need for progress, services and actions. */
 export const projectWithRequestStatuses = {
   ...projectSelect,
-  service_requests: { select: { id: true, status: true } },
+  service_requests: {
+    select: { id: true, status: true, services: { select: { code: true, name: true } } },
+    orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
+  },
 } satisfies Prisma.projectsSelect;
 export type ProjectListRow = Prisma.projectsGetPayload<{
   select: typeof projectWithRequestStatuses;
@@ -181,6 +184,56 @@ export const projectsRepository = {
       _max: { due_at: true },
     });
     return result._max.due_at;
+  },
+
+  /**
+   * Unread messages per project for the user, in each project's conversation: messages by
+   * others (not internal notes, not deleted) after the user's last_read_at (all of them when
+   * the user never opened it). Projects without a conversation are absent (0).
+   */
+  async unreadMessageCounts(
+    projectIds: readonly string[],
+    userId: string,
+  ): Promise<Map<string, number>> {
+    if (!projectIds.length) return new Map();
+    const rows = await prisma.$queryRaw<{ project_id: string; unread: number }[]>`
+      SELECT c.project_id::text AS project_id, count(m.id)::int AS unread
+      FROM conversations c
+      JOIN messages m ON m.conversation_id = c.id
+      LEFT JOIN conversation_participants p
+        ON p.conversation_id = c.id AND p.user_id = ${userId}::uuid
+      WHERE c.conversation_type = 'project'
+        AND c.project_id IN (${Prisma.join(projectIds.map((id) => Prisma.sql`${id}::uuid`))})
+        AND m.message_type <> 'internal'
+        AND m.deleted_at IS NULL
+        AND (m.sender_id IS NULL OR m.sender_id <> ${userId}::uuid)
+        AND (p.last_read_at IS NULL OR m.created_at > p.last_read_at)
+      GROUP BY c.project_id`;
+    return new Map(rows.map((r) => [r.project_id, r.unread]));
+  },
+
+  /** For allowed_actions: which projects have a sent quote and which an unpaid invoice. */
+  async actionFacts(projectIds: readonly string[]) {
+    if (!projectIds.length) {
+      return { sentQuotes: new Set<string>(), payableInvoices: new Set<string>() };
+    }
+    const ids = [...projectIds];
+    const [quotes, invoices] = await Promise.all([
+      prisma.quotes.findMany({
+        where: { project_id: { in: ids }, status: 'sent' },
+        select: { project_id: true },
+      }),
+      prisma.invoices.findMany({
+        where: { project_id: { in: ids }, status: { in: ['issued', 'partially_paid', 'overdue'] } },
+        select: { project_id: true, total: true, amount_paid: true },
+      }),
+    ]);
+    return {
+      sentQuotes: new Set(quotes.map((q) => q.project_id)),
+      payableInvoices: new Set(
+        invoices.filter((i) => i.total.greaterThan(i.amount_paid)).map((i) => i.project_id),
+      ),
+    };
   },
 
   findEmailVerifiedAt(userId: string, db: Db = prisma) {
