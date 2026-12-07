@@ -1,3 +1,4 @@
+import { todayIso } from '../../common/dates.js';
 import { formatMoney } from '../../common/money.js';
 import type { AuthUser } from '../../common/types.js';
 import type { Scope } from '../../config/permissions.js';
@@ -9,6 +10,11 @@ import { statusLabel } from '../projects/status-display.js';
 import { dashboardRepository } from './dashboard.repository.js';
 
 const LIST_SIZE = 5;
+
+/** 00:00 on the first day of this month in Malawi (UTC+2), as an instant. */
+function startOfBusinessMonth(now = new Date()): Date {
+  return new Date(`${todayIso(now).slice(0, 8)}01T00:00:00+02:00`);
+}
 
 function toProjectCard(
   project: ProjectListRow,
@@ -40,14 +46,17 @@ export const dashboardService = {
   /** Counts by status, active and recent projects, and items needing the client's attention. */
   async client(user: AuthUser, scope: Scope, language: Language) {
     const visible = projectVisibility(user, scope);
-    const [counts, active, recent, quotes, invoices, deliverables] = await Promise.all([
-      dashboardRepository.countsByStatus(visible),
-      dashboardRepository.activeProjects(visible, LIST_SIZE),
-      dashboardRepository.recentProjects(visible, LIST_SIZE),
-      dashboardRepository.quotesAwaitingDecision(visible),
-      dashboardRepository.unpaidInvoices(visible),
-      dashboardRepository.deliverablesToReview(visible),
-    ]);
+    const [counts, active, recent, quotes, invoices, deliverables, completedThisMonth, revisions] =
+      await Promise.all([
+        dashboardRepository.countsByStatus(visible),
+        dashboardRepository.activeProjects(visible, LIST_SIZE),
+        dashboardRepository.recentProjects(visible, LIST_SIZE),
+        dashboardRepository.quotesAwaitingDecision(visible),
+        dashboardRepository.unpaidInvoices(visible),
+        dashboardRepository.deliverablesToReview(visible),
+        dashboardRepository.completedSince(visible, startOfBusinessMonth()),
+        dashboardRepository.revisionsAwaitingAnswer(visible),
+      ]);
     const progress = await progressForProjects([...active, ...recent]);
 
     const byStatus = Object.fromEntries(PROJECT_STATUSES.map((s) => [s, 0])) as Record<
@@ -60,6 +69,8 @@ export const dashboardService = {
       counts: {
         total: Object.values(byStatus).reduce((a, b) => a + b, 0),
         by_status: byStatus,
+        // Projects completed since the 1st of this month (Malawi time).
+        completed_this_month: completedThisMonth,
       },
       active_projects: active.map((p) => toProjectCard(p, progress, language)),
       recent_projects: recent.map((p) => toProjectCard(p, progress, language)),
@@ -84,6 +95,21 @@ export const dashboardService = {
           balance: formatMoney(i.total.minus(i.amount_paid)),
           due_at: i.due_at ? i.due_at.toISOString().slice(0, 10) : null,
           project: ref(i.projects),
+        })),
+        // Revision requests the client raised that the team has not resolved yet.
+        revisions_awaiting_answer: revisions.map((r) => ({
+          id: r.id,
+          status: r.status,
+          reason_type: r.reason_type,
+          summary: r.summary,
+          comment_count: r._count.revision_comments,
+          created_at: r.created_at.toISOString(),
+          deliverable: { id: r.deliverables.id, version: r.deliverables.version },
+          service_request: {
+            id: r.deliverables.service_requests.id,
+            reference: r.deliverables.service_requests.reference,
+          },
+          project: ref(r.deliverables.service_requests.projects),
         })),
         deliverables_to_review: deliverables.map((d) => ({
           id: d.id,

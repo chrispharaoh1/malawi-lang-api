@@ -82,7 +82,7 @@ Example (recorded, ids fake, personal data replaced):
       "description": "Created by tests",
       "unit": "audio_minute",
       "is_active": true,
-      "sort_order": -1999991470,
+      "sort_order": -1999986317,
       "language_pairs": [
         {
           "id": "00000000-0000-4000-8000-000000000002",
@@ -109,8 +109,8 @@ Example (recorded, ids fake, personal data replaced):
           "is_active": true
         }
       ],
-      "created_at": "2026-12-05T21:17:27.737Z",
-      "updated_at": "2026-12-05T21:17:27.737Z"
+      "created_at": "2026-12-07T03:38:29.575Z",
+      "updated_at": "2026-12-07T03:38:29.575Z"
     },
     {
       "id": "00000000-0000-4000-8000-000000000006",
@@ -119,7 +119,7 @@ Example (recorded, ids fake, personal data replaced):
       "description": "Created by tests",
       "unit": "audio_minute",
       "is_active": true,
-      "sort_order": -1999985184,
+      "sort_order": -1999979455,
       "language_pairs": [
         {
           "id": "00000000-0000-4000-8000-000000000007",
@@ -146,8 +146,8 @@ Example (recorded, ids fake, personal data replaced):
           "is_active": true
         }
       ],
-      "created_at": "2026-12-05T21:13:57.290Z",
-      "updated_at": "2026-12-05T21:13:57.290Z"
+      "created_at": "2026-12-07T03:37:58.965Z",
+      "updated_at": "2026-12-07T03:37:58.965Z"
     }
   ]
 }
@@ -294,8 +294,8 @@ Example (recorded, ids fake, personal data replaced):
       "is_active": true
     }
   ],
-  "created_at": "2026-12-05T21:36:52.452Z",
-  "updated_at": "2026-12-05T21:36:52.501Z"
+  "created_at": "2026-12-07T03:45:09.502Z",
+  "updated_at": "2026-12-07T03:45:09.534Z"
 }
 ```
 
@@ -421,7 +421,7 @@ Example (recorded, ids fake, personal data replaced):
   "description": "Created by tests",
   "unit": "audio_minute",
   "is_active": true,
-  "sort_order": -1999449907,
+  "sort_order": -1999748098,
   "language_pairs": [
     {
       "id": "00000000-0000-4000-8000-000000000002",
@@ -448,8 +448,8 @@ Example (recorded, ids fake, personal data replaced):
       "is_active": true
     }
   ],
-  "created_at": "2026-12-05T21:36:52.793Z",
-  "updated_at": "2026-12-05T21:36:52.793Z"
+  "created_at": "2026-12-07T03:45:09.605Z",
+  "updated_at": "2026-12-07T03:45:09.605Z"
 }
 ```
 
@@ -535,8 +535,8 @@ Example (recorded, ids fake, personal data replaced):
       "is_active": true,
       "text_direction": "ltr",
       "sort_order": 1,
-      "created_at": "2026-12-05T21:03:47.557Z",
-      "updated_at": "2026-12-05T21:24:02.547Z"
+      "created_at": "2026-12-07T03:36:30.999Z",
+      "updated_at": "2026-12-07T03:39:43.335Z"
     },
     {
       "id": "00000000-0000-4000-8000-000000000002",
@@ -546,8 +546,8 @@ Example (recorded, ids fake, personal data replaced):
       "is_active": true,
       "text_direction": "ltr",
       "sort_order": 2,
-      "created_at": "2026-12-05T21:03:47.557Z",
-      "updated_at": "2026-12-05T21:03:47.557Z"
+      "created_at": "2026-12-07T03:36:30.999Z",
+      "updated_at": "2026-12-07T03:36:30.999Z"
     }
   ]
 }
@@ -657,8 +657,8 @@ Example (recorded, ids fake, personal data replaced):
   "is_active": true,
   "text_direction": "ltr",
   "sort_order": 1,
-  "created_at": "2026-12-05T21:03:47.557Z",
-  "updated_at": "2026-12-05T21:36:53.580Z"
+  "created_at": "2026-12-07T03:36:30.999Z",
+  "updated_at": "2026-12-07T03:45:09.811Z"
 }
 ```
 
@@ -745,14 +745,14 @@ Example (recorded, ids fake, personal data replaced):
         "id": "00000000-0000-4000-8000-000000000002",
         "code": "transcription"
       },
-      "code": "rush",
-      "name": "rush",
+      "code": "slow",
+      "name": "slow",
       "hours": 24,
-      "price_multiplier": "2.000",
-      "is_default": false,
+      "price_multiplier": "0.800",
+      "is_default": true,
       "is_active": true,
-      "created_at": "2026-12-05T21:24:02.664Z",
-      "updated_at": "2026-12-05T21:24:02.841Z"
+      "created_at": "2026-12-07T03:39:43.444Z",
+      "updated_at": "2026-12-07T03:39:43.444Z"
     },
     {
       "id": "00000000-0000-4000-8000-000000000003",
@@ -760,14 +760,14 @@ Example (recorded, ids fake, personal data replaced):
         "id": "00000000-0000-4000-8000-000000000002",
         "code": "transcription"
       },
-      "code": "slow",
-      "name": "slow",
+      "code": "rush",
+      "name": "rush",
       "hours": 24,
-      "price_multiplier": "0.800",
-      "is_default": true,
+      "price_multiplier": "2.000",
+      "is_default": false,
       "is_active": true,
-      "created_at": "2026-12-05T21:24:02.702Z",
-      "updated_at": "2026-12-05T21:24:02.702Z"
+      "created_at": "2026-12-07T03:39:43.406Z",
+      "updated_at": "2026-12-07T03:39:43.556Z"
     }
   ]
 }
@@ -874,8 +874,8 @@ Example (recorded, ids fake, personal data replaced):
   "price_multiplier": "1.500",
   "is_default": true,
   "is_active": true,
-  "created_at": "2026-12-05T21:36:53.819Z",
-  "updated_at": "2026-12-05T21:36:53.819Z"
+  "created_at": "2026-12-07T03:45:09.866Z",
+  "updated_at": "2026-12-07T03:45:09.866Z"
 }
 ```
 
@@ -980,8 +980,8 @@ Example (recorded, ids fake, personal data replaced):
   "price_multiplier": "2.000",
   "is_default": false,
   "is_active": true,
-  "created_at": "2026-12-05T21:36:53.819Z",
-  "updated_at": "2026-12-05T21:36:54.221Z"
+  "created_at": "2026-12-07T03:45:09.866Z",
+  "updated_at": "2026-12-07T03:45:09.950Z"
 }
 ```
 
@@ -1100,15 +1100,15 @@ Example (recorded, ids fake, personal data replaced):
       "currency": "MWK",
       "unit_price": "120.0000",
       "min_charge": "0.00",
-      "effective_from": "2026-12-05",
+      "effective_from": "2026-12-07",
       "effective_to": null,
       "is_active": true,
       "created_by": {
         "id": "00000000-0000-4000-8000-000000000004",
         "full_name": "Mphatso Chirwa"
       },
-      "created_at": "2026-12-05T21:36:55.170Z",
-      "updated_at": "2026-12-05T21:36:55.170Z"
+      "created_at": "2026-12-07T03:45:10.152Z",
+      "updated_at": "2026-12-07T03:45:10.152Z"
     },
     {
       "id": "00000000-0000-4000-8000-000000000005",
@@ -1126,8 +1126,8 @@ Example (recorded, ids fake, personal data replaced):
       "effective_to": null,
       "is_active": true,
       "created_by": null,
-      "created_at": "2026-12-05T21:36:54.964Z",
-      "updated_at": "2026-12-05T21:36:54.964Z"
+      "created_at": "2026-12-07T03:45:10.110Z",
+      "updated_at": "2026-12-07T03:45:10.110Z"
     }
   ]
 }
@@ -1255,15 +1255,15 @@ Example (recorded, ids fake, personal data replaced):
   "currency": "USD",
   "unit_price": "120.0000",
   "min_charge": "0.00",
-  "effective_from": "2026-12-05",
+  "effective_from": "2026-12-07",
   "effective_to": null,
   "is_active": true,
   "created_by": {
     "id": "00000000-0000-4000-8000-000000000005",
     "full_name": "Mphatso Chirwa"
   },
-  "created_at": "2026-12-05T21:36:55.294Z",
-  "updated_at": "2026-12-05T21:36:55.294Z"
+  "created_at": "2026-12-07T03:45:10.173Z",
+  "updated_at": "2026-12-07T03:45:10.173Z"
 }
 ```
 
@@ -1378,8 +1378,8 @@ Example (recorded, ids fake, personal data replaced):
   "effective_to": "2098-12-31",
   "is_active": true,
   "created_by": null,
-  "created_at": "2026-12-05T21:36:54.964Z",
-  "updated_at": "2026-12-05T21:36:55.620Z"
+  "created_at": "2026-12-07T03:45:10.110Z",
+  "updated_at": "2026-12-07T03:45:10.242Z"
 }
 ```
 
@@ -1480,11 +1480,11 @@ Example (recorded, ids fake, personal data replaced):
     "unit_price": "100.0000",
     "min_charge": "0.00",
     "effective_from": "2020-01-01",
-    "effective_to": "2026-12-05",
+    "effective_to": "2026-12-07",
     "is_active": false,
     "created_by": null,
-    "created_at": "2026-12-05T21:36:58.039Z",
-    "updated_at": "2026-12-05T21:36:58.174Z"
+    "created_at": "2026-12-07T03:45:11.448Z",
+    "updated_at": "2026-12-07T03:45:11.482Z"
   }
 }
 ```
@@ -1583,8 +1583,8 @@ Example (recorded, ids fake, personal data replaced):
         "usage": "broadcast"
       },
       "is_active": true,
-      "created_at": "2026-12-05T21:03:47.564Z",
-      "updated_at": "2026-12-05T21:03:47.564Z"
+      "created_at": "2026-12-07T03:36:31.007Z",
+      "updated_at": "2026-12-07T03:36:31.007Z"
     },
     {
       "id": "00000000-0000-4000-8000-000000000002",
@@ -1598,8 +1598,8 @@ Example (recorded, ids fake, personal data replaced):
         "difficulty": "difficult"
       },
       "is_active": true,
-      "created_at": "2026-12-05T21:03:47.564Z",
-      "updated_at": "2026-12-05T21:03:47.564Z"
+      "created_at": "2026-12-07T03:36:31.007Z",
+      "updated_at": "2026-12-07T03:36:31.007Z"
     }
   ]
 }
@@ -1713,8 +1713,8 @@ Example (recorded, ids fake, personal data replaced):
     "speakers_gt": 2
   },
   "is_active": true,
-  "created_at": "2026-12-05T21:36:54.594Z",
-  "updated_at": "2026-12-05T21:36:54.594Z"
+  "created_at": "2026-12-07T03:45:10.038Z",
+  "updated_at": "2026-12-07T03:45:10.038Z"
 }
 ```
 
@@ -1824,8 +1824,8 @@ Example (recorded, ids fake, personal data replaced):
     "speakers_gt": 2
   },
   "is_active": false,
-  "created_at": "2026-12-05T21:36:54.594Z",
-  "updated_at": "2026-12-05T21:36:54.826Z"
+  "created_at": "2026-12-07T03:45:10.038Z",
+  "updated_at": "2026-12-07T03:45:10.082Z"
 }
 ```
 
@@ -2061,24 +2061,24 @@ Example (recorded, ids fake, personal data replaced):
 
 ```json
 {
-  "count": 9,
+  "count": 3,
   "next": null,
   "previous": null,
   "results": [
     {
-      "id": "9",
+      "id": "3",
       "base_currency": "USD",
       "quote_currency": "MWK",
       "rate": "2000.000000",
-      "effective_from": "2026-12-05T21:25:25.153Z",
+      "effective_from": "2026-12-07T03:40:21.561Z",
       "set_by": null
     },
     {
-      "id": "8",
+      "id": "2",
       "base_currency": "USD",
       "quote_currency": "MWK",
       "rate": "1800.000000",
-      "effective_from": "2026-12-05T21:24:04.702Z",
+      "effective_from": "2026-12-07T03:39:44.668Z",
       "set_by": {
         "id": "00000000-0000-4000-8000-000000000001",
         "full_name": "Mphatso Chirwa"
@@ -2168,11 +2168,11 @@ Example (recorded, ids fake, personal data replaced):
 
 ```json
 {
-  "id": "10",
+  "id": "4",
   "base_currency": "USD",
   "quote_currency": "MWK",
   "rate": "1750.500000",
-  "effective_from": "2026-12-05T21:36:58.414Z",
+  "effective_from": "2026-12-07T03:45:11.531Z",
   "set_by": {
     "id": "00000000-0000-4000-8000-000000000001",
     "full_name": "Mphatso Chirwa"
@@ -2436,7 +2436,7 @@ Fields (inferred from recorded responses):
 | `results[].project.reference` | string | no | always |  |
 | `results[].project.title` | string | no | always |  |
 | `results[].quote_id` | string (uuid) | yes | always |  |
-| `results[].status` | string | no | always | seen: issued, paid, partially_paid |
+| `results[].status` | string | no | always | seen: issued, paid |
 | `results[].currency` | string | no | always | seen: MWK |
 | `results[].subtotal` | string (decimal) | no | always |  |
 | `results[].discount_total` | string (decimal) | no | always |  |
@@ -2444,15 +2444,13 @@ Fields (inferred from recorded responses):
 | `results[].total` | string (decimal) | no | always |  |
 | `results[].amount_paid` | string (decimal) | no | always |  |
 | `results[].balance` | string (decimal) | no | always |  |
-| `results[].promo_code` | string | yes | always |  |
+| `results[].promo_code` | null (only null seen) | yes | always |  |
 | `results[].issued_at` | string (date-time) | yes | always |  |
 | `results[].due_at` | string (date) | yes | always |  |
 | `results[].paid_at` | string (date-time) | yes | always |  |
 | `results[].created_at` | string (date-time) | no | always |  |
 | `results[].tax_rate_percent` | string (decimal) | yes | always |  |
-| `results[].promo` | object | yes | always |  |
-| `results[].promo.code` | string | no | always |  |
-| `results[].promo.description` | string | no | always |  |
+| `results[].promo` | null (only null seen) | yes | always |  |
 | `results[].bill_to` | object (free-form) | no | always |  |
 | `results[].items` | object[] | no | always |  |
 | `results[].items[].id` | string (uuid) | no | always |  |
@@ -2464,9 +2462,9 @@ Fields (inferred from recorded responses):
 | `results[].payments` | object[] | no | always |  |
 | `results[].payments[].id` | string (uuid) | no | always |  |
 | `results[].payments[].reference` | string | no | always |  |
-| `results[].payments[].method` | string | no | always | seen: airtel_money, cash |
+| `results[].payments[].method` | string | no | always | seen: airtel_money, bank_transfer, card |
 | `results[].payments[].amount` | string (decimal) | no | always |  |
-| `results[].payments[].currency` | string | no | always | seen: MWK, USD |
+| `results[].payments[].currency` | string | no | always | seen: MWK |
 | `results[].payments[].status` | string | no | always | seen: confirmed, failed, pending |
 | `results[].payments[].initiated_at` | string (date-time) | no | always |  |
 | `results[].payments[].confirmed_at` | string (date-time) | yes | always |  |
@@ -2485,16 +2483,16 @@ Example (recorded, ids fake, personal data replaced):
 
 ```json
 {
-  "count": 187,
+  "count": 109,
   "next": "/api/v1/admin/invoices?page=2",
   "previous": null,
   "results": [
     {
       "id": "00000000-0000-4000-8000-000000000001",
-      "reference": "INV-0187",
+      "reference": "INV-0109",
       "project": {
         "id": "00000000-0000-4000-8000-000000000002",
-        "reference": "PRJ-0858",
+        "reference": "PRJ-0380",
         "title": "Radio interviews"
       },
       "quote_id": "00000000-0000-4000-8000-000000000003",
@@ -2507,23 +2505,23 @@ Example (recorded, ids fake, personal data replaced):
       "amount_paid": "0.00",
       "balance": "1165.00",
       "promo_code": null,
-      "issued_at": "2026-12-05T21:29:58.094Z",
-      "due_at": "2026-12-12",
+      "issued_at": "2026-12-07T03:42:13.040Z",
+      "due_at": "2026-12-14",
       "paid_at": null,
-      "created_at": "2026-12-05T21:29:58.097Z",
+      "created_at": "2026-12-07T03:42:13.043Z",
       "tax_rate_percent": "16.50",
       "promo": null,
       "bill_to": {
         "name": "Takondwa Mbewe",
         "type": "individual",
-        "email": "officer.demo@example.com",
+        "email": "admin.demo@example.com",
         "phone": null
       },
       "items": [
         {
           "id": "00000000-0000-4000-8000-000000000004",
           "service_request_id": "00000000-0000-4000-8000-000000000005",
-          "description": "Audio transcription (ny), REQ-0796",
+          "description": "Audio transcription (ny), REQ-0340",
           "quantity": "10",
           "unit_price": "100.00",
           "line_total": "1000.00"
@@ -2533,21 +2531,21 @@ Example (recorded, ids fake, personal data replaced):
       "client": {
         "id": "00000000-0000-4000-8000-000000000006",
         "full_name": "Takondwa Mbewe",
-        "email": "officer.demo@example.com"
+        "email": "admin.demo@example.com"
       },
       "quote": {
         "id": "00000000-0000-4000-8000-000000000003",
-        "reference": "QUO-0358",
+        "reference": "QUO-0193",
         "status": "accepted"
       },
       "pdf_file_id": "00000000-0000-4000-8000-000000000007"
     },
     {
       "id": "00000000-0000-4000-8000-000000000008",
-      "reference": "INV-0186",
+      "reference": "INV-0108",
       "project": {
         "id": "00000000-0000-4000-8000-000000000009",
-        "reference": "PRJ-0843",
+        "reference": "PRJ-0356",
         "title": "Radio interviews"
       },
       "quote_id": null,
@@ -2563,7 +2561,7 @@ Example (recorded, ids fake, personal data replaced):
       "issued_at": null,
       "due_at": null,
       "paid_at": null,
-      "created_at": "2026-12-05T21:25:05.218Z",
+      "created_at": "2026-12-07T03:41:54.724Z",
       "tax_rate_percent": null,
       "promo": null,
       "bill_to": {},
@@ -2709,10 +2707,10 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000003",
-  "reference": "INV-0196",
+  "reference": "INV-0118",
   "project": {
     "id": "00000000-0000-4000-8000-000000000001",
-    "reference": "PRJ-0866",
+    "reference": "PRJ-0388",
     "title": "Radio interviews"
   },
   "quote_id": null,
@@ -2728,38 +2726,38 @@ Example (recorded, ids fake, personal data replaced):
   "issued_at": null,
   "due_at": null,
   "paid_at": null,
-  "created_at": "2026-12-05T21:30:10.489Z",
+  "created_at": "2026-12-07T03:42:17.969Z",
   "tax_rate_percent": "0.00",
   "promo": null,
   "bill_to": {
     "name": "Takondwa Mbewe",
     "type": "individual",
-    "email": "officer.demo@example.com",
+    "email": "admin.demo@example.com",
     "phone": null
   },
   "items": [
     {
       "id": "00000000-0000-4000-8000-000000000004",
-      "service_request_id": null,
-      "description": "Rush surcharge",
-      "quantity": "2",
-      "unit_price": "250.555",
-      "line_total": "501.11"
-    },
-    {
-      "id": "00000000-0000-4000-8000-000000000005",
       "service_request_id": "00000000-0000-4000-8000-000000000002",
       "description": "Extra speaker",
       "quantity": "1",
       "unit_price": "99.99",
       "line_total": "99.99"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000005",
+      "service_request_id": null,
+      "description": "Rush surcharge",
+      "quantity": "2",
+      "unit_price": "250.555",
+      "line_total": "501.11"
     }
   ],
   "payments": [],
   "client": {
     "id": "00000000-0000-4000-8000-000000000006",
     "full_name": "Takondwa Mbewe",
-    "email": "officer.demo@example.com"
+    "email": "admin.demo@example.com"
   },
   "quote": null,
   "pdf_file_id": null
@@ -2774,7 +2772,7 @@ Example (recorded, ids fake, personal data replaced):
 | 401 | `TOKEN_EXPIRED` | The access token has expired: refresh it | middleware |
 | 401 | `UNAUTHORIZED` | No or invalid access token | middleware |
 | 403 | `PERMISSION_DENIED` | You need the "finance:confirm_payment" permission to do this | seen in tests |
-| 409 | `QUOTE_ALREADY_INVOICED` | Quote QUO-0366 already has invoice INV-0195 | seen in tests |
+| 409 | `QUOTE_ALREADY_INVOICED` | Quote QUO-0201 already has invoice INV-0117 | seen in tests |
 | 422 | `REQUEST_NOT_IN_PROJECT` | A line refers to a request of another project | seen in tests |
 
 Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLOAD_TOO_LARGE or 400 JSON_TOO_DEEP for a bad JSON body. See [README](README.md#errors).
@@ -2867,10 +2865,10 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000001",
-  "reference": "INV-0187",
+  "reference": "INV-0109",
   "project": {
     "id": "00000000-0000-4000-8000-000000000002",
-    "reference": "PRJ-0858",
+    "reference": "PRJ-0380",
     "title": "Radio interviews"
   },
   "quote_id": "00000000-0000-4000-8000-000000000003",
@@ -2883,23 +2881,23 @@ Example (recorded, ids fake, personal data replaced):
   "amount_paid": "0.00",
   "balance": "1165.00",
   "promo_code": null,
-  "issued_at": "2026-12-05T21:29:58.094Z",
-  "due_at": "2026-12-12",
+  "issued_at": "2026-12-07T03:42:13.040Z",
+  "due_at": "2026-12-14",
   "paid_at": null,
-  "created_at": "2026-12-05T21:29:58.097Z",
+  "created_at": "2026-12-07T03:42:13.043Z",
   "tax_rate_percent": "16.50",
   "promo": null,
   "bill_to": {
     "name": "Takondwa Mbewe",
     "type": "individual",
-    "email": "officer.demo@example.com",
+    "email": "admin.demo@example.com",
     "phone": null
   },
   "items": [
     {
       "id": "00000000-0000-4000-8000-000000000004",
       "service_request_id": "00000000-0000-4000-8000-000000000005",
-      "description": "Audio transcription (ny), REQ-0796",
+      "description": "Audio transcription (ny), REQ-0340",
       "quantity": "10",
       "unit_price": "100.00",
       "line_total": "1000.00"
@@ -2909,11 +2907,11 @@ Example (recorded, ids fake, personal data replaced):
   "client": {
     "id": "00000000-0000-4000-8000-000000000006",
     "full_name": "Takondwa Mbewe",
-    "email": "officer.demo@example.com"
+    "email": "admin.demo@example.com"
   },
   "quote": {
     "id": "00000000-0000-4000-8000-000000000003",
-    "reference": "QUO-0358",
+    "reference": "QUO-0193",
     "status": "accepted"
   },
   "pdf_file_id": "00000000-0000-4000-8000-000000000007"
@@ -3024,10 +3022,10 @@ Example (recorded, ids fake, personal data replaced):
 {
   "invoice": {
     "id": "00000000-0000-4000-8000-000000000001",
-    "reference": "INV-0196",
+    "reference": "INV-0118",
     "project": {
       "id": "00000000-0000-4000-8000-000000000002",
-      "reference": "PRJ-0866",
+      "reference": "PRJ-0388",
       "title": "Radio interviews"
     },
     "quote_id": null,
@@ -3040,47 +3038,47 @@ Example (recorded, ids fake, personal data replaced):
     "amount_paid": "0.00",
     "balance": "601.10",
     "promo_code": null,
-    "issued_at": "2026-12-05T21:30:10.621Z",
-    "due_at": "2026-12-12",
+    "issued_at": "2026-12-07T03:42:18.020Z",
+    "due_at": "2026-12-14",
     "paid_at": null,
-    "created_at": "2026-12-05T21:30:10.489Z",
+    "created_at": "2026-12-07T03:42:17.969Z",
     "tax_rate_percent": "0.00",
     "promo": null,
     "bill_to": {
       "name": "Takondwa Mbewe",
       "type": "individual",
-      "email": "officer.demo@example.com",
+      "email": "admin.demo@example.com",
       "phone": null
     },
     "items": [
       {
         "id": "00000000-0000-4000-8000-000000000003",
+        "service_request_id": "00000000-0000-4000-8000-000000000004",
+        "description": "Extra speaker",
+        "quantity": "1",
+        "unit_price": "99.99",
+        "line_total": "99.99"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000005",
         "service_request_id": null,
         "description": "Rush surcharge",
         "quantity": "2",
         "unit_price": "250.555",
         "line_total": "501.11"
-      },
-      {
-        "id": "00000000-0000-4000-8000-000000000004",
-        "service_request_id": "00000000-0000-4000-8000-000000000005",
-        "description": "Extra speaker",
-        "quantity": "1",
-        "unit_price": "99.99",
-        "line_total": "99.99"
       }
     ],
     "payments": [],
     "client": {
       "id": "00000000-0000-4000-8000-000000000006",
       "full_name": "Takondwa Mbewe",
-      "email": "officer.demo@example.com"
+      "email": "admin.demo@example.com"
     },
     "quote": null,
     "pdf_file_id": "00000000-0000-4000-8000-000000000007"
   },
   "sent": true,
-  "pdf_bytes": 2182
+  "pdf_bytes": 2187
 }
 ```
 
@@ -3225,10 +3223,10 @@ Example (recorded, ids fake, personal data replaced):
 {
   "invoice": {
     "id": "00000000-0000-4000-8000-000000000001",
-    "reference": "INV-0201",
+    "reference": "INV-0123",
     "project": {
       "id": "00000000-0000-4000-8000-000000000002",
-      "reference": "PRJ-0871",
+      "reference": "PRJ-0393",
       "title": "Radio interviews"
     },
     "quote_id": "00000000-0000-4000-8000-000000000003",
@@ -3241,23 +3239,23 @@ Example (recorded, ids fake, personal data replaced):
     "amount_paid": "0.00",
     "balance": "1165.00",
     "promo_code": null,
-    "issued_at": "2026-12-05T21:30:14.935Z",
-    "due_at": "2026-12-12",
+    "issued_at": "2026-12-07T03:42:19.785Z",
+    "due_at": "2026-12-14",
     "paid_at": null,
-    "created_at": "2026-12-05T21:30:14.937Z",
+    "created_at": "2026-12-07T03:42:19.788Z",
     "tax_rate_percent": "16.50",
     "promo": null,
     "bill_to": {
       "name": "Takondwa Mbewe",
       "type": "individual",
-      "email": "officer.demo@example.com",
+      "email": "admin.demo@example.com",
       "phone": null
     },
     "items": [
       {
         "id": "00000000-0000-4000-8000-000000000004",
         "service_request_id": "00000000-0000-4000-8000-000000000005",
-        "description": "Audio transcription (ny), REQ-0809",
+        "description": "Audio transcription (ny), REQ-0353",
         "quantity": "10",
         "unit_price": "100.00",
         "line_total": "1000.00"
@@ -3266,12 +3264,12 @@ Example (recorded, ids fake, personal data replaced):
     "payments": [
       {
         "id": "00000000-0000-4000-8000-000000000006",
-        "reference": "PAY-0149",
+        "reference": "PAY-0098",
         "method": "bank_transfer",
         "amount": "1165.00",
         "currency": "MWK",
         "status": "failed",
-        "initiated_at": "2026-12-05T21:30:15.164Z",
+        "initiated_at": "2026-12-07T03:42:19.852Z",
         "confirmed_at": null,
         "failure_reason": "The invoice was voided"
       }
@@ -3279,11 +3277,11 @@ Example (recorded, ids fake, personal data replaced):
     "client": {
       "id": "00000000-0000-4000-8000-000000000007",
       "full_name": "Takondwa Mbewe",
-      "email": "officer.demo@example.com"
+      "email": "admin.demo@example.com"
     },
     "quote": {
       "id": "00000000-0000-4000-8000-000000000003",
-      "reference": "QUO-0371",
+      "reference": "QUO-0206",
       "status": "accepted"
     },
     "pdf_file_id": "00000000-0000-4000-8000-000000000008"
@@ -3359,8 +3357,8 @@ Example (recorded):
 {
   "amount": "500",
   "method": "cash",
-  "reference": "rcpt 907341",
-  "received_at": "2026-12-05T21:30:06.711Z"
+  "reference": "rcpt ED482D",
+  "received_at": "2026-12-07T03:42:16.354Z"
 }
 ```
 
@@ -3414,10 +3412,10 @@ Example (recorded, ids fake, personal data replaced):
 {
   "payment": {
     "id": "00000000-0000-4000-8000-000000000001",
-    "reference": "PAY-0141",
+    "reference": "PAY-0090",
     "invoice": {
       "id": "00000000-0000-4000-8000-000000000002",
-      "reference": "INV-0192",
+      "reference": "INV-0114",
       "status": "partially_paid",
       "total": "1165.00",
       "amount_paid": "500.00",
@@ -3425,35 +3423,35 @@ Example (recorded, ids fake, personal data replaced):
     },
     "project": {
       "id": "00000000-0000-4000-8000-000000000003",
-      "reference": "PRJ-0863",
+      "reference": "PRJ-0385",
       "title": "Radio interviews",
       "status": "awaiting_payment"
     },
     "client": {
       "id": "00000000-0000-4000-8000-000000000004",
       "full_name": "Takondwa Mbewe",
-      "email": "officer.demo@example.com"
+      "email": "admin.demo@example.com"
     },
     "method": "cash",
     "provider": null,
-    "provider_reference": "RCPT 907341",
+    "provider_reference": "RCPT ED482D",
     "amount": "500.00",
     "currency": "MWK",
     "status": "confirmed",
     "provider_response": {
-      "reference": "RCPT 907341",
-      "received_at": "2026-12-05T21:30:06.711Z",
+      "reference": "RCPT ED482D",
+      "received_at": "2026-12-07T03:42:16.354Z",
       "recorded_by": "00000000-0000-4000-8000-000000000005"
     },
     "proofs": [],
-    "initiated_at": "2026-12-05T21:30:06.775Z",
-    "confirmed_at": "2026-12-05T21:30:06.711Z",
+    "initiated_at": "2026-12-07T03:42:16.387Z",
+    "confirmed_at": "2026-12-07T03:42:16.354Z",
     "confirmed_by": {
       "id": "00000000-0000-4000-8000-000000000005",
       "full_name": "Mphatso Chirwa"
     },
     "failure_reason": null,
-    "created_at": "2026-12-05T21:30:06.775Z"
+    "created_at": "2026-12-07T03:42:16.387Z"
   },
   "replayed": false
 }
@@ -3470,7 +3468,7 @@ Example (recorded, ids fake, personal data replaced):
 | 403 | `PERMISSION_DENIED` | You need the "finance:confirm_payment" permission to do this | seen in tests |
 | 403 | `REAUTH_REQUIRED` | Confirm your current password to do this | seen in tests |
 | 404 | `NOT_FOUND` | The record does not exist or is not visible to this user | middleware |
-| 409 | `DUPLICATE_PAYMENT_REFERENCE` | Reference RCPT 907341 was already recorded | seen in tests |
+| 409 | `DUPLICATE_PAYMENT_REFERENCE` | Reference RCPT ED482D was already recorded | seen in tests |
 | 409 | `INVOICE_NOT_PAYABLE` | A paid invoice cannot take payments | seen in tests |
 | 422 | `AMOUNT_EXCEEDS_BALANCE` | The balance due is 1165.00 MWK | seen in tests |
 | 422 | `IDEMPOTENCY_KEY_REUSED` | This Idempotency-Key was already used for a different payment; use a new key | seen in tests |
@@ -3590,10 +3588,10 @@ Example (recorded, ids fake, personal data replaced):
   "results": [
     {
       "id": "00000000-0000-4000-8000-000000000002",
-      "reference": "PAY-0138",
+      "reference": "PAY-0087",
       "invoice": {
         "id": "00000000-0000-4000-8000-000000000001",
-        "reference": "INV-0190",
+        "reference": "INV-0112",
         "status": "paid",
         "total": "1165.00",
         "amount_paid": "1165.00",
@@ -3601,14 +3599,14 @@ Example (recorded, ids fake, personal data replaced):
       },
       "project": {
         "id": "00000000-0000-4000-8000-000000000003",
-        "reference": "PRJ-0861",
+        "reference": "PRJ-0383",
         "title": "Radio interviews",
         "status": "queued"
       },
       "client": {
         "id": "00000000-0000-4000-8000-000000000004",
         "full_name": "Takondwa Mbewe",
-        "email": "officer.demo@example.com"
+        "email": "admin.demo@example.com"
       },
       "method": "bank_transfer",
       "provider": null,
@@ -3627,18 +3625,18 @@ Example (recorded, ids fake, personal data replaced):
             "id": "00000000-0000-4000-8000-000000000007",
             "full_name": "Mphatso Chirwa"
           },
-          "reviewed_at": "2026-12-05T21:30:03.739Z",
-          "created_at": "2026-12-05T21:30:03.611Z"
+          "reviewed_at": "2026-12-07T03:42:15.309Z",
+          "created_at": "2026-12-07T03:42:15.248Z"
         }
       ],
-      "initiated_at": "2026-12-05T21:30:03.548Z",
-      "confirmed_at": "2026-12-05T21:30:03.695Z",
+      "initiated_at": "2026-12-07T03:42:15.218Z",
+      "confirmed_at": "2026-12-07T03:42:15.288Z",
       "confirmed_by": {
         "id": "00000000-0000-4000-8000-000000000007",
         "full_name": "Mphatso Chirwa"
       },
       "failure_reason": null,
-      "created_at": "2026-12-05T21:30:03.548Z"
+      "created_at": "2026-12-07T03:42:15.218Z"
     }
   ]
 }
@@ -3746,10 +3744,10 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000001",
-  "reference": "PAY-0138",
+  "reference": "PAY-0087",
   "invoice": {
     "id": "00000000-0000-4000-8000-000000000002",
-    "reference": "INV-0190",
+    "reference": "INV-0112",
     "status": "paid",
     "total": "1165.00",
     "amount_paid": "1165.00",
@@ -3757,14 +3755,14 @@ Example (recorded, ids fake, personal data replaced):
   },
   "project": {
     "id": "00000000-0000-4000-8000-000000000003",
-    "reference": "PRJ-0861",
+    "reference": "PRJ-0383",
     "title": "Radio interviews",
     "status": "queued"
   },
   "client": {
     "id": "00000000-0000-4000-8000-000000000004",
     "full_name": "Takondwa Mbewe",
-    "email": "officer.demo@example.com"
+    "email": "admin.demo@example.com"
   },
   "method": "bank_transfer",
   "provider": null,
@@ -3783,18 +3781,18 @@ Example (recorded, ids fake, personal data replaced):
         "id": "00000000-0000-4000-8000-000000000007",
         "full_name": "Mphatso Chirwa"
       },
-      "reviewed_at": "2026-12-05T21:30:03.739Z",
-      "created_at": "2026-12-05T21:30:03.611Z"
+      "reviewed_at": "2026-12-07T03:42:15.309Z",
+      "created_at": "2026-12-07T03:42:15.248Z"
     }
   ],
-  "initiated_at": "2026-12-05T21:30:03.548Z",
-  "confirmed_at": "2026-12-05T21:30:03.695Z",
+  "initiated_at": "2026-12-07T03:42:15.218Z",
+  "confirmed_at": "2026-12-07T03:42:15.288Z",
   "confirmed_by": {
     "id": "00000000-0000-4000-8000-000000000007",
     "full_name": "Mphatso Chirwa"
   },
   "failure_reason": null,
-  "created_at": "2026-12-05T21:30:03.548Z"
+  "created_at": "2026-12-07T03:42:15.218Z"
 }
 ```
 
@@ -3920,10 +3918,10 @@ Example (recorded, ids fake, personal data replaced):
 {
   "payment": {
     "id": "00000000-0000-4000-8000-000000000001",
-    "reference": "PAY-0138",
+    "reference": "PAY-0087",
     "invoice": {
       "id": "00000000-0000-4000-8000-000000000002",
-      "reference": "INV-0190",
+      "reference": "INV-0112",
       "status": "paid",
       "total": "1165.00",
       "amount_paid": "1165.00",
@@ -3931,14 +3929,14 @@ Example (recorded, ids fake, personal data replaced):
     },
     "project": {
       "id": "00000000-0000-4000-8000-000000000003",
-      "reference": "PRJ-0861",
+      "reference": "PRJ-0383",
       "title": "Radio interviews",
       "status": "queued"
     },
     "client": {
       "id": "00000000-0000-4000-8000-000000000004",
       "full_name": "Takondwa Mbewe",
-      "email": "officer.demo@example.com"
+      "email": "admin.demo@example.com"
     },
     "method": "bank_transfer",
     "provider": null,
@@ -3957,18 +3955,18 @@ Example (recorded, ids fake, personal data replaced):
           "id": "00000000-0000-4000-8000-000000000007",
           "full_name": "Mphatso Chirwa"
         },
-        "reviewed_at": "2026-12-05T21:30:03.739Z",
-        "created_at": "2026-12-05T21:30:03.611Z"
+        "reviewed_at": "2026-12-07T03:42:15.309Z",
+        "created_at": "2026-12-07T03:42:15.248Z"
       }
     ],
-    "initiated_at": "2026-12-05T21:30:03.548Z",
-    "confirmed_at": "2026-12-05T21:30:03.695Z",
+    "initiated_at": "2026-12-07T03:42:15.218Z",
+    "confirmed_at": "2026-12-07T03:42:15.288Z",
     "confirmed_by": {
       "id": "00000000-0000-4000-8000-000000000007",
       "full_name": "Mphatso Chirwa"
     },
     "failure_reason": null,
-    "created_at": "2026-12-05T21:30:03.548Z"
+    "created_at": "2026-12-07T03:42:15.218Z"
   },
   "changed": true
 }
@@ -4095,10 +4093,10 @@ Example (recorded, ids fake, personal data replaced):
 {
   "payment": {
     "id": "00000000-0000-4000-8000-000000000001",
-    "reference": "PAY-0139",
+    "reference": "PAY-0088",
     "invoice": {
       "id": "00000000-0000-4000-8000-000000000002",
-      "reference": "INV-0191",
+      "reference": "INV-0113",
       "status": "issued",
       "total": "1165.00",
       "amount_paid": "0.00",
@@ -4106,14 +4104,14 @@ Example (recorded, ids fake, personal data replaced):
     },
     "project": {
       "id": "00000000-0000-4000-8000-000000000003",
-      "reference": "PRJ-0862",
+      "reference": "PRJ-0384",
       "title": "Radio interviews",
       "status": "awaiting_payment"
     },
     "client": {
       "id": "00000000-0000-4000-8000-000000000004",
       "full_name": "Takondwa Mbewe",
-      "email": "officer.demo@example.com"
+      "email": "admin.demo@example.com"
     },
     "method": "bank_transfer",
     "provider": null,
@@ -4132,15 +4130,15 @@ Example (recorded, ids fake, personal data replaced):
           "id": "00000000-0000-4000-8000-000000000007",
           "full_name": "Mphatso Chirwa"
         },
-        "reviewed_at": "2026-12-05T21:30:04.856Z",
-        "created_at": "2026-12-05T21:30:04.743Z"
+        "reviewed_at": "2026-12-07T03:42:15.765Z",
+        "created_at": "2026-12-07T03:42:15.716Z"
       }
     ],
-    "initiated_at": "2026-12-05T21:30:04.665Z",
+    "initiated_at": "2026-12-07T03:42:15.676Z",
     "confirmed_at": null,
     "confirmed_by": null,
     "failure_reason": "No such transfer",
-    "created_at": "2026-12-05T21:30:04.665Z"
+    "created_at": "2026-12-07T03:42:15.676Z"
   }
 }
 ```
@@ -4197,7 +4195,7 @@ Query parameters:
 | `status` | "pending" \| "accepted" \| "rejected" | no | default "pending" |
 | `sort` | string | no | max length 200; default "created_at" |
 
-Example query: `?q=PAY-0136`
+Example query: `?q=PAY-0085`
 
 #### Response
 
@@ -4260,10 +4258,10 @@ Example (recorded, ids fake, personal data replaced):
       },
       "reviewed_by": null,
       "reviewed_at": null,
-      "created_at": "2026-12-05T21:29:59.862Z",
+      "created_at": "2026-12-07T03:42:13.937Z",
       "payment": {
         "id": "00000000-0000-4000-8000-000000000004",
-        "reference": "PAY-0136",
+        "reference": "PAY-0085",
         "method": "bank_transfer",
         "amount": "1165.00",
         "currency": "MWK",
@@ -4271,13 +4269,13 @@ Example (recorded, ids fake, personal data replaced):
       },
       "invoice": {
         "id": "00000000-0000-4000-8000-000000000005",
-        "reference": "INV-0188",
+        "reference": "INV-0110",
         "status": "issued",
         "balance": "1165.00"
       },
       "project": {
         "id": "00000000-0000-4000-8000-000000000006",
-        "reference": "PRJ-0859",
+        "reference": "PRJ-0381",
         "title": "Radio interviews",
         "status": "awaiting_payment"
       }
@@ -4404,11 +4402,11 @@ Example (recorded, ids fake, personal data replaced):
       "id": "00000000-0000-4000-8000-000000000004",
       "full_name": "Mphatso Chirwa"
     },
-    "reviewed_at": "2026-12-05T21:30:00.109Z",
-    "created_at": "2026-12-05T21:29:59.862Z",
+    "reviewed_at": "2026-12-07T03:42:14.124Z",
+    "created_at": "2026-12-07T03:42:13.937Z",
     "payment": {
       "id": "00000000-0000-4000-8000-000000000005",
-      "reference": "PAY-0136",
+      "reference": "PAY-0085",
       "method": "bank_transfer",
       "amount": "1165.00",
       "currency": "MWK",
@@ -4416,13 +4414,13 @@ Example (recorded, ids fake, personal data replaced):
     },
     "invoice": {
       "id": "00000000-0000-4000-8000-000000000006",
-      "reference": "INV-0188",
+      "reference": "INV-0110",
       "status": "paid",
       "balance": "0.00"
     },
     "project": {
       "id": "00000000-0000-4000-8000-000000000007",
-      "reference": "PRJ-0859",
+      "reference": "PRJ-0381",
       "title": "Radio interviews",
       "status": "queued"
     }
@@ -4552,11 +4550,11 @@ Example (recorded, ids fake, personal data replaced):
       "id": "00000000-0000-4000-8000-000000000004",
       "full_name": "Mphatso Chirwa"
     },
-    "reviewed_at": "2026-12-05T21:30:02.158Z",
-    "created_at": "2026-12-05T21:30:02.024Z",
+    "reviewed_at": "2026-12-07T03:42:14.852Z",
+    "created_at": "2026-12-07T03:42:14.793Z",
     "payment": {
       "id": "00000000-0000-4000-8000-000000000005",
-      "reference": "PAY-0137",
+      "reference": "PAY-0086",
       "method": "bank_transfer",
       "amount": "1165.00",
       "currency": "MWK",
@@ -4564,13 +4562,13 @@ Example (recorded, ids fake, personal data replaced):
     },
     "invoice": {
       "id": "00000000-0000-4000-8000-000000000006",
-      "reference": "INV-0189",
+      "reference": "INV-0111",
       "status": "issued",
       "balance": "1165.00"
     },
     "project": {
       "id": "00000000-0000-4000-8000-000000000007",
-      "reference": "PRJ-0860",
+      "reference": "PRJ-0382",
       "title": "Radio interviews",
       "status": "awaiting_payment"
     }

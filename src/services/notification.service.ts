@@ -420,6 +420,37 @@ export const notificationService = {
     });
   },
 
+  /**
+   * The client asked for changes to a sent quote: tell the project's officer (else whoever
+   * prepared the quote, else staff with quotes:create).
+   */
+  notifyQuoteChangesRequested(input: { quoteId: string; requestedBy: string; message: string }) {
+    inBackground('quote_changes_requested', async () => {
+      const quote = await notificationRepository.findQuote(input.quoteId);
+      if (!quote) return;
+      const client = await notificationRepository.findUser(input.requestedBy);
+      const data = {
+        quote_reference: quote.reference,
+        project_reference: quote.projects.reference,
+        project_link: appLink(`/projects/${quote.projects.id}`),
+        client_name: client?.full_name ?? 'The client',
+        message: input.message,
+      };
+      const entity = { type: 'quote', id: quote.id };
+      const officer = quote.projects.assigned_officer_id ?? quote.prepared_by;
+      if (officer) {
+        await notify({ userId: officer, eventKey: 'quote_changes_requested', data, entity });
+        return;
+      }
+      await notifyStaff({
+        permission: staffAlert('quote_changes_requested'),
+        eventKey: 'quote_changes_requested',
+        data,
+        entity,
+      });
+    });
+  },
+
   /** Receipt for the client and an alert for finance staff. */
   notifyPaymentReceipt(input: { paymentId: string; reference: string; userId: string }) {
     inBackground('payment_confirmed', async () => {

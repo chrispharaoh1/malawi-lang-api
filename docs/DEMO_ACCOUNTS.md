@@ -27,5 +27,13 @@ Also seeded:
   quote sent, awaiting payment, queued, in progress (transcription task with the
   transcriber), delivered (deliverable waiting for the client's answer). They alternate
   between the organisation client and the individual client.
+- **Individual client billing**: a sent quote (the "quote sent" project), a paid invoice
+  with a confirmed payment whose receipt can be downloaded (the "queued" project), and an
+  extra "awaiting payment" project with an unpaid invoice.
+- **Notifications** for the individual client: four in-app notifications, one already read.
+- **Bank details** (`payments.bank_details` setting): a placeholder bank account shown for bank
+  transfers. Replace it before going live.
+- No second set of demo accounts for the test database: the seed has no target option (it
+  always uses `DATABASE_URL`), and tests create their own users.
 
 All emails use the reserved `example.com` domain, so no real mail is ever delivered.

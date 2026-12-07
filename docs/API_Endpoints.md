@@ -1,6 +1,6 @@
 # API Endpoints
 
-Total endpoints: 502 (Phase 1: 303, Phase 2: 172, Phase 3: 12, Phase 4: 15), plus 5 operations-only routes outside `/api/v1` (see Webhooks and Operations).
+Total endpoints: 505 (Phase 1: 306, Phase 2: 172, Phase 3: 12, Phase 4: 15), plus 5 operations-only routes outside `/api/v1` (see Webhooks and Operations).
 Base path: `/api/v1`. Access column: a permission (module:action) or a role. Phase 1 = MVP, 2 = finance and team features, 3 = AI, 4 = partner API. Build Phase 1 first; mark later endpoints `TODO(phase-N)`.
 
 ## Authentication and Account
@@ -11,8 +11,8 @@ Sign-in, registration, password and security settings, and the signed-in user's 
 
 | Method | Path | Description | Access | Phase |
 |---|---|---|---|---|
-| POST | `/auth/register` | Create a client account with email or phone and password (Sends verification email or SMS) | Public | 1 |
-| POST | `/auth/login` | Sign in with email or phone and password; returns tokens or a two-factor challenge | Public | 1 |
+| POST | `/auth/register` | Create a client account with email or phone and password (Sends verification email or SMS) (terms_version must be the current terms version from GET /public/config: 400 TERMS_VERSION_REQUIRED when missing, 409 TERMS_VERSION_OUTDATED with details.current_version when old; any version is accepted while no terms are published) | Public | 1 |
+| POST | `/auth/login` | Sign in with email or phone and password; returns tokens or a two-factor challenge (401 INVALID_CREDENTIALS for a wrong password or a locked account; after a correct password, 403 ACCOUNT_SUSPENDED or 403 INVITATION_NOT_ACCEPTED) | Public | 1 |
 | POST | `/auth/google` | Sign in or register with a Google ID token (503 PROVIDER_NOT_CONFIGURED when GOOGLE_CLIENT_ID is not set; GET /public/config auth_methods.google tells the login screen) | Public | 1 |
 | POST | `/auth/2fa/verify` | Complete sign-in with a two-factor code | Public (challenge token) | 2 |
 | POST | `/auth/refresh` | Exchange a refresh token for a new access token (Rotates the refresh token) | Public (refresh token) | 1 |
@@ -24,7 +24,7 @@ Sign-in, registration, password and security settings, and the signed-in user's 
 | Method | Path | Description | Access | Phase |
 |---|---|---|---|---|
 | POST | `/auth/verify-email` | Confirm an email address with the emailed token | Public | 1 |
-| POST | `/auth/verify-email/resend` | Send a new verification email (Rate limited) | Any user | 1 |
+| POST | `/auth/verify-email/resend` | Send a new verification email (Rate limited) (Signed in: no body, the account's address; signed out: { email }, always the same 202 answer whether or not the account exists, limited per IP and per address) | Public or any user | 1 |
 | POST | `/auth/verify-phone/send` | Send a verification code by SMS | Any user | 2 |
 | POST | `/auth/verify-phone/confirm` | Confirm the SMS code | Any user | 2 |
 | POST | `/auth/password/forgot` | Request a password reset by email or SMS (Always returns 202) | Public | 1 |
@@ -62,14 +62,15 @@ Endpoints used by the public website and its forms. No sign-in needed. Responses
 
 | Method | Path | Description | Access | Phase |
 |---|---|---|---|---|
-| GET | `/public/services` | List active services with descriptions | Public | 1 |
-| GET | `/public/services/{code}` | One service with options, formats and sample output | Public | 1 |
+| GET | `/public/services` | List active services with descriptions (Names and descriptions follow Accept-Language: ny with English fallback) | Public | 1 |
+| GET | `/public/services/{code}` | One service with options, formats and sample output (Name and description follow Accept-Language) | Public | 1 |
 | GET | `/public/languages` | Active languages | Public | 1 |
 | GET | `/public/turnaround-options` | Delivery speed choices (Optional service filter) | Public | 1 |
 | GET | `/public/pricing` | Rate cards by service and currency (currency=MWK or USD) (Lookup list, unpaginated: { results } with every item; no page, page_size, count, next or previous) | Public | 1 |
 | POST | `/public/estimates` | Instant price estimate for a service and quantity (Used by the quick estimate card) | Public | 1 |
-| GET | `/public/payment-methods` | Payment methods currently offered (Lookup list, unpaginated: { results } with every item; no page, page_size, count, next or previous) | Public | 1 |
-| GET | `/public/config` | Public settings: currencies, file limits, supported formats, contact details (Also auth_methods: { password, google }, the sign-in methods this server accepts) | Public | 1 |
+| GET | `/public/payment-methods` | Payment methods currently offered (Lookup list, unpaginated: { results } with every item; no page, page_size, count, next or previous) (Each: code, name, flow redirect/phone/bank, currency, currencies, requires_payer_phone, fields, logo_url; optional ?currency=MWK or USD; PayPal is USD only and listed only when configured) | Public | 1 |
+| GET | `/public/config` | Public settings: currencies, file limits, supported formats, contact details (Also auth_methods: { password, google }, the sign-in methods this server accepts; social_links, business_hours { timezone, periods }, tax_name, tax_rate_percent and terms_version, the version to send when registering) | Public | 1 |
+| GET | `/public/status-labels` | Every status label for projects and service requests, in the request language (ny with English fallback) (Lookup list, unpaginated: { results } with every item; no page, page_size, count, next or previous) (Optional ?entity_type=project or service_request; each status has label, label_en and label_ny) | Public | 1 |
 
 ### Showcase content
 
@@ -111,18 +112,18 @@ Everything a signed-in client does. Clients see only their own records, or their
 
 | Method | Path | Description | Access | Phase |
 |---|---|---|---|---|
-| GET | `/dashboard/client` | Items needing attention, counts and recent projects | Client | 1 |
+| GET | `/dashboard/client` | Items needing attention, counts and recent projects (counts.completed_this_month; attention.revisions_awaiting_answer: open or in-progress revision requests) | Client | 1 |
 
 ### Projects
 
 | Method | Path | Description | Access | Phase |
 |---|---|---|---|---|
-| GET | `/projects` | List my projects (Filters: status, q, from, to) | Client | 1 |
-| POST | `/projects` | Create a project (wizard step 1) (Creates a draft) | Client | 1 |
-| GET | `/projects/{projectId}` | Project detail with request summaries and status timeline | Client | 1 |
+| GET | `/projects` | List my projects (Filters: status, service, q, from, to) (Each row: services, unread_message_count and allowed_actions) | Client | 1 |
+| POST | `/projects` | Create a project (wizard step 1) (Creates a draft) (Optional Idempotency-Key header: a retry with the same key and body returns the first result; another body: 422 IDEMPOTENCY_KEY_REUSED) | Client | 1 |
+| GET | `/projects/{projectId}` | Project detail with request summaries and status timeline (Also services, unread_message_count and allowed_actions: the action codes the user may do now) | Client | 1 |
 | PATCH | `/projects/{projectId}` | Update title, description, purpose, deadline, confidentiality (Limited fields after submit) | Client | 1 |
 | DELETE | `/projects/{projectId}` | Delete a draft project | Client | 1 |
-| POST | `/projects/{projectId}/submit` | Submit the project for review (Validates files, services and terms) | Client | 1 |
+| POST | `/projects/{projectId}/submit` | Submit the project for review (Validates files, services and terms) (422 FILES_PENDING_SCAN while a file is not virus-scanned yet, unless files.allow_unscanned_submit allows it; optional Idempotency-Key header) | Client | 1 |
 | POST | `/projects/{projectId}/cancel` | Cancel a project that has not started | Client | 1 |
 | POST | `/projects/{projectId}/duplicate` | Create a new draft from this project (repeat order) | Client | 2 |
 | GET | `/projects/{projectId}/timeline` | Status history shown on the project page (Lookup list, unpaginated: { results } with every item; no page, page_size, count, next or previous) | Client | 1 |
@@ -152,7 +153,7 @@ Everything a signed-in client does. Clients see only their own records, or their
 | GET | `/services/{code}/options-schema` | Fields the wizard shows for a service | Client | 1 |
 | POST | `/service-requests/estimate` | Price estimate for chosen options without saving | Client | 1 |
 | GET | `/projects/{projectId}/service-requests` | List service requests in a project | Client | 1 |
-| POST | `/projects/{projectId}/service-requests` | Add a service to a file (Body: file, service, languages, options, turnaround) | Client | 1 |
+| POST | `/projects/{projectId}/service-requests` | Add a service to a file (Body: file, service, languages, options, turnaround) (Optional Idempotency-Key header) | Client | 1 |
 | GET | `/service-requests/{requestId}` | Request detail with status and progress | Client | 1 |
 | PATCH | `/service-requests/{requestId}` | Change options before work starts | Client | 1 |
 | DELETE | `/service-requests/{requestId}` | Remove a request from a draft project | Client | 1 |
@@ -164,8 +165,9 @@ Everything a signed-in client does. Clients see only their own records, or their
 |---|---|---|---|---|
 | GET | `/projects/{projectId}/quotes` | Quotes for a project (Lookup list, unpaginated: { results } with every item; no page, page_size, count, next or previous) | Client | 1 |
 | GET | `/quotes/{quoteId}` | Quote with items and totals | Client | 1 |
-| POST | `/quotes/{quoteId}/accept` | Accept a quote and create the invoice (Records the terms version) | Client | 1 |
-| POST | `/quotes/{quoteId}/decline` | Decline a quote with a reason | Client | 1 |
+| POST | `/quotes/{quoteId}/accept` | Accept a quote and create the invoice (Records the terms version) (Optional Idempotency-Key header) | Client | 1 |
+| POST | `/quotes/{quoteId}/decline` | Decline a quote with a reason (Optional Idempotency-Key header) | Client | 1 |
+| POST | `/quotes/{quoteId}/request-changes` | Ask for changes to a sent quote (Body: message); the quote stays open; the project officer is notified; audited | Client | 1 |
 | POST | `/projects/{projectId}/quote-requests` | Ask for a custom quote | Client | 1 |
 | GET | `/quotes/{quoteId}/pdf` | Download the quote as a PDF | Client | 1 |
 
@@ -173,12 +175,13 @@ Everything a signed-in client does. Clients see only their own records, or their
 
 | Method | Path | Description | Access | Phase |
 |---|---|---|---|---|
-| GET | `/invoices` | List invoices (Filter: status) | Client | 1 |
+| GET | `/invoices` | List invoices (Filters: status, project_id) | Client | 1 |
 | GET | `/invoices/{invoiceId}` | Invoice detail | Client | 1 |
+| GET | `/invoices/{invoiceId}/payment-options` | How the invoice can be paid now: each method offered in the invoice currency with the amount it would charge (never converted), flow, fields and bank_details; PayPal only for USD invoices | Client | 1 |
 | GET | `/invoices/{invoiceId}/pdf` | Download the invoice as a PDF | Client | 1 |
 | POST | `/invoices/{invoiceId}/promo` | Apply a promo code | Client | 1 |
 | DELETE | `/invoices/{invoiceId}/promo` | Remove a promo code | Client | 1 |
-| POST | `/invoices/{invoiceId}/payments` | Start a payment (mobile money, card, bank transfer, wallet) (Requires Idempotency-Key header) (Response, and every payment response, includes next_action { type: redirect, approve_on_phone, upload_proof, wait, retry or none; url; poll_url; poll_after_seconds } next to status) | Client | 1 |
+| POST | `/invoices/{invoiceId}/payments` | Start a payment with any method code offered for the invoice (mobile money, card, bank transfer, PayPal) (Requires Idempotency-Key header) (Response, and every payment response, includes next_action { type: redirect, approve_on_phone, upload_proof, wait, retry or none; url; poll_url; poll_after_seconds } next to status, plus expires_at, invoice_amount, invoice_currency and exchange_rate; statuses include cancelled and expired; redirect methods return to server-built URLs under APP_URL; 422 METHOD_NOT_AVAILABLE) | Client | 1 |
 | GET | `/payments` | List payments | Client | 1 |
 | GET | `/payments/{paymentId}` | Payment status (Polled while a mobile money request is pending) | Client | 1 |
 | POST | `/payments/{paymentId}/retry` | Retry a failed payment | Client | 2 |
@@ -767,7 +770,7 @@ Inbound callbacks from payment, SMS, WhatsApp and email providers, plus operatio
 
 | Method | Path | Description | Access | Phase |
 |---|---|---|---|---|
-| POST | `/webhooks/payments/{provider}` | Payment status from mobile money and card gateways (Stored in webhook_events first; raw body up to 64 KB, HMAC SHA-256 signature checked in constant time, timestamps older than 5 minutes refused, event ids de-duplicated; 200 {received, event_id, outcome} for every accepted event, 401 bad or missing signature, 400 malformed event, 404 unknown or unavailable provider; an amount or currency mismatch never confirms and alerts finance staff. Phase 1: the simulator (sandbox only, X-Simulator-Signature: t=<unix>,v1=<hex HMAC of "t.body">); Airtel Money, TNM Mpamba and card adapters await provider documentation) | Provider signature | 1 |
+| POST | `/webhooks/payments/{provider}` | Payment status from mobile money and card gateways (Stored in webhook_events first; raw body up to 64 KB, HMAC SHA-256 signature checked in constant time, timestamps older than 5 minutes refused, event ids de-duplicated; 200 {received, event_id, outcome} for every accepted event, 401 bad or missing signature, 400 malformed event, 404 unknown or unavailable provider; an amount or currency mismatch never confirms and alerts finance staff. Phase 1: the simulator (sandbox only, X-Simulator-Signature: t=<unix>,v1=<hex HMAC of "t.body">); Airtel Money, TNM Mpamba and card adapters await provider documentation; paypal: available when PayPal is configured, signature verified with PayPal (verify-webhook-signature and payments.paypal.webhook_id), CHECKOUT.ORDER.APPROVED is captured server-side, PAYMENT.CAPTURE.COMPLETED confirms) | Provider signature | 1 |
 | POST | `/webhooks/sms/{provider}` | SMS delivery reports | Provider signature | 2 |
 | POST | `/webhooks/whatsapp` | WhatsApp delivery reports and inbound messages | Provider signature | 2 |
 | POST | `/webhooks/email/{provider}` | Bounces and complaints | Provider signature | 2 |

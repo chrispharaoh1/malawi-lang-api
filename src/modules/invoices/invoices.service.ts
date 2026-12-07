@@ -21,6 +21,9 @@ import {
   type PromoData,
 } from '../../services/pricing.service.js';
 import { settingsService } from '../../services/settings.service.js';
+import { offeredMethods } from '../../services/payment-methods.service.js';
+import type { Language } from '../../middleware/language.js';
+import type { Currency } from '../../common/money.js';
 import { businessToday } from '../../common/dates.js';
 import { recordStatusHistory } from '../../services/status-machine.js';
 import { releaseOrBlockOpenPayments } from '../payments/open-payments.js';
@@ -40,6 +43,9 @@ import type { ApplyPromoBody, ListInvoicesQuery } from './invoices.schema.js';
  * TODO: release promo uses (used_count, promo_redemptions) when an invoice is voided or
  * expires, once staff can void invoices (admin finance step).
  */
+
+/** Invoices that can still be paid (same as POST /invoices/{id}/payments). */
+const PAYABLE_STATUSES = new Set(['issued', 'partially_paid', 'overdue']);
 
 async function loadInvoice(user: AuthUser, invoiceId: string): Promise<InvoiceRow> {
   const invoice = await invoicesRepository.findVisible(invoiceId, billingInvoiceWhere(user));
@@ -127,6 +133,7 @@ export const invoicesService = {
       { status: query.status ?? { not: 'draft' } },
     ];
     if (query.q) filters.push({ reference: { contains: query.q, mode: 'insensitive' } });
+    if (query.project_id) filters.push({ project_id: query.project_id });
     const { rows, total } = await invoicesRepository.listPage({
       where: { AND: filters },
       orderBy: orderByArgs(query.sort),
@@ -137,6 +144,51 @@ export const invoicesService = {
 
   async get(user: AuthUser, invoiceId: string) {
     return toInvoiceResponse(await loadInvoice(user, invoiceId));
+  },
+
+  /**
+   * How this invoice can be paid now, before anything is charged: each method offered in the
+   * invoice's currency with the amount it would charge (the balance; never converted). PayPal
+   * appears only for USD invoices and only when configured. Bank transfer carries the bank
+   * details from settings. Nothing to pay (paid, void): payable false and no methods.
+   */
+  async paymentOptions(user: AuthUser, invoiceId: string, language: Language) {
+    const invoice = await loadInvoice(user, invoiceId);
+    const balance = balanceOf(invoice);
+    const payable = PAYABLE_STATUSES.has(invoice.status) && balance.greaterThan(ZERO);
+    const methods = payable
+      ? await offeredMethods({ language, currency: invoice.currency as Currency })
+      : [];
+    const bankDetails = methods.some((m) => m.flow === 'bank')
+      ? await settingsService.bankDetails()
+      : null;
+    return {
+      invoice: {
+        id: invoice.id,
+        reference: invoice.reference,
+        status: invoice.status,
+        currency: invoice.currency,
+        total: formatMoney(invoice.total),
+        amount_paid: formatMoney(invoice.amount_paid),
+        balance: formatMoney(balance),
+      },
+      payable,
+      methods: methods.map((m) => ({
+        code: m.code,
+        name: m.name,
+        flow: m.flow,
+        amount: formatMoney(balance),
+        currency: invoice.currency,
+        // Same as amount and currency: amounts are never converted between currencies.
+        invoice_amount: formatMoney(balance),
+        invoice_currency: invoice.currency,
+        exchange_rate: null,
+        requires_payer_phone: m.requires_payer_phone,
+        fields: m.fields,
+        logo_url: m.logo_url,
+        bank_details: m.flow === 'bank' ? bankDetails : null,
+      })),
+    };
   },
 
   async applyPromo(user: AuthUser, invoiceId: string, body: ApplyPromoBody, context: AuditContext) {

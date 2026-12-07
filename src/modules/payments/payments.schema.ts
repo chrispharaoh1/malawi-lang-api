@@ -1,15 +1,6 @@
 import { z } from 'zod';
 import { pageQuerySchema, sortParam } from '../../common/pagination.js';
 
-/** Methods a client may choose (CHECK ck_payments_method also has paypal and cash). */
-export const CLIENT_PAYMENT_METHODS = [
-  'airtel_money',
-  'tnm_mpamba',
-  'card',
-  'bank_transfer',
-  'wallet',
-] as const;
-export type ClientPaymentMethod = (typeof CLIENT_PAYMENT_METHODS)[number];
 
 export const MOBILE_MONEY_METHODS: readonly string[] = ['airtel_money', 'tnm_mpamba'];
 
@@ -21,6 +12,8 @@ export const PAYMENT_STATUSES = [
   'failed',
   'rejected',
   'refunded',
+  'cancelled',
+  'expired',
 ] as const;
 
 const emptyToUndefined = (value: unknown) =>
@@ -58,9 +51,16 @@ const amountField = z
 
 export const startPaymentBody = z
   .object({
-    method: z.enum(CLIENT_PAYMENT_METHODS, {
-      message: `Use one of: ${CLIENT_PAYMENT_METHODS.join(', ')}`,
-    }),
+    /**
+     * A method code offered for this invoice (GET /invoices/{id}/payment-options or
+     * GET /public/payment-methods). Others: 422 METHOD_NOT_AVAILABLE.
+     */
+    method: z
+      .string()
+      .trim()
+      .min(1, 'Choose a payment method')
+      .max(30)
+      .regex(/^[a-z_]+$/, 'Use a method code such as airtel_money'),
     payer_phone: malawiPhoneField.optional(),
     amount: amountField.optional(),
   })

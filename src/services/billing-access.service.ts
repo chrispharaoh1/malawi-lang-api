@@ -31,6 +31,25 @@ export function billingInvoiceWhere(user: AuthUser): Prisma.invoicesWhereInput {
 const BILLING_ROLES = new Set(['owner', 'manager', 'billing']);
 
 /**
+ * The same rule as assertCanManageBilling, as a check for many projects at once (one role
+ * lookup per organisation): used for allowed_actions on project lists.
+ */
+export async function billingManagerCheck(
+  user: AuthUser,
+  organisationIds: readonly (string | null)[],
+): Promise<(project: { client_user_id: string; organisation_id: string | null }) => boolean> {
+  const orgs = [...new Set(organisationIds.filter((id): id is string => Boolean(id)))];
+  const roles = new Map(
+    await Promise.all(
+      orgs.map(async (id) => [id, await billingAccessRepository.orgRole(user.id, id)] as const),
+    ),
+  );
+  return (project) =>
+    project.client_user_id === user.id ||
+    (project.organisation_id !== null && BILLING_ROLES.has(roles.get(project.organisation_id) ?? ''));
+}
+
+/**
  * Accepting or declining a quote, applying a promo, paying and uploading payment proof:
  * the project creator, or an organisation member with org_role owner, manager or billing.
  * Other people who can see the record get 403 PROJECT_OWNER_ONLY (callers check visibility

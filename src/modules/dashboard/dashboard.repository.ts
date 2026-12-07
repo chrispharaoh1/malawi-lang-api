@@ -82,6 +82,40 @@ export const dashboardRepository = {
     });
   },
 
+  /** Projects completed since `since` (the start of this month in Malawi). */
+  completedSince(projects: Prisma.projectsWhereInput, since: Date) {
+    return prisma.projects.count({
+      where: { AND: [live(projects), { status: 'completed', completed_at: { gte: since } }] },
+    });
+  },
+
+  /** Revision requests still open or in progress: waiting for the team's answer. */
+  revisionsAwaitingAnswer(projects: Prisma.projectsWhereInput) {
+    return prisma.revision_requests.findMany({
+      where: {
+        status: { in: ['open', 'in_progress'] },
+        deliverables: { service_requests: { projects: live(projects) } },
+      },
+      select: {
+        id: true,
+        status: true,
+        reason_type: true,
+        summary: true,
+        created_at: true,
+        _count: { select: { revision_comments: true } },
+        deliverables: {
+          select: {
+            id: true,
+            version: true,
+            service_requests: { select: { id: true, reference: true, projects: projectRef } },
+          },
+        },
+      },
+      orderBy: [{ created_at: 'desc' }, { id: 'asc' }],
+      take: ATTENTION_LIMIT,
+    });
+  },
+
   /** Delivered work the client has not approved yet. */
   deliverablesToReview(projects: Prisma.projectsWhereInput) {
     return prisma.deliverables.findMany({

@@ -16,6 +16,7 @@ export const paymentsController = {
       req.body as StartPaymentBody,
       idempotencyKey(req),
       auditContext(req),
+      req.language,
     );
     if (replayed) res.setHeader('Idempotent-Replayed', 'true');
     res.status(201).json(payment);

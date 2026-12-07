@@ -11,6 +11,8 @@ export const invoiceIdParams = z.object({ invoiceId: z.uuid('Not a valid invoice
 
 export const listInvoicesQuery = pageQuerySchema.extend({
   status: z.preprocess(emptyToUndefined, z.enum(INVOICE_STATUSES).optional()),
+  /** Only the invoices of this project (still limited to the invoices the caller may see). */
+  project_id: z.preprocess(emptyToUndefined, z.uuid('Not a valid project id').optional()),
   sort: sortParam(
     ['created_at', 'issued_at', 'due_at', 'total', 'reference'] as const,
     '-created_at',

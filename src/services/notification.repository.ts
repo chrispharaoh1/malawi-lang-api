@@ -190,7 +190,10 @@ export const notificationRepository = {
         reference: true,
         total: true,
         currency: true,
-        projects: { select: { id: true, reference: true, title: true } },
+        prepared_by: true,
+        projects: {
+          select: { id: true, reference: true, title: true, assigned_officer_id: true },
+        },
       },
     });
   },

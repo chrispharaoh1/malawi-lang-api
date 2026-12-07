@@ -4,7 +4,13 @@ import { formatMoney, sum, type Currency } from '../../common/money.js';
 import { buildPage, orderByArgs, pageArgs } from '../../common/pagination.js';
 import type { AuthUser } from '../../common/types.js';
 import type { Scope } from '../../config/permissions.js';
+import { env } from '../../config/env.js';
 import type { Language } from '../../middleware/language.js';
+import { billingManagerCheck } from '../../services/billing-access.service.js';
+import { hasPermission } from '../../services/permission.service.js';
+import { settingsService } from '../../services/settings.service.js';
+import { localizeService } from '../public/service-text.js';
+import { projectAllowedActions, type ProjectAction } from './allowed-actions.js';
 import { auditService, type AuditContext } from '../../services/audit.service.js';
 import { notificationService } from '../../services/notification.service.js';
 import { scopeWhere } from '../../services/permission.service.js';
@@ -138,6 +144,59 @@ async function repriceRequests(
 /* Responses                                                                 */
 /* ------------------------------------------------------------------------- */
 
+/** Distinct services of the project's requests that are not cancelled, in order. */
+function servicesOf(
+  requests: readonly { status: string; services: { code: string; name: string } }[],
+  language: Language,
+) {
+  const seen = new Map<string, { code: string; name: string }>();
+  for (const r of requests) {
+    if (r.status === 'cancelled' || seen.has(r.services.code)) continue;
+    const text = localizeService({ ...r.services, description: null }, language);
+    seen.set(r.services.code, { code: text.code, name: text.name });
+  }
+  return [...seen.values()];
+}
+
+/**
+ * allowed_actions for a set of projects (list page or one detail): one query each for open
+ * quotes and invoices, one role lookup per organisation.
+ */
+async function allowedActionsFor(
+  user: AuthUser,
+  projects: readonly {
+    id: string;
+    status: string;
+    client_user_id: string;
+    organisation_id: string | null;
+    requestStatuses: readonly string[];
+  }[],
+): Promise<Map<string, ProjectAction[]>> {
+  const [facts, canManageBilling, verified] = await Promise.all([
+    projectsRepository.actionFacts(projects.map((p) => p.id)),
+    billingManagerCheck(
+      user,
+      projects.map((p) => p.organisation_id),
+    ),
+    projectsRepository.findEmailVerifiedAt(user.id),
+  ]);
+  const canChange = hasPermission(user, 'requests:create');
+  return new Map(
+    projects.map((p) => [
+      p.id,
+      projectAllowedActions(p.status, {
+        isOwner: p.client_user_id === user.id,
+        canChange,
+        canManageBilling: canManageBilling(p),
+        emailVerified: Boolean(verified?.email_verified_at),
+        hasSentQuote: facts.sentQuotes.has(p.id),
+        hasPayableInvoice: facts.payableInvoices.has(p.id),
+        requestStatuses: p.requestStatuses,
+      }),
+    ]),
+  );
+}
+
 function toProjectResponse(
   user: AuthUser,
   project: ProjectRow,
@@ -212,6 +271,13 @@ export const projectsService = {
   ) {
     const filters: Prisma.projectsWhereInput[] = [projectVisibility(user, scope)];
     if (query.status) filters.push({ status: query.status });
+    if (query.service) {
+      filters.push({
+        service_requests: {
+          some: { status: { not: 'cancelled' }, services: { code: query.service } },
+        },
+      });
+    }
     if (query.q) {
       filters.push({
         OR: [
@@ -229,9 +295,22 @@ export const projectsService = {
       orderBy: orderByArgs(query.sort),
       ...pageArgs(query),
     });
-    const progress = await progressForProjects(rows);
+    const ids = rows.map((p) => p.id);
+    const [progress, unread, actions] = await Promise.all([
+      progressForProjects(rows),
+      projectsRepository.unreadMessageCounts(ids, user.id),
+      allowedActionsFor(
+        user,
+        rows.map((p) => ({ ...p, requestStatuses: p.service_requests.map((r) => r.status) })),
+      ),
+    ]);
     return buildPage(
-      rows.map((p) => toProjectResponse(user, p, language, progress.get(p.id) ?? null)),
+      rows.map((p) => ({
+        ...toProjectResponse(user, p, language, progress.get(p.id) ?? null),
+        services: servicesOf(p.service_requests, language),
+        unread_message_count: unread.get(p.id) ?? 0,
+        allowed_actions: actions.get(p.id) ?? [],
+      })),
       count,
       query,
       url,
@@ -273,10 +352,20 @@ export const projectsService = {
       requests.filter((r) => r.status !== 'cancelled').map((r) => r.progress),
       before.get(detail.id),
     );
+    const [actions, unread, timeline] = await Promise.all([
+      allowedActionsFor(user, [
+        { ...detail, requestStatuses: detail.service_requests.map((r) => r.status) },
+      ]),
+      projectsRepository.unreadMessageCounts([detail.id], user.id),
+      this.timelineEntries(user, detail, language),
+    ]);
     return {
       ...toProjectResponse(user, detail, language, progress),
+      services: servicesOf(detail.service_requests, language),
+      unread_message_count: unread.get(detail.id) ?? 0,
+      allowed_actions: actions.get(detail.id) ?? [],
       service_requests: requests,
-      timeline: await this.timelineEntries(user, detail, language),
+      timeline,
     };
   },
 
@@ -409,6 +498,24 @@ export const projectsService = {
           'FILES_NOT_READY',
           'Some files have not finished uploading or failed the virus check',
           { service_requests: notReady },
+        );
+      }
+      // Files not yet scanned (pending) or whose scan failed: refused unless the setting
+      // files.allow_unscanned_submit allows them (default: allowed outside production).
+      const unscanned = rows
+        .filter((r) => r.file_id && r.files && r.files.scan_status !== 'clean')
+        .map((r) => ({
+          service_request_id: r.id,
+          reference: r.reference,
+          file_id: r.file_id,
+          scan_status: r.files?.scan_status ?? null,
+        }));
+      if (unscanned.length && !(await settingsService.allowUnscannedSubmit(env.NODE_ENV))) {
+        throw new AppError(
+          422,
+          'FILES_PENDING_SCAN',
+          'Some files are still being checked for viruses. Please try again in a few minutes.',
+          { service_requests: unscanned },
         );
       }
 

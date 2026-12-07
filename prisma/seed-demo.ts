@@ -156,6 +156,29 @@ async function seedExchangeRate(): Promise<Result> {
   return { table: 'exchange_rates', inserted: 1 };
 }
 
+/** Placeholder bank account for bank transfers (payment-options and payments show it). */
+async function seedBankDetails(): Promise<Result> {
+  const key = 'payments.bank_details';
+  if (await prisma.settings.findUnique({ where: { setting_key: key }, select: { id: true } })) {
+    return { table: `settings (${key})`, inserted: 'skipped (set)' };
+  }
+  await prisma.settings.create({
+    data: {
+      setting_key: key,
+      category: 'finance',
+      description: 'Bank account shown to clients paying by bank transfer',
+      value: {
+        bank_name: `${LABEL} Bank (set the real bank)`,
+        account_name: `${LABEL} Malawi Language Services`,
+        account_number: '0000000000',
+        branch: 'Lilongwe',
+        swift_code: 'XXXXMWMW',
+      },
+    },
+  });
+  return { table: `settings (${key})`, inserted: 1 };
+}
+
 async function seedFaqs(): Promise<Result> {
   if ((await prisma.faqs.count()) > 0) return { table: 'faqs', inserted: 'skipped (not empty)' };
   const data = [
@@ -469,6 +492,7 @@ async function main() {
     seedPriceRules,
     seedTax,
     seedExchangeRate,
+    seedBankDetails,
     seedFaqs,
     seedLandingPage,
     seedPartners,

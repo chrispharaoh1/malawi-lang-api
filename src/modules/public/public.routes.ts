@@ -17,11 +17,13 @@ import {
   idParams,
   legalParams,
   listQuery,
+  paymentMethodsQuery,
   portfolioQuery,
   pricingQuery,
   publicUploadFields,
   quoteRequestBody,
   slugParams,
+  statusLabelsQuery,
   turnaroundQuery,
   voiceAuditionBody,
   voicesQuery,
@@ -45,8 +47,14 @@ publicRouter.get(
 );
 publicRouter.get('/pricing', pricing, validate({ query: pricingQuery }), c.pricing);
 publicRouter.post('/estimates', noStore, validate({ body: estimateBody }), c.estimate);
-publicRouter.get('/payment-methods', pricing, c.paymentMethods);
+publicRouter.get(
+  '/payment-methods',
+  pricing,
+  validate({ query: paymentMethodsQuery }),
+  c.paymentMethods,
+);
 publicRouter.get('/config', content, c.config);
+publicRouter.get('/status-labels', content, validate({ query: statusLabelsQuery }), c.statusLabels);
 
 /* ---- Showcase content ---- */
 publicRouter.get('/pages/:slug', content, validate({ params: slugParams }), c.page);

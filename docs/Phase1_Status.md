@@ -1,14 +1,15 @@
 # Phase 1 backend status
 
-As of 2026-12-05 (Prompt 16, webhooks, hardening and Phase 1 close-out).
+As of 2026-12-07 (Prompt B1, backend changes requested by the frontend; before that Prompt 16,
+webhooks, hardening and Phase 1 close-out).
 
 ## What exists
 
-**Endpoints.** `docs/API_Endpoints.md` lists 502 endpoints:
+**Endpoints.** `docs/API_Endpoints.md` lists 505 endpoints:
 
 | Phase | Endpoints | Registered |
 |-------|-----------|------------|
-| 1 (MVP) | 303 | 303 (0 missing) |
+| 1 (MVP) | 306 | 306 (0 missing) |
 | 2 (finance and team features) | 172 | not built |
 | 3 (AI) | 12 | not built |
 | 4 (partner API) | 15 | not built |
@@ -32,8 +33,8 @@ finance, pricing, support, tags and notes, audit, settings, integrations, CMS, v
 | send-email, send-sms, send-whatsapp | per notification | Deliveries, 5 retries with backoff |
 | analyse-media | after each upload | Checksum, duration, sample rate (ffprobe) |
 | invoice-pdf | when an invoice PDF could not be stored at issue | Renders and stores it; 5 retries with backoff |
-| payment-poll | every 30 seconds | Asks providers about pending payments |
-| housekeeping | hourly at :07 | Quotes expired; invoices overdue; stale uploads failed; unused public attachments removed; delivered deliverables auto-approved (`deliverables.auto_complete_at`); overdue task alerts (once per deadline, to the assignee and the assigner); sessions and one-time tokens removed 30 days after expiry, revocation or use |
+| payment-poll | every 30 seconds | Asks providers about pending payments; expires payments past expires_at (asks the provider first, so a late success still confirms) |
+| housekeeping | hourly at :07 | Quotes expired; invoices overdue; stale uploads failed; unused public attachments removed; delivered deliverables auto-approved (`deliverables.auto_complete_at`); overdue task alerts (once per deadline, to the assignee and the assigner); sessions and one-time tokens removed 30 days after expiry, revocation or use; idempotency keys removed after 24 hours |
 | file-retention | daily 02:30 Malawi time | See "File retention" |
 
 **File retention.** Source media are kept `files.retention_source_days` (default 90) after the
@@ -53,7 +54,19 @@ last resort. Bill-to and our business name come from the invoice's billing snaps
 payments are shown on receipts.
 
 **Demo data.** `npm run db:seed:demo` (refuses production): accounts per role, projects in each
-state. See `docs/DEMO_ACCOUNTS.md`.
+state; the individual client also has an unpaid invoice, a paid invoice with a receipt and a
+few notifications; a placeholder bank account (payments.bank_details). See
+`docs/DEMO_ACCOUNTS.md`.
+
+**Prompt B1 (frontend requests).** Public config adds social links, business hours, tax name and
+the terms version (enforced at registration); services follow Accept-Language; GET
+/public/status-labels; distinct ACCOUNT_SUSPENDED and INVITATION_NOT_ACCEPTED codes; signed-out
+verification resend; project rows with services, unread_message_count and allowed_actions;
+optional Idempotency-Key on project create, submit, service-request create, quote accept and
+decline (table idempotency_keys); submit refuses unscanned files (FILES_PENDING_SCAN, setting
+files.allow_unscanned_submit); quote request-changes; invoice project_id filter and
+payment-options; payment methods with flow, currency and fields; payment statuses cancelled and
+expired with expires_at; a PayPal provider (USD only, off until configured in settings).
 
 ## Deferred work: TODO(phase-N) markers by module
 

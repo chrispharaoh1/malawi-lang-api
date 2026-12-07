@@ -3,6 +3,7 @@ import { authenticate } from '../../middleware/authenticate.js';
 import { noStore } from '../../middleware/cache-control.js';
 import { requireClient } from '../../middleware/require-client.js';
 import { requirePermission } from '../../middleware/require-permission.js';
+import { optionalIdempotency } from '../../middleware/idempotency.js';
 import { validate } from '../../middleware/validate.js';
 import { projectsController as c } from './projects.controller.js';
 import {
@@ -28,7 +29,13 @@ const change = [...signedInClient, requirePermission('requests:create')];
 const byId = validate({ params: projectIdParams });
 
 projectsRouter.get('/', ...view, validate({ query: listProjectsQuery }), c.list);
-projectsRouter.post('/', ...change, validate({ body: createProjectBody }), c.create);
+projectsRouter.post(
+  '/',
+  ...change,
+  validate({ body: createProjectBody }),
+  optionalIdempotency('POST /projects'),
+  c.create,
+);
 projectsRouter.get('/:projectId', ...view, byId, c.get);
 projectsRouter.patch(
   '/:projectId',
@@ -41,6 +48,7 @@ projectsRouter.post(
   '/:projectId/submit',
   ...change,
   validate({ params: projectIdParams, body: submitProjectBody }),
+  optionalIdempotency('POST /projects/{projectId}/submit'),
   c.submit,
 );
 projectsRouter.post(

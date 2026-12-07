@@ -33,7 +33,7 @@ Payment provider webhooks, health and version checks, development-only routes an
 <a id="post-webhooks-payments-provider"></a>
 ### POST /webhooks/payments/{provider}
 
-**Purpose:** Payment status from mobile money and card gateways (Stored in webhook_events first; raw body up to 64 KB, HMAC SHA-256 signature checked in constant time, timestamps older than 5 minutes refused, event ids de-duplicated; 200 {received, event_id, outcome} for every accepted event, 401 bad or missing signature, 400 malformed event, 404 unknown or unavailable provider; an amount or currency mismatch never confirms and alerts finance staff. Phase 1: the simulator (sandbox only, X-Simulator-Signature: t=<unix>,v1=<hex HMAC of "t.body">); Airtel Money, TNM Mpamba and card adapters await provider documentation)
+**Purpose:** Payment status from mobile money and card gateways (Stored in webhook_events first; raw body up to 64 KB, HMAC SHA-256 signature checked in constant time, timestamps older than 5 minutes refused, event ids de-duplicated; 200 {received, event_id, outcome} for every accepted event, 401 bad or missing signature, 400 malformed event, 404 unknown or unavailable provider; an amount or currency mismatch never confirms and alerts finance staff. Phase 1: the simulator (sandbox only, X-Simulator-Signature: t=<unix>,v1=<hex HMAC of "t.body">); Airtel Money, TNM Mpamba and card adapters await provider documentation; paypal: available when PayPal is configured, signature verified with PayPal (verify-webhook-signature and payments.paypal.webhook_id), CHECKOUT.ORDER.APPROVED is captured server-side, PAYMENT.CAPTURE.COMPLETED confirms)
 
 **Who can call it:** Payment provider. Access: `Provider signature`. Scope: Verified by the provider signature.
 
@@ -75,7 +75,7 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "received": true,
-  "event_id": "evt_3cab5d22-1419-41cb-ba6b-",
+  "event_id": "WH-ORDER-1796615049644-1",
   "outcome": "processed"
 }
 ```

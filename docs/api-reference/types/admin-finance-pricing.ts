@@ -165,7 +165,7 @@ export type AdminListInvoicesItem = {
     title: string;
   };
   quote_id: null | string;
-  /** values seen: issued, paid, partially_paid */
+  /** values seen: issued, paid */
   status: string;
   /** values seen: MWK */
   currency: string;
@@ -181,17 +181,14 @@ export type AdminListInvoicesItem = {
   amount_paid: string;
   /** format: decimal */
   balance: string;
-  promo_code: null | string;
+  promo_code: null;
   issued_at: null | string;
   due_at: null | string;
   paid_at: null | string;
   /** format: date-time */
   created_at: string;
   tax_rate_percent: null | string;
-  promo: null | {
-    code: string;
-    description: string;
-  };
+  promo: null;
   /** Free-form JSON */
   bill_to: unknown;
   items: {
@@ -210,11 +207,11 @@ export type AdminListInvoicesItem = {
     /** format: uuid */
     id: string;
     reference: string;
-    /** values seen: airtel_money, cash */
+    /** values seen: airtel_money, bank_transfer, card */
     method: string;
     /** format: decimal */
     amount: string;
-    /** values seen: MWK, USD */
+    /** values seen: MWK */
     currency: string;
     /** values seen: confirmed, failed, pending */
     status: string;

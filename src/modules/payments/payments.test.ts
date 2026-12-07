@@ -86,9 +86,10 @@ describe('POST /invoices/{id}/payments: validation and idempotency', () => {
     );
     expectError(await payApi(owner, invoiceId, airtel('12345'), newKey()), 400, 'VALIDATION_ERROR');
     expectError(
+      // Cash is recorded by staff only; clients may use any method offered online.
       await payApi(owner, invoiceId, { method: 'cash' }, newKey()),
-      400,
-      'VALIDATION_ERROR',
+      422,
+      'METHOD_NOT_AVAILABLE',
     );
     expectError(
       await payApi(owner, invoiceId, { ...airtel(), amount: '1165.001' }, newKey()),

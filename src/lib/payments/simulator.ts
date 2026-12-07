@@ -7,6 +7,7 @@ import type {
   InitiateInput,
   InitiateResult,
   PaymentProvider,
+  RefundResult,
   StatusResult,
 } from './provider.interface.js';
 
@@ -88,7 +89,7 @@ export const simulatorProvider: PaymentProvider = {
     );
   },
 
-  refund(): Promise<never> {
+  refund(): Promise<RefundResult> {
     // TODO(phase-2): refunds.
     return Promise.reject(new AppError(501, 'NOT_IMPLEMENTED', 'Refunds are not available yet'));
   },

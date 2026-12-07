@@ -6,9 +6,11 @@ import type {
   EstimateBody,
   FaqsQuery,
   ListQuery,
+  PaymentMethodsQuery,
   PortfolioQuery,
   PricingQuery,
   QuoteRequestBody,
+  StatusLabelsQuery,
   TurnaroundQuery,
   VoiceAuditionBody,
   VoicesQuery,
@@ -20,7 +22,9 @@ const param = (req: Request, name: string) => (req.params as Record<string, stri
 export const publicController = {
   /* ---- Catalogue and pricing ---- */
   services: (async (req, res) => {
-    res.json(await publicService.listServices(query<ListQuery>(req), req.originalUrl));
+    res.json(
+      await publicService.listServices(query<ListQuery>(req), req.originalUrl, req.language),
+    );
   }) satisfies RequestHandler,
 
   service: (async (req, res) => {
@@ -44,7 +48,15 @@ export const publicController = {
   }) satisfies RequestHandler,
 
   paymentMethods: (async (req, res) => {
-    res.json(await publicService.paymentMethods(req.language));
+    res.json(
+      await publicService.paymentMethods(req.language, query<PaymentMethodsQuery>(req).currency),
+    );
+  }) satisfies RequestHandler,
+
+  statusLabels: ((req, res) => {
+    res.json(
+      publicService.statusLabels(req.language, query<StatusLabelsQuery>(req).entity_type),
+    );
   }) satisfies RequestHandler,
 
   config: (async (_req, res) => {

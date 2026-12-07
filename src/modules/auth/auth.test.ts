@@ -177,7 +177,7 @@ describe('POST /auth/login', () => {
     const { email, user, access_token, refresh_token } = await registerClient();
     await prisma.users.update({ where: { id: user.id }, data: { status: 'suspended' } });
 
-    expectError(await login({ email }), 403, 'FORBIDDEN');
+    expectError(await login({ email }), 403, 'ACCOUNT_SUSPENDED');
     expectError(await api.get('/api/v1/me').set(bearer(access_token)), 403, 'ACCOUNT_SUSPENDED');
     expectError(
       await api.post('/api/v1/auth/refresh').send({ refresh_token }),

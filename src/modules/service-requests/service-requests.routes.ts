@@ -3,6 +3,7 @@ import { authenticate } from '../../middleware/authenticate.js';
 import { noStore } from '../../middleware/cache-control.js';
 import { requireClient } from '../../middleware/require-client.js';
 import { requirePermission } from '../../middleware/require-permission.js';
+import { optionalIdempotency } from '../../middleware/idempotency.js';
 import { validate } from '../../middleware/validate.js';
 import { projectIdParams } from '../projects/projects.schema.js';
 import { serviceRequestsController as c } from './service-requests.controller.js';
@@ -49,6 +50,7 @@ serviceRequestsRouter.post(
   '/projects/:projectId/service-requests',
   ...change,
   validate({ params: projectIdParams, body: createRequestBody }),
+  optionalIdempotency('POST /projects/{projectId}/service-requests'),
   c.create,
 );
 // TODO(phase-2): POST /projects/:projectId/service-requests/apply-options.

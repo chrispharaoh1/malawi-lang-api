@@ -22,6 +22,10 @@ export const invoicesController = {
     res.json(await invoicesService.get(requireUser(req), invoiceId(req)));
   }) satisfies RequestHandler,
 
+  paymentOptions: (async (req, res) => {
+    res.json(await invoicesService.paymentOptions(requireUser(req), invoiceId(req), req.language));
+  }) satisfies RequestHandler,
+
   pdf: (async (req, res) => {
     sendPdf(res, await invoicesService.pdf(requireUser(req), invoiceId(req), auditContext(req)));
   }) satisfies RequestHandler,

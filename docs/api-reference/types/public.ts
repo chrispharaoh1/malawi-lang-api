@@ -91,6 +91,17 @@ export type PublicGetConfigResponse = {
     whatsapp: null;
     address: null;
   };
+  social_links: {
+    /** format: uri */
+    facebook?: string;
+  };
+  business_hours: {
+    timezone: string;
+    periods: unknown[];
+  };
+  tax_name: null;
+  tax_rate_percent: null;
+  terms_version: string;
   auth_methods: {
     password: boolean;
     google: boolean;
@@ -261,7 +272,7 @@ export type PublicListFaqsQuery = {
 export type PublicListFaqsItem = {
   /** format: uuid */
   id: string;
-  /** values seen: cat6fdd2e22fc */
+  /** values seen: catf94f9e77e0 */
   category: string;
   question: string;
   answer: string;
@@ -327,8 +338,8 @@ export type PublicGetPageResponse = {
   page_type: string;
   title: string;
   seo: {
-    description?: string;
     title?: string;
+    description?: string;
   };
   published_at: null | string;
   /** format: date-time */
@@ -377,14 +388,33 @@ export type PublicListPartnersItem = {
 export type PublicListPartnersResponse = Page<PublicListPartnersItem>;
 
 /**
+ * Query parameters of GET /api/v1/public/payment-methods.
+ */
+export type PublicListPaymentMethodsQuery = {
+  currency?: "MWK" | "USD";
+};
+
+/**
  * Response of GET /api/v1/public/payment-methods.
  * @remarks Inferred from recorded responses (fields seen in tests).
  */
 export type PublicListPaymentMethodsResponse = {
-  results: {
+  results: Array<{
     code: string;
     name: string;
-  }[];
+    flow: string;
+    currency: null | string;
+    currencies: string[];
+    requires_payer_phone: boolean;
+    fields: {
+      name: string;
+      /** values seen: phone */
+      type: string;
+      required: boolean;
+      label: string;
+    }[];
+    logo_url: null;
+  }>;
 };
 
 /**
@@ -651,6 +681,32 @@ export type PublicListStatsResponse = {
     value: number;
     /** format: date-time */
     updated_at: string;
+  }[];
+};
+
+/**
+ * Query parameters of GET /api/v1/public/status-labels.
+ */
+export type PublicListStatusLabelsQuery = {
+  entity_type?: "project" | "service_request";
+};
+
+/**
+ * Response of GET /api/v1/public/status-labels.
+ * @remarks Inferred from recorded responses (fields seen in tests).
+ */
+export type PublicListStatusLabelsResponse = {
+  results: {
+    /** values seen: project, service_request */
+    entity_type: string;
+    entity_label: string;
+    statuses: {
+      /** values seen: awaiting_payment, cancelled, completed, delivered, draft, in_progress, on_hold, quality_review, queued, quote_sent, refunded, revision_requested, submitted, under_review */
+      status: string;
+      label: string;
+      label_en: string;
+      label_ny: string;
+    }[];
   }[];
 };
 

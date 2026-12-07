@@ -18,6 +18,7 @@ const byId = validate({ params: invoiceIdParams });
 
 invoicesRouter.get('/', ...client, validate({ query: listInvoicesQuery }), c.list);
 invoicesRouter.get('/:invoiceId', ...client, byId, c.get);
+invoicesRouter.get('/:invoiceId/payment-options', ...client, byId, c.paymentOptions);
 invoicesRouter.get('/:invoiceId/pdf', ...client, byId, c.pdf);
 invoicesRouter.post(
   '/:invoiceId/promo',

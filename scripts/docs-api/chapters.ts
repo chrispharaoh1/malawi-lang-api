@@ -161,7 +161,12 @@ export const UI_NOTES: UiNote[] = [
   { match: /^\w+ \/auth\//, screen: 'account security' },
   // Profile
   { match: /^\w+ \/me\/consents/, screen: 'privacy and consents settings' },
-  { match: /^\w+ \/me\/(avatar|password)/, screen: 'profile settings' },
+  {
+    match: /^\w+ \/me\/(avatar|password)/,
+    screen: 'profile settings',
+    notes:
+      'Avatars are at most 2 MB (AVATAR_MAX_BYTES = 2 097 152 bytes; png, jpg or webp); a larger file gets 413 FILE_TOO_LARGE, so check the size before sending.',
+  },
   {
     match: /^\w+ \/me\b/,
     screen: 'profile settings and the app shell (name, avatar, roles, permissions)',
@@ -455,7 +460,12 @@ export const UI_NOTES: UiNote[] = [
   },
   { match: /^\w+ \/admin\/reports/, screen: 'admin reports' },
   // Work
-  { match: /^\w+ \/work\/(dashboard|profile)/, screen: 'linguist dashboard and linguist profile' },
+  {
+    match: /^\w+ \/work\/(dashboard|profile)/,
+    screen: 'linguist dashboard and linguist profile',
+    notes:
+      'on_time_rate is a percentage from "0.00" to "100.00" (a decimal string with two places; show it with a % sign), or null before the first completed task.',
+  },
   {
     match: /^\w+ \/work\/tasks\/\{taskId\}\/transcript$|^\w+ \/work\/transcripts/,
     screen: 'transcript editor',

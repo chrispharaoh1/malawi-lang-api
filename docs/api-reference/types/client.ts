@@ -189,13 +189,14 @@ export type GetDashboardClientResponse = {
       cancelled: number;
       refunded: number;
     };
+    completed_this_month: number;
   };
   active_projects: {
     /** format: uuid */
     id: string;
     reference: string;
     title: string;
-    /** values seen: in_progress, quote_sent */
+    /** values seen: delivered, in_progress, quote_sent */
     status: string;
     status_label: string;
     progress: number;
@@ -214,7 +215,7 @@ export type GetDashboardClientResponse = {
     id: string;
     reference: string;
     title: string;
-    /** values seen: cancelled, completed, draft, in_progress, quote_sent */
+    /** values seen: cancelled, completed, delivered, draft, in_progress, quote_sent */
     status: string;
     status_label: string;
     progress: null | number;
@@ -229,7 +230,7 @@ export type GetDashboardClientResponse = {
     updated_at: string;
   }>;
   attention: {
-    quotes_awaiting_decision: {
+    quotes_awaiting_decision: Array<{
       /** format: uuid */
       id: string;
       reference: string;
@@ -238,7 +239,7 @@ export type GetDashboardClientResponse = {
       currency: string;
       /** format: decimal */
       total: string;
-      valid_until: null;
+      valid_until: null | string;
       /** format: date-time */
       sent_at: string;
       project: {
@@ -247,7 +248,7 @@ export type GetDashboardClientResponse = {
         reference: string;
         title: string;
       };
-    }[];
+    }>;
     unpaid_invoices: {
       /** format: uuid */
       id: string;
@@ -270,15 +271,22 @@ export type GetDashboardClientResponse = {
         title: string;
       };
     }[];
-    deliverables_to_review: {
+    revisions_awaiting_answer: {
       /** format: uuid */
       id: string;
-      version: number;
-      /** values seen: docx */
-      format: string;
+      /** values seen: open */
+      status: string;
+      /** values seen: error */
+      reason_type: string;
+      summary: string;
+      comment_count: number;
       /** format: date-time */
-      delivered_at: string;
-      auto_complete_at: null;
+      created_at: string;
+      deliverable: {
+        /** format: uuid */
+        id: string;
+        version: number;
+      };
       service_request: {
         /** format: uuid */
         id: string;
@@ -291,6 +299,27 @@ export type GetDashboardClientResponse = {
         title: string;
       };
     }[];
+    deliverables_to_review: Array<{
+      /** format: uuid */
+      id: string;
+      version: number;
+      /** values seen: docx, txt */
+      format: string;
+      /** format: date-time */
+      delivered_at: string;
+      auto_complete_at: null | string;
+      service_request: {
+        /** format: uuid */
+        id: string;
+        reference: string;
+      };
+      project: {
+        /** format: uuid */
+        id: string;
+        reference: string;
+        title: string;
+      };
+    }>;
   };
 };
 
@@ -691,6 +720,8 @@ export type ListInvoicesQuery = {
   /** max length 200 */
   q?: string;
   status?: "issued" | "partially_paid" | "paid" | "overdue" | "void";
+  /** format: uuid */
+  project_id?: string;
   /** max length 200; default "-created_at" */
   sort?: string;
 };
@@ -802,10 +833,61 @@ export type GetInvoiceResponse = {
 };
 
 /**
+ * Response of GET /api/v1/invoices/{invoiceId}/payment-options.
+ * @remarks Inferred from recorded responses (fields seen in tests).
+ */
+export type ListInvoicePaymentOptionsResponse = {
+  invoice: {
+    /** format: uuid */
+    id: string;
+    reference: string;
+    /** values seen: issued */
+    status: string;
+    /** values seen: MWK, USD */
+    currency: string;
+    /** format: decimal */
+    total: string;
+    /** format: decimal */
+    amount_paid: string;
+    /** format: decimal */
+    balance: string;
+  };
+  payable: boolean;
+  methods: Array<{
+    code: string;
+    name: string;
+    flow: string;
+    /** format: decimal */
+    amount: string;
+    /** values seen: MWK, USD */
+    currency: string;
+    /** format: decimal */
+    invoice_amount: string;
+    /** values seen: MWK, USD */
+    invoice_currency: string;
+    exchange_rate: null;
+    requires_payer_phone: boolean;
+    fields: {
+      name: string;
+      /** values seen: phone */
+      type: string;
+      required: boolean;
+      label: string;
+    }[];
+    logo_url: null;
+    bank_details: null | {
+      bank_name: string;
+      account_number: string;
+    };
+  }>;
+};
+
+/**
  * Request body of POST /api/v1/invoices/{invoiceId}/payments.
  */
 export type CreateInvoicePaymentRequest = {
-  method: "airtel_money" | "tnm_mpamba" | "card" | "bank_transfer" | "wallet";
+  /** min length 1; max length 30; pattern ^[a-z_]+$ */
+  method: string;
   /** max length 30 */
   payer_phone?: string;
   amount?: string | number;
@@ -838,16 +920,23 @@ export type CreateInvoicePaymentResponse = {
     reference: string;
     title: string;
   };
-  /** values seen: airtel_money, bank_transfer, card */
+  /** values seen: airtel_money, bank_transfer, card, paypal */
   method: string;
   provider: null | string;
   provider_reference: null | string;
   /** format: decimal */
   amount: string;
-  /** values seen: MWK */
+  /** values seen: MWK, USD */
   currency: string;
+  /** format: decimal */
+  invoice_amount: string;
+  /** values seen: MWK, USD */
+  invoice_currency: string;
+  exchange_rate: null;
   /** values seen: pending */
   status: string;
+  /** format: date-time */
+  expires_at: string;
   payer_phone: null | string;
   checkout_url: null | string;
   instructions: string;
@@ -1143,7 +1232,7 @@ export type ListMeConsentsItem = {
   consent_type: string;
   granted: boolean;
   version: null | string;
-  document_id: null;
+  document_id: null | string;
   project_id: null;
   withdraws: null | string;
   /** format: date-time */
@@ -1325,7 +1414,7 @@ export type ListPaymentsQuery = {
   page_size?: number;
   /** max length 200 */
   q?: string;
-  status?: "initiated" | "pending" | "confirmed" | "failed" | "rejected" | "refunded";
+  status?: "initiated" | "pending" | "confirmed" | "failed" | "rejected" | "refunded" | "cancelled" | "expired";
   /** format: uuid */
   invoice_id?: string;
   /** max length 200; default "-created_at" */
@@ -1367,8 +1456,15 @@ export type ListPaymentsItem = {
   amount: string;
   /** values seen: MWK */
   currency: string;
+  /** format: decimal */
+  invoice_amount: string;
+  /** values seen: MWK */
+  invoice_currency: string;
+  exchange_rate: null;
   /** values seen: pending */
   status: string;
+  /** format: date-time */
+  expires_at: string;
   payer_phone: string;
   checkout_url: null;
   instructions: string;
@@ -1422,21 +1518,28 @@ export type GetPaymentResponse = {
     reference: string;
     title: string;
   };
-  /** values seen: airtel_money, bank_transfer */
+  /** values seen: airtel_money, bank_transfer, paypal */
   method: string;
   provider: null | string;
   provider_reference: null | string;
   /** format: decimal */
   amount: string;
-  /** values seen: MWK */
+  /** values seen: MWK, USD */
   currency: string;
-  /** values seen: confirmed, failed, pending */
+  /** format: decimal */
+  invoice_amount: string;
+  /** values seen: MWK, USD */
+  invoice_currency: string;
+  exchange_rate: null;
+  /** values seen: cancelled, confirmed, expired, failed, pending */
   status: string;
+  /** format: date-time */
+  expires_at: string;
   payer_phone: null | string;
-  checkout_url: null;
+  checkout_url: null | string;
   instructions: null | string;
   next_action: {
-    /** values seen: none, retry, wait */
+    /** values seen: none, redirect, retry, wait */
     type: string;
     url: null | string;
     poll_url: null | string;
@@ -1517,8 +1620,15 @@ export type ProofPaymentResponse = {
     amount: string;
     /** values seen: MWK */
     currency: string;
+    /** format: decimal */
+    invoice_amount: string;
+    /** values seen: MWK */
+    invoice_currency: string;
+    exchange_rate: null;
     /** values seen: pending */
     status: string;
+    /** format: date-time */
+    expires_at: string;
     payer_phone: null;
     checkout_url: null;
     instructions: string;
@@ -1564,6 +1674,8 @@ export type ListProjectsQuery = {
   /** max length 200 */
   q?: string;
   status?: "draft" | "submitted" | "under_review" | "quote_sent" | "awaiting_payment" | "queued" | "in_progress" | "quality_review" | "delivered" | "completed" | "on_hold" | "cancelled" | "refunded";
+  /** max length 30; pattern ^[a-z0-9_]+$ */
+  service?: string;
   /** format: date */
   from?: string;
   /** format: date */
@@ -1583,7 +1695,7 @@ export type ListProjectsItem = {
   title: string;
   description: null | string;
   purpose: null | string;
-  /** values seen: draft */
+  /** values seen: awaiting_payment, draft, quote_sent */
   status: string;
   status_label: string;
   progress: number;
@@ -1596,10 +1708,9 @@ export type ListProjectsItem = {
   currency: string;
   /** format: decimal */
   total_amount: string;
-  /** format: uuid */
-  organisation_id: string;
+  organisation_id: null | string;
   is_owner: boolean;
-  submitted_at: null;
+  submitted_at: null | string;
   completed_at: null;
   cancelled_at: null;
   cancel_reason: null;
@@ -1607,6 +1718,12 @@ export type ListProjectsItem = {
   created_at: string;
   /** format: date-time */
   updated_at: string;
+  services: {
+    code: string;
+    name: string;
+  }[];
+  unread_message_count: number;
+  allowed_actions: string[];
 };
 
 /**
@@ -1699,6 +1816,12 @@ export type GetProjectResponse = {
   created_at: string;
   /** format: date-time */
   updated_at: string;
+  services: {
+    code: string;
+    name: string;
+  }[];
+  unread_message_count: number;
+  allowed_actions: string[];
   service_requests: {
     /** format: uuid */
     id: string;
@@ -1866,6 +1989,9 @@ export type CancelProjectResponse = {
   created_at: string;
   /** format: date-time */
   updated_at: string;
+  services: unknown[];
+  unread_message_count: number;
+  allowed_actions: unknown[];
   service_requests: {
     /** format: uuid */
     id: string;
@@ -2227,7 +2353,7 @@ export type CreateProjectServiceRequestResponse = {
     duration_seconds: null | number;
     /** values seen: complete */
     upload_status: string;
-    /** values seen: clean */
+    /** values seen: clean, pending */
     scan_status: string;
   };
   /** Free-form JSON */
@@ -2244,7 +2370,7 @@ export type CreateProjectServiceRequestResponse = {
   unit_price: string;
   /** format: decimal */
   line_total: string;
-  /** values seen: MWK */
+  /** values seen: MWK, USD */
   currency: string;
   due_at: null;
   client_notes: null | string;
@@ -2288,7 +2414,7 @@ export type SubmitProjectResponse = {
   contact_preference: string;
   /** values seen: web */
   source: string;
-  /** values seen: MWK */
+  /** values seen: MWK, USD */
   currency: string;
   /** format: decimal */
   total_amount: string;
@@ -2303,6 +2429,12 @@ export type SubmitProjectResponse = {
   created_at: string;
   /** format: date-time */
   updated_at: string;
+  services: {
+    code: string;
+    name: string;
+  }[];
+  unread_message_count: number;
+  allowed_actions: string[];
   service_requests: {
     /** format: uuid */
     id: string;
@@ -2329,7 +2461,7 @@ export type SubmitProjectResponse = {
       duration_seconds: null;
       /** values seen: complete */
       upload_status: string;
-      /** values seen: clean */
+      /** values seen: clean, pending */
       scan_status: string;
     };
     /** Free-form JSON */
@@ -2346,7 +2478,7 @@ export type SubmitProjectResponse = {
     unit_price: string;
     /** format: decimal */
     line_total: string;
-    /** values seen: MWK */
+    /** values seen: MWK, USD */
     currency: string;
     due_at: null;
     client_notes: null;
@@ -2525,7 +2657,7 @@ export type AcceptQuoteResponse = {
     version: number;
     /** values seen: accepted */
     status: string;
-    /** values seen: MWK */
+    /** values seen: MWK, USD */
     currency: string;
     items: {
       /** format: uuid */
@@ -2568,7 +2700,7 @@ export type AcceptQuoteResponse = {
     reference: string;
     /** values seen: issued */
     status: string;
-    /** values seen: MWK */
+    /** values seen: MWK, USD */
     currency: string;
     /** format: decimal */
     total: string;
@@ -2637,6 +2769,75 @@ export type DeclineQuoteResponse = {
   notes: string;
   /** format: date-time */
   created_at: string;
+};
+
+/**
+ * Request body of POST /api/v1/quotes/{quoteId}/request-changes.
+ */
+export type CreateQuoteRequestChangeRequest = {
+  /** min length 10; max length 5000 */
+  message: string;
+};
+
+/**
+ * Response of POST /api/v1/quotes/{quoteId}/request-changes.
+ * @remarks Inferred from recorded responses (fields seen in tests).
+ */
+export type CreateQuoteRequestChangeResponse = {
+  quote: {
+    /** format: uuid */
+    id: string;
+    reference: string;
+    project: {
+      /** format: uuid */
+      id: string;
+      reference: string;
+      title: string;
+    };
+    version: number;
+    /** values seen: sent */
+    status: string;
+    /** values seen: MWK */
+    currency: string;
+    items: {
+      /** format: uuid */
+      id: string;
+      /** format: uuid */
+      service_request_id: string;
+      description: string;
+      quantity: string;
+      /** values seen: audio_minute */
+      unit: string;
+      /** format: decimal */
+      unit_price: string;
+      modifiers: unknown[];
+      /** format: decimal */
+      line_total: string;
+    }[];
+    /** format: decimal */
+    subtotal: string;
+    /** format: decimal */
+    discount_total: string;
+    /** format: decimal */
+    tax_total: string;
+    /** format: decimal */
+    total: string;
+    /** format: date */
+    valid_until: string;
+    is_expired: boolean;
+    /** format: date-time */
+    sent_at: string;
+    accepted_at: null;
+    terms_version: null;
+    notes: string;
+    /** format: date-time */
+    created_at: string;
+  };
+  change_request: {
+    message: string;
+    /** format: date-time */
+    requested_at: string;
+  };
 };
 
 /**

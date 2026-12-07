@@ -1,4 +1,5 @@
 import { isIP } from 'node:net';
+import { businessToday } from '../../common/dates.js';
 import { LOGIN_LOCKOUT } from '../../config/rate-limits.js';
 import {
   AppError,
@@ -85,15 +86,54 @@ export function toUserResponse(user: UserRecord): UserResponse {
   };
 }
 
-/** Rejects accounts that may not sign in. Deleted users look like unknown users. */
+/**
+ * Rejects accounts that may not sign in. Deleted users look like unknown users. Only reached
+ * after the password (or Google identity) was checked, so the codes reveal nothing to a guesser:
+ *  - 403 ACCOUNT_SUSPENDED: suspended by staff;
+ *  - 403 INVITATION_NOT_ACCEPTED: invited, the invitation link was not used yet.
+ * Wrong passwords and locked accounts stay 401 INVALID_CREDENTIALS.
+ */
 function assertCanSignIn(user: UserRecord): void {
   if (user.status === 'deleted' || user.deleted_at) throw invalidCredentials();
   if (user.status === 'suspended') {
-    throw new ForbiddenError('This account has been suspended. Please contact support.');
+    throw new AppError(
+      403,
+      'ACCOUNT_SUSPENDED',
+      'This account has been suspended. Please contact support.',
+    );
   }
   if (user.status === 'invited') {
-    throw new ForbiddenError('Accept your invitation before signing in.');
+    throw new AppError(
+      403,
+      'INVITATION_NOT_ACCEPTED',
+      'Accept your invitation before signing in. Use the link in the invitation email.',
+    );
   }
+}
+
+/**
+ * The terms version sent at registration must be the one in force (legal_documents, doc_type
+ * terms, is_current). When no terms are published yet, any version is accepted and recorded.
+ */
+async function assertCurrentTerms(version: string | undefined): Promise<string> {
+  if (!version) {
+    throw new AppError(
+      400,
+      'TERMS_VERSION_REQUIRED',
+      'Send terms_version: the version of the terms you accepted',
+      { field: 'terms_version' },
+    );
+  }
+  const current = await authRepository.currentTermsVersion(businessToday());
+  if (current && current !== version) {
+    throw new AppError(
+      409,
+      'TERMS_VERSION_OUTDATED',
+      'The terms have changed. Please read and accept the current version.',
+      { field: 'terms_version', current_version: current },
+    );
+  }
+  return version;
 }
 
 async function issueTokens(
@@ -164,6 +204,7 @@ export const authService = {
   /* ---- Register ---- */
 
   async register(body: RegisterBody, client: ClientInfo): Promise<TokenResponse> {
+    const termsVersion = await assertCurrentTerms(body.terms_version);
     const taken = await authRepository.emailOrPhoneTaken(body.email, body.phone);
     if (taken.email) {
       throw new ConflictError('An account with this email address already exists', {
@@ -192,10 +233,9 @@ export const authService = {
           language: body.language,
           marketingOptIn: body.marketing_opt_in ?? false,
         },
-        // TODO: once legal_documents is filled, require terms_version to be the current one.
         consents: registrationConsents(
           {
-            termsVersion: body.terms_version,
+            termsVersion,
             marketing: body.marketing_opt_in ?? false,
             source: 'register',
           },
@@ -360,6 +400,7 @@ export const authService = {
         ],
       });
     }
+    const termsVersion = await assertCurrentTerms(body.terms_version);
 
     const refreshToken = tokenService.generateOpaqueToken();
     const refreshExpiresAt = tokenService.refreshTokenExpiry();
@@ -376,7 +417,7 @@ export const authService = {
         },
         consents: registrationConsents(
           {
-            termsVersion: body.terms_version,
+            termsVersion,
             marketing: body.marketing_opt_in ?? false,
             source: 'google',
           },
@@ -461,6 +502,26 @@ export const authService = {
     );
     if (!userId) throw invalidToken();
     return { email_verified: true };
+  },
+
+  /**
+   * Signed-out resend by email address. Always the same outcome for the caller: nothing is
+   * sent when there is no such account, it is not active, or it is already verified.
+   */
+  async resendVerificationByEmail(email: string): Promise<void> {
+    const user = await authRepository.findUserByEmail(email);
+    if (!user?.email || user.status !== 'active' || user.deleted_at || user.email_verified_at) {
+      return;
+    }
+    const token = tokenService.generateOpaqueToken();
+    await authRepository.createAuthToken({
+      userId: user.id,
+      type: 'verify_email',
+      hash: tokenService.hash('verify_email', token),
+      expiresAt: hoursFromNow(VERIFY_EMAIL_HOURS),
+      replacePrevious: true,
+    });
+    sendVerificationEmail({ id: user.id, email: user.email, full_name: user.full_name }, token);
   },
 
   async resendVerification(authUser: AuthUser): Promise<void> {

@@ -68,7 +68,11 @@ export const registerBody = z
     phone: phoneField.optional(),
     password: passwordField,
     language: languageField.optional(),
-    terms_version: termsVersionField,
+    /**
+     * Version of the terms the person accepted (GET /public/config terms_version). Missing:
+     * 400 TERMS_VERSION_REQUIRED; not the current version: 409 TERMS_VERSION_OUTDATED.
+     */
+    terms_version: termsVersionField.optional(),
     accept_terms: z.literal(true, 'You must accept the terms of service'),
     accept_privacy: z.literal(true, 'You must accept the privacy policy'),
     marketing_opt_in: z.boolean().optional(),
@@ -103,6 +107,13 @@ export const refreshBody = z.object({ refresh_token: tokenField }).strict();
 export type RefreshBody = z.infer<typeof refreshBody>;
 
 export const emptyBody = z.object({}).strict();
+
+/**
+ * POST /auth/verify-email/resend. Signed in: no body (the account's own address). Signed out:
+ * the email address; the answer is the same whether or not an account exists.
+ */
+export const resendVerificationBody = z.object({ email: emailField.optional() }).strict();
+export type ResendVerificationBody = z.infer<typeof resendVerificationBody>;
 
 export const verifyEmailBody = z.object({ token: tokenField }).strict();
 export type VerifyEmailBody = z.infer<typeof verifyEmailBody>;

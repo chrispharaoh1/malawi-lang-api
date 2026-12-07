@@ -5,6 +5,7 @@ import { logger } from '../../lib/logger.js';
 import { paymentWebhookAdapter, type PaymentWebhookEvent } from '../../lib/payments/webhooks.js';
 import { auditService } from '../../services/audit.service.js';
 import { notificationService, safeErrorMessage } from '../../services/notification.service.js';
+import { providerByName } from '../../lib/payments/index.js';
 import { applyProviderResult } from '../payments/payments.service.js';
 import { webhooksRepository, type WebhookPayment } from './webhooks.repository.js';
 
@@ -52,6 +53,22 @@ async function handleEvent(
   if (!payment) {
     await webhooksRepository.finishEvent(eventRowId, 'ignored', 'No payment matches the reference');
     return { outcome: 'ignored', paymentId: null };
+  }
+  if (event.captureRequired) {
+    // Approved but not captured (PayPal): capture server-side, then apply what PayPal says.
+    const capturer = providerByName(provider);
+    const reference = payment.provider_reference ?? event.providerReference;
+    if (capturer && reference) {
+      const result = await capturer.getStatus(reference);
+      if (result.status !== 'pending') {
+        await applyProviderResult(payment.id, {
+          ...result,
+          response: { ...result.response, webhook: true, provider, event_id: event.eventId },
+        });
+        await webhooksRepository.finishEvent(eventRowId, 'processed', null);
+        return { outcome: 'processed', paymentId: payment.id };
+      }
+    }
   }
   if (event.status === 'pending') {
     await webhooksRepository.finishEvent(eventRowId, 'ignored', 'Still pending: nothing to apply');
@@ -121,10 +138,10 @@ export const webhooksService = {
     ip: string | null;
     now?: Date;
   }): Promise<{ received: true; event_id: string; outcome: WebhookOutcome }> {
-    const adapter = paymentWebhookAdapter(input.provider);
+    const adapter = await paymentWebhookAdapter(input.provider);
     if (!adapter) throw new NotFoundError('Unknown payment provider');
 
-    const check = adapter.verify(input.headers, input.rawBody, input.now ?? new Date());
+    const check = await adapter.verify(input.headers, input.rawBody, input.now ?? new Date());
     if (!check.ok) {
       // Never the body or the signature value: only who and why.
       logger.warn(

@@ -6,28 +6,28 @@ import type { Language } from '../../middleware/language.js';
  * Chichewa (ny) labels are null until a translator provides them; pickText then falls back
  * to English. Every missing label is listed in docs/translations-todo.md.
  */
-const label = (en: string) => ({ en, ny: null as string | null });
+const label = (en: string, ny: string | null = null) => ({ en, ny });
 
 export const STATUS_LABELS: Record<string, { en: string; ny: string | null }> = {
-  draft: label('Draft'),
-  submitted: label('Submitted'),
-  under_review: label('Under review'),
-  quote_sent: label('Quote sent'),
-  awaiting_payment: label('Awaiting payment'),
-  queued: label('Queued'),
-  in_progress: label('In progress'),
-  quality_review: label('Quality review'),
-  delivered: label('Delivered'),
-  revision_requested: label('Revision requested'),
-  completed: label('Completed'),
-  on_hold: label('On hold'),
-  cancelled: label('Cancelled'),
-  refunded: label('Refunded'),
+  draft: label('Draft', 'Siinathe'),
+  submitted: label('Submitted', 'Yatumizidwa'),
+  under_review: label('Under review', 'Ikuwunikidwa'),
+  quote_sent: label('Quote sent', 'Mtengo watumizidwa'),
+  awaiting_payment: label('Awaiting payment', 'Ikuyembekezera kulipilidwa'),
+  queued: label('Queued', 'Yaikidwa pa ndandanda'),
+  in_progress: label('In progress', 'Ikuchitika'),
+  quality_review: label('Quality review', 'Kuunika kolite'),
+  delivered: label('Delivered', 'Yaperekedwa'),
+  revision_requested: label('Revision requested', 'Kunsintha kwapemphedwa'),
+  completed: label('Completed', 'Yamalizika'),
+  on_hold: label('On hold', 'Yayimitsidwa kaye'),
+  cancelled: label('Cancelled', 'Yathetsedwa'),
+  refunded: label('Refunded', 'Ndalama zabwezedwa'),
 };
 
 export const ENTITY_LABELS: Record<string, { en: string; ny: string | null }> = {
-  project: label('Project'),
-  service_request: label('Service request'),
+  project: label('Project', 'Ntchito (project)'),
+  service_request: label('Service request', 'Pempho la ntchito'),
 };
 
 export function statusLabel(status: string | null, language: Language): string | null {

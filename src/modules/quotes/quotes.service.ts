@@ -19,7 +19,12 @@ import { freezeInvoicePdf, issuerSnapshot } from '../invoices/invoices.service.j
 import { projectsRepository } from '../projects/projects.repository.js';
 import { isPastValidity, toQuoteResponse } from './quotes.mapper.js';
 import { quotesRepository, type QuoteRow } from './quotes.repository.js';
-import type { AcceptQuoteBody, DeclineQuoteBody, QuoteRequestBody } from './quotes.schema.js';
+import type {
+  AcceptQuoteBody,
+  DeclineQuoteBody,
+  QuoteRequestBody,
+  RequestQuoteChangesBody,
+} from './quotes.schema.js';
 
 /** Projects that are finished; no custom quote can be asked for them. */
 const CLOSED_PROJECT = new Set(['completed', 'cancelled', 'refunded']);
@@ -241,6 +246,40 @@ export const quotesService = {
       reason: body.reason,
     });
     return toQuoteResponse(await loadQuote(user, quote.id));
+  },
+
+  /**
+   * The client asks for changes to a sent quote (e.g. fewer minutes, another turnaround).
+   * The quote stays "sent" (it can still be accepted or declined); the officer is told and
+   * answers with a revised quote (a new version supersedes this one). Audited with the message.
+   */
+  async requestChanges(
+    user: AuthUser,
+    quoteId: string,
+    body: RequestQuoteChangesBody,
+    context: AuditContext,
+  ) {
+    const quote = await loadQuote(user, quoteId);
+    await assertCanManageBilling(user, quote.projects);
+    assertSent(quote);
+    const requestedAt = new Date();
+    await auditService.log({
+      action: 'quote.request_changes',
+      entityType: 'quote',
+      entityId: quote.id,
+      before: { status: quote.status },
+      after: { status: quote.status, message: body.message },
+      context,
+    });
+    notificationService.notifyQuoteChangesRequested({
+      quoteId: quote.id,
+      requestedBy: user.id,
+      message: body.message,
+    });
+    return {
+      quote: toQuoteResponse(quote),
+      change_request: { message: body.message, requested_at: requestedAt.toISOString() },
+    };
   },
 
   /** Saves a custom quote request as an enquiry (type quote) for staff. */

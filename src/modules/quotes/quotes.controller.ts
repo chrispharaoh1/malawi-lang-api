@@ -3,7 +3,12 @@ import { requireUser } from '../../common/request.js';
 import { sendPdf } from '../../common/send-pdf.js';
 import { auditContext } from '../../middleware/audit.js';
 import { quotesService } from './quotes.service.js';
-import type { AcceptQuoteBody, DeclineQuoteBody, QuoteRequestBody } from './quotes.schema.js';
+import type {
+  AcceptQuoteBody,
+  DeclineQuoteBody,
+  QuoteRequestBody,
+  RequestQuoteChangesBody,
+} from './quotes.schema.js';
 
 const quoteId = (req: Request) => (req.params as { quoteId: string }).quoteId;
 const projectId = (req: Request) => (req.params as { projectId: string }).projectId;
@@ -34,6 +39,17 @@ export const quotesController = {
         requireUser(req),
         quoteId(req),
         req.body as DeclineQuoteBody,
+        auditContext(req),
+      ),
+    );
+  }) satisfies RequestHandler,
+
+  requestChanges: (async (req, res) => {
+    res.json(
+      await quotesService.requestChanges(
+        requireUser(req),
+        quoteId(req),
+        req.body as RequestQuoteChangesBody,
         auditContext(req),
       ),
     );

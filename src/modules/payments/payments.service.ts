@@ -6,12 +6,14 @@ import { maskPhone } from '../../common/mask.js';
 import { Decimal, formatMoney, ZERO } from '../../common/money.js';
 import { buildPage, orderByArgs, pageArgs } from '../../common/pagination.js';
 import type { AuthUser } from '../../common/types.js';
+import { env } from '../../config/env.js';
 import { logger } from '../../lib/logger.js';
 import {
   isProviderMethod,
   paymentProvider,
   providerByName,
   type PaymentProvider,
+  type ProviderMethod,
 } from '../../lib/payments/index.js';
 import type { StatusResult } from '../../lib/payments/provider.interface.js';
 import {
@@ -24,6 +26,9 @@ import {
   billingInvoiceWhere,
 } from '../../services/billing-access.service.js';
 import { notificationService } from '../../services/notification.service.js';
+import { methodForPayment, methodName } from '../../services/payment-methods.service.js';
+import type { Language } from '../../middleware/language.js';
+import type { Currency } from '../../common/money.js';
 import { pdfDate, renderPdf } from '../../services/pdf.service.js';
 import { settingsService } from '../../services/settings.service.js';
 import { changeProjectAndRequests, recordStatusHistory } from '../../services/status-machine.js';
@@ -45,13 +50,38 @@ import {
 /** Invoices that can still be paid. */
 const PAYABLE_INVOICE = new Set(['issued', 'partially_paid', 'overdue']);
 
-const METHOD_LABELS: Record<string, string> = {
-  airtel_money: 'Airtel Money',
-  tnm_mpamba: 'TNM Mpamba',
-  card: 'Card',
-  bank_transfer: 'Bank transfer',
-  wallet: 'Wallet',
+/**
+ * How long a started payment may stay open before the payment-poll job marks it expired
+ * (minutes). Mobile money prompts time out on the phone within minutes; PayPal approval links
+ * last about 3 hours; a bank transfer waits a week for its proof (a proof under review never
+ * expires).
+ */
+export const PAYMENT_EXPIRY_MINUTES: Record<string, number> = {
+  airtel_money: 30,
+  tnm_mpamba: 30,
+  card: 60,
+  paypal: 180,
+  bank_transfer: 7 * 24 * 60,
 };
+const DEFAULT_EXPIRY_MINUTES = 60;
+
+/** Methods where the payer is sent to the provider's page and comes back. */
+const REDIRECT_METHODS = new Set(['card', 'paypal']);
+
+/**
+ * Where the provider sends the payer back. Built here from APP_URL (never from the request),
+ * with the /ny prefix for Chichewa:
+ *   return: APP_URL[/ny]/invoices/{invoiceId}/pay/return?payment={paymentId}
+ *   cancel: APP_URL[/ny]/invoices/{invoiceId}/pay?payment={paymentId}
+ */
+export function redirectUrls(invoiceId: string, paymentId: string, language: Language) {
+  const base = `${env.APP_URL.replace(/\/+$/, '')}${language === 'ny' ? '/ny' : ''}`;
+  const payment = encodeURIComponent(paymentId);
+  return {
+    returnUrl: `${base}/invoices/${invoiceId}/pay/return?payment=${payment}`,
+    cancelUrl: `${base}/invoices/${invoiceId}/pay?payment=${payment}`,
+  };
+}
 
 /** Context for changes the platform makes by itself (provider results). */
 const SYSTEM_CONTEXT: AuditContext = { actorId: null, ipAddress: null, userAgent: null };
@@ -116,8 +146,10 @@ const invalidFile = (message: string) =>
 
 function instructionsFor(row: PaymentRow): string | null {
   if (row.status === 'confirmed') return 'Payment received. Thank you.';
-  if (row.status === 'failed' || row.status === 'rejected') return null;
+  if (CLOSED_UNPAID.has(row.status)) return null;
   switch (row.method) {
+    case 'paypal':
+      return 'Continue to PayPal to approve the payment. This page updates when it is confirmed.';
     case 'airtel_money':
     case 'tnm_mpamba':
       return `Approve the payment of ${formatMoney(row.amount)} ${row.currency} on your phone. This page updates when it is confirmed.`;
@@ -130,16 +162,20 @@ function instructionsFor(row: PaymentRow): string | null {
   }
 }
 
+/** Payments that ended without money: the client may start a new one. */
+const CLOSED_UNPAID = new Set(['failed', 'rejected', 'cancelled', 'expired']);
+
 /** Seconds between status polls the API answers with a fresh provider check. */
 const POLL_AFTER_SECONDS = 3;
 
 /**
  * What the client should do next, so the payment screen needs no method-specific logic:
- *  - redirect: open `url` (card checkout), then poll;
+ *  - redirect: open `url` (card checkout, PayPal approval), then poll;
  *  - approve_on_phone: the payer approves on their phone (mobile money); poll;
  *  - upload_proof: bank transfer made, send the proof to `url` (POST /payments/{id}/proof);
  *  - wait: nothing to do but poll (provider still starting, or proof under review);
- *  - retry: the payment failed or was rejected; start a new one with a new Idempotency-Key;
+ *  - retry: the payment failed, was rejected, cancelled or expired; start a new one with a
+ *    new Idempotency-Key;
  *  - none: paid.
  */
 function nextAction(row: PaymentRow, checkoutUrl: string | null) {
@@ -155,7 +191,7 @@ function nextAction(row: PaymentRow, checkoutUrl: string | null) {
     poll_after_seconds: polling ? POLL_AFTER_SECONDS : null,
   });
   if (row.status === 'confirmed' || row.status === 'refunded') return action('none', null, false);
-  if (row.status === 'failed' || row.status === 'rejected') {
+  if (CLOSED_UNPAID.has(row.status)) {
     return action('retry', `/api/v1/invoices/${row.invoices.id}/payments`, false);
   }
   if (row.method === 'bank_transfer') {
@@ -163,7 +199,9 @@ function nextAction(row: PaymentRow, checkoutUrl: string | null) {
       ? action('wait')
       : action('upload_proof', `/api/v1/payments/${row.id}/proof`);
   }
-  if (row.method === 'card') return checkoutUrl ? action('redirect', checkoutUrl) : action('wait');
+  if (REDIRECT_METHODS.has(row.method)) {
+    return checkoutUrl ? action('redirect', checkoutUrl) : action('wait');
+  }
   if (MOBILE_MONEY_METHODS.includes(row.method)) return action('approve_on_phone');
   return action('wait');
 }
@@ -190,9 +228,16 @@ async function toPaymentResponse(row: PaymentRow) {
     method: row.method,
     provider: row.provider,
     provider_reference: row.provider_reference,
+    // As charged by the provider.
     amount: formatMoney(row.amount),
     currency: row.currency,
+    // The invoice amount this payment covers, in the invoice's currency. Amounts are never
+    // converted today, so these equal amount and currency and exchange_rate is null.
+    invoice_amount: formatMoney(row.amount),
+    invoice_currency: row.invoices.currency,
+    exchange_rate: null as string | null,
     status: row.status,
+    expires_at: row.expires_at,
     payer_phone: maskPhone(row.payer_phone),
     checkout_url: row.status === 'pending' ? checkoutUrl : null,
     instructions: instructionsFor(row),
@@ -256,11 +301,13 @@ async function initiateWithProvider(
   provider: PaymentProvider,
   payment: { id: string; reference: string },
   input: {
-    method: 'airtel_money' | 'tnm_mpamba' | 'card';
+    method: ProviderMethod;
     amount: Decimal;
     currency: string;
     payerPhone: string | null;
     description: string;
+    returnUrl: string | null;
+    cancelUrl: string | null;
   },
 ): Promise<void> {
   let result;
@@ -271,6 +318,8 @@ async function initiateWithProvider(
       ...input,
     });
   } catch (err) {
+    // A refusal we raised ourselves (e.g. PayPal not configured) is passed on as it is.
+    const known = err instanceof AppError ? err : null;
     logger.error(
       {
         event: 'payment.provider.error',
@@ -296,10 +345,9 @@ async function initiateWithProvider(
           'provider_error',
         );
     });
-    throw new AppError(
-      502,
-      'PROVIDER_UNAVAILABLE',
-      'The payment provider could not be reached; try again',
+    throw (
+      known ??
+      new AppError(502, 'PROVIDER_UNAVAILABLE', 'The payment provider could not be reached; try again')
     );
   }
 
@@ -380,8 +428,12 @@ export interface StaffConfirmation {
 
 type ResultOutcome = { status: string; notify: boolean; payment: PaymentRow };
 
-/** Sends the receipt (confirmed) or failure message after the transaction committed. */
+/**
+ * Sends the receipt (confirmed) or failure message after the transaction committed.
+ * Cancelled and expired payments send nothing (the payer chose to stop, or never approved).
+ */
 export function notifyOutcome(outcome: ResultOutcome): void {
+  if (outcome.status === 'cancelled' || outcome.status === 'expired') return;
   if (outcome.notify) {
     notificationService.notifyPaymentReceipt({
       paymentId: outcome.payment.id,
@@ -412,8 +464,9 @@ export async function applyResultInTx(
   await paymentsRepository.lock(tx, paymentId);
   const payment = await paymentsRepository.findById(paymentId, tx);
   if (!payment || !(OPEN_PAYMENT_STATUSES as readonly string[]).includes(payment.status)) {
-    if (payment?.status === 'failed' && result.status === 'confirmed') {
-      // TODO: a provider confirmed a payment we had marked failed; staff must check it.
+    if (payment && CLOSED_UNPAID.has(payment.status) && result.status === 'confirmed') {
+      // TODO: a provider confirmed a payment we had closed (failed, cancelled, expired);
+      // staff must check it.
       logger.warn(
         { event: 'payment.late_confirmation', payment_id: paymentId },
         'Provider confirmed a payment that is already failed',
@@ -422,6 +475,26 @@ export async function applyResultInTx(
     return null;
   }
   const response = safeProviderResponse({ ...storedResponse(payment), ...result.response });
+
+  if (result.status === 'cancelled' || result.status === 'expired') {
+    const to = result.status;
+    await paymentsRepository.updateIfOpen(tx, payment.id, {
+      status: to,
+      failure_reason: result.failureReason ?? to,
+      provider_response: response,
+    });
+    await recordStatusHistory(tx, 'payment', payment.id, payment.status, to, actorId, result.failureReason);
+    await auditService.log({
+      action: to === 'cancelled' ? 'payment.cancel' : 'payment.expire',
+      entityType: 'payment',
+      entityId: payment.id,
+      before: { status: payment.status },
+      after: { status: to, failure_reason: result.failureReason },
+      context,
+      tx,
+    });
+    return { status: to, notify: false, payment };
+  }
 
   if (result.status === 'failed') {
     await paymentsRepository.updateIfOpen(tx, payment.id, {
@@ -519,6 +592,7 @@ export const paymentsService = {
     body: StartPaymentBody,
     key: string,
     context: AuditContext,
+    language: Language = 'en',
   ) {
     const hashedKey = hashIdempotencyKey(user.id, key);
     const existing = await paymentsRepository.findByIdempotencyKey(hashedKey);
@@ -532,13 +606,10 @@ export const paymentsService = {
     const visible = await invoicesRepository.findVisible(invoiceId, billingInvoiceWhere(user));
     if (!visible) throw new NotFoundError('Invoice not found');
     await assertCanManageBilling(user, visible.projects);
-    if (body.method === 'wallet') {
-      // TODO(phase-2): wallet payments.
-      throw new AppError(422, 'METHOD_NOT_AVAILABLE', 'Wallet payments are not available yet', {
-        method: body.method,
-      });
-    }
-    const method = body.method;
+    // Only methods offered for the invoice's currency (422 METHOD_NOT_AVAILABLE otherwise).
+    // TODO(phase-2): wallet payments.
+    const offered = await methodForPayment(body.method, visible.currency as Currency, language);
+    const method = offered.code;
     // Throws 503 PROVIDER_NOT_CONFIGURED in live mode until real adapters exist.
     const provider = isProviderMethod(method) ? paymentProvider(method) : null;
     const payerPhone = MOBILE_MONEY_METHODS.includes(method) ? (body.payer_phone ?? null) : null;
@@ -584,6 +655,9 @@ export const paymentsService = {
           currency: invoice.currency,
           status,
           payerPhone,
+          expiresAt: new Date(
+            Date.now() + (PAYMENT_EXPIRY_MINUTES[method] ?? DEFAULT_EXPIRY_MINUTES) * 60_000,
+          ),
         });
         await recordStatusHistory(tx, 'payment', payment.id, null, status, user.id);
         await auditService.log({
@@ -621,12 +695,16 @@ export const paymentsService = {
     }
 
     if (provider && isProviderMethod(method)) {
+      const urls = REDIRECT_METHODS.has(method)
+        ? redirectUrls(visible.id, created.id, language)
+        : { returnUrl: null, cancelUrl: null };
       await initiateWithProvider(provider, created, {
         method,
         amount: created.amount,
         currency: created.currency,
         payerPhone,
         description: `Invoice ${visible.reference}`,
+        ...urls,
       });
     }
     return { payment: await toPaymentResponse(await reload(created.id)), replayed: false };
@@ -750,7 +828,7 @@ export const paymentsService = {
       ['Date paid', pdfDate(row.confirmed_at)],
       ['Invoice', row.invoices.reference],
       ['Project', `${row.invoices.projects.reference} - ${row.invoices.projects.title}`],
-      ['Method', METHOD_LABELS[row.method] ?? row.method],
+      ['Method', methodName(row.method)],
     ];
     if (row.provider_reference) details.push(['Transaction', row.provider_reference]);
     const buffer = await renderPdf({
@@ -778,6 +856,43 @@ export const paymentsService = {
     return { buffer, fileName: `${row.reference}-receipt.pdf` };
   },
 };
+
+/**
+ * Marks open payments whose expires_at has passed as expired (payment-poll job). A payment
+ * with a provider reference is checked with the provider first, so money that did arrive
+ * (or a PayPal approval, which is captured) is confirmed instead. Safe to run twice.
+ */
+export async function expireStalePayments(
+  now = new Date(),
+  limit = 200,
+): Promise<{ expired: number; confirmed: number }> {
+  let expired = 0;
+  let confirmed = 0;
+  for (const payment of await paymentsRepository.findExpired(now, limit)) {
+    try {
+      const provider = payment.provider_reference ? providerByName(payment.provider) : null;
+      if (provider && payment.provider_reference) {
+        const result = await provider.getStatus(payment.provider_reference);
+        if (result.status === 'confirmed') {
+          if ((await applyProviderResult(payment.id, result)).changed) confirmed += 1;
+          continue;
+        }
+      }
+      const outcome = await applyProviderResult(payment.id, {
+        status: 'expired',
+        failureReason: 'Not completed in time',
+        response: { expired_at: now.toISOString() },
+      });
+      if (outcome.changed) expired += 1;
+    } catch (err) {
+      logger.warn(
+        { event: 'payment.expire_error', payment_id: payment.id, error: (err as Error).message },
+        'Could not expire a payment; will retry on the next run',
+      );
+    }
+  }
+  return { expired, confirmed };
+}
 
 /**
  * The payment-poll job: asks the provider about every pending mobile money and card payment

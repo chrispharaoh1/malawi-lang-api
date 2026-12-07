@@ -4,11 +4,11 @@
 
 Unauthenticated catalogue, showcase content and website forms.
 
-30 endpoints: 24 implemented, 6 planned. Shared conventions (auth, errors, pagination, files, statuses): [README](README.md). All endpoints: [INDEX](INDEX.md).
+31 endpoints: 25 implemented, 6 planned. Shared conventions (auth, errors, pagination, files, statuses): [README](README.md). All endpoints: [INDEX](INDEX.md).
 
 ## Contents
 
-- Catalogue and pricing: [GET /public/services](#get-public-services), [GET /public/services/{code}](#get-public-services-code), [GET /public/languages](#get-public-languages), [GET /public/turnaround-options](#get-public-turnaround-options), [GET /public/pricing](#get-public-pricing), [POST /public/estimates](#post-public-estimates), [GET /public/payment-methods](#get-public-payment-methods), [GET /public/config](#get-public-config)
+- Catalogue and pricing: [GET /public/services](#get-public-services), [GET /public/services/{code}](#get-public-services-code), [GET /public/languages](#get-public-languages), [GET /public/turnaround-options](#get-public-turnaround-options), [GET /public/pricing](#get-public-pricing), [POST /public/estimates](#post-public-estimates), [GET /public/payment-methods](#get-public-payment-methods), [GET /public/config](#get-public-config), [GET /public/status-labels](#get-public-status-labels)
 - Showcase content: [GET /public/pages/{slug}](#get-public-pages-slug), [GET /public/portfolio](#get-public-portfolio), [GET /public/portfolio/{slug}](#get-public-portfolio-slug), [GET /public/voices](#get-public-voices), [GET /public/voices/{id}](#get-public-voices-id), [GET /public/partners](#get-public-partners), [GET /public/testimonials](#get-public-testimonials), [GET /public/team](#get-public-team), [GET /public/stats](#get-public-stats), [GET /public/faqs](#get-public-faqs), [GET /public/blog](#get-public-blog), [GET /public/blog/{slug}](#get-public-blog-slug), [GET /public/legal/{type}](#get-public-legal-type), [GET /public/search](#get-public-search)
 - Forms and sign-ups: [POST /public/enquiries](#post-public-enquiries), [POST /public/quote-requests](#post-public-quote-requests), [POST /public/voice-auditions](#post-public-voice-auditions), [POST /public/casting-requests](#post-public-casting-requests), [POST /public/join-requests](#post-public-join-requests), [POST /public/newsletter/subscribe](#post-public-newsletter-subscribe), [POST /public/newsletter/unsubscribe](#post-public-newsletter-unsubscribe), [POST /public/uploads](#post-public-uploads)
 
@@ -17,7 +17,7 @@ Unauthenticated catalogue, showcase content and website forms.
 <a id="get-public-services"></a>
 ### GET /public/services
 
-**Purpose:** List active services with descriptions
+**Purpose:** List active services with descriptions (Names and descriptions follow Accept-Language: ny with English fallback)
 
 **Who can call it:** Anyone, no sign-in. Access: `Public`. Scope: None.
 
@@ -35,7 +35,7 @@ Query parameters:
 | `page_size` | integer | no | min 1; max 100; default 20 |
 | `q` | string | no | max length 200 |
 
-Example query: `?q=transcription`
+Example query: `?page_size=100`
 
 #### Response
 
@@ -60,10 +60,16 @@ Example (recorded, ids fake, personal data replaced):
 
 ```json
 {
-  "count": 1,
+  "count": 51,
   "next": null,
   "previous": null,
   "results": [
+    {
+      "code": "transcription",
+      "name": "Audio transcription",
+      "description": "Created by tests",
+      "unit": "audio_minute"
+    },
     {
       "code": "transcription",
       "name": "Audio transcription",
@@ -94,7 +100,7 @@ Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLO
 <a id="get-public-services-code"></a>
 ### GET /public/services/{code}
 
-**Purpose:** One service with options, formats and sample output
+**Purpose:** One service with options, formats and sample output (Name and description follow Accept-Language)
 
 **Who can call it:** Anyone, no sign-in. Access: `Public`. Scope: None.
 
@@ -466,7 +472,7 @@ Example (recorded, ids fake, personal data replaced):
       "service": {
         "code": "transcription",
         "name": "Audio transcription",
-        "unit": "word"
+        "unit": "audio_minute"
       },
       "rates": [
         {
@@ -678,7 +684,7 @@ Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLO
 <a id="get-public-payment-methods"></a>
 ### GET /public/payment-methods
 
-**Purpose:** Payment methods currently offered (Lookup list, unpaginated: { results } with every item; no page, page_size, count, next or previous)
+**Purpose:** Payment methods currently offered (Lookup list, unpaginated: { results } with every item; no page, page_size, count, next or previous) (Each: code, name, flow redirect/phone/bank, currency, currencies, requires_payer_phone, fields, logo_url; optional ?currency=MWK or USD; PayPal is USD only and listed only when configured)
 
 **Who can call it:** Anyone, no sign-in. Access: `Public`. Scope: None.
 
@@ -687,6 +693,14 @@ Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLO
 #### Request
 
 Authentication: None.
+
+Query parameters:
+
+| Name | Type | Required | Constraints |
+| --- | --- | --- | --- |
+| `currency` | "MWK" \| "USD" | no |  |
+
+Example query: `?currency=MWK`
 
 #### Response
 
@@ -701,6 +715,16 @@ Fields (inferred from recorded responses):
 | `results` | object[] | no | always |  |
 | `results[].code` | string | no | always |  |
 | `results[].name` | string | no | always |  |
+| `results[].flow` | string | no | always |  |
+| `results[].currency` | string | yes | always | seen: MWK, USD |
+| `results[].currencies` | string[] | no | always |  |
+| `results[].requires_payer_phone` | boolean | no | always |  |
+| `results[].fields` | object[] | no | always |  |
+| `results[].fields[].name` | string | no | always |  |
+| `results[].fields[].type` | string | no | always | seen: phone |
+| `results[].fields[].required` | boolean | no | always |  |
+| `results[].fields[].label` | string | no | always |  |
+| `results[].logo_url` | null (only null seen) | yes | always |  |
 
 Example (recorded, ids fake, personal data replaced):
 
@@ -709,11 +733,41 @@ Example (recorded, ids fake, personal data replaced):
   "results": [
     {
       "code": "airtel_money",
-      "name": "Airtel Money"
+      "name": "Airtel Money",
+      "flow": "phone",
+      "currency": "MWK",
+      "currencies": [
+        "MWK"
+      ],
+      "requires_payer_phone": true,
+      "fields": [
+        {
+          "name": "payer_phone",
+          "type": "phone",
+          "required": true,
+          "label": "Mobile money number"
+        }
+      ],
+      "logo_url": null
     },
     {
       "code": "tnm_mpamba",
-      "name": "TNM Mpamba"
+      "name": "TNM Mpamba",
+      "flow": "phone",
+      "currency": "MWK",
+      "currencies": [
+        "MWK"
+      ],
+      "requires_payer_phone": true,
+      "fields": [
+        {
+          "name": "payer_phone",
+          "type": "phone",
+          "required": true,
+          "label": "Mobile money number"
+        }
+      ],
+      "logo_url": null
     }
   ]
 }
@@ -723,6 +777,7 @@ Example (recorded, ids fake, personal data replaced):
 
 | Status | Code | When | Source |
 | --- | --- | --- | --- |
+| 400 | `VALIDATION_ERROR` | The request is not valid | seen in tests |
 
 Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLOAD_TOO_LARGE or 400 JSON_TOO_DEEP for a bad JSON body. See [README](README.md#errors).
 
@@ -734,12 +789,12 @@ Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLO
 
 - Screen: public website forms.
 - May require a CAPTCHA token when CAPTCHA is enabled.
-- Types: `PublicListPaymentMethodsResponse` (response).
+- Types: `PublicListPaymentMethodsQuery` (query), `PublicListPaymentMethodsResponse` (response).
 
 <a id="get-public-config"></a>
 ### GET /public/config
 
-**Purpose:** Public settings: currencies, file limits, supported formats, contact details (Also auth_methods: { password, google }, the sign-in methods this server accepts)
+**Purpose:** Public settings: currencies, file limits, supported formats, contact details (Also auth_methods: { password, google }, the sign-in methods this server accepts; social_links, business_hours { timezone, periods }, tax_name, tax_rate_percent and terms_version, the version to send when registering)
 
 **Who can call it:** Anyone, no sign-in. Access: `Public`. Scope: None.
 
@@ -775,6 +830,14 @@ Fields (inferred from recorded responses):
 | `contact.phone` | null (only null seen) | yes | always |  |
 | `contact.whatsapp` | null (only null seen) | yes | always |  |
 | `contact.address` | null (only null seen) | yes | always |  |
+| `social_links` | object | no | always |  |
+| `social_links.facebook` | string (uri) | no | sometimes |  |
+| `business_hours` | object | no | always |  |
+| `business_hours.timezone` | string | no | always |  |
+| `business_hours.periods` | array | no | always |  |
+| `tax_name` | null (only null seen) | yes | always |  |
+| `tax_rate_percent` | null (only null seen) | yes | always |  |
+| `terms_version` | string | no | always |  |
 | `auth_methods` | object | no | always |  |
 | `auth_methods.password` | boolean | no | always |  |
 | `auth_methods.google` | boolean | no | always |  |
@@ -822,6 +885,16 @@ Example (recorded, ids fake, personal data replaced):
     "whatsapp": null,
     "address": null
   },
+  "social_links": {
+    "facebook": "https://facebook.com/example"
+  },
+  "business_hours": {
+    "timezone": "Africa/Blantyre",
+    "periods": []
+  },
+  "tax_name": null,
+  "tax_rate_percent": null,
+  "terms_version": "2026-01",
   "auth_methods": {
     "password": true,
     "google": false
@@ -844,6 +917,107 @@ Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLO
 
 - Screen: app start (website and portals): currencies, file limits, contact details, which sign-in buttons to show (auth_methods).
 - Types: `PublicGetConfigResponse` (response).
+
+<a id="get-public-status-labels"></a>
+### GET /public/status-labels
+
+**Purpose:** Every status label for projects and service requests, in the request language (ny with English fallback) (Lookup list, unpaginated: { results } with every item; no page, page_size, count, next or previous) (Optional ?entity_type=project or service_request; each status has label, label_en and label_ny)
+
+**Who can call it:** Anyone, no sign-in. Access: `Public`. Scope: None.
+
+**Phase:** 1 · **Status:** Implemented (example observed in tests)
+
+#### Request
+
+Authentication: None.
+
+Query parameters:
+
+| Name | Type | Required | Constraints |
+| --- | --- | --- | --- |
+| `entity_type` | "project" \| "service_request" | no |  |
+
+#### Response
+
+Success: 200 · Content-Type: application/json
+
+**Lookup list, unpaginated:** every item comes in `results` in one response; there is no page, page_size, count, next or previous.
+
+Fields (inferred from recorded responses):
+
+| Field | Type | Nullable | Present | Notes |
+| --- | --- | --- | --- | --- |
+| `results` | object[] | no | always |  |
+| `results[].entity_type` | string | no | always | seen: project, service_request |
+| `results[].entity_label` | string | no | always |  |
+| `results[].statuses` | object[] | no | always |  |
+| `results[].statuses[].status` | string | no | always | seen: awaiting_payment, cancelled, completed, delivered, draft, in_progress, on_hold, quality_review, queued, quote_sent, refunded, revision_requested, submitted, under_review |
+| `results[].statuses[].label` | string | no | always |  |
+| `results[].statuses[].label_en` | string | no | always |  |
+| `results[].statuses[].label_ny` | string | no | always |  |
+
+Example (recorded, ids fake, personal data replaced):
+
+```json
+{
+  "results": [
+    {
+      "entity_type": "project",
+      "entity_label": "Ntchito (project)",
+      "statuses": [
+        {
+          "status": "draft",
+          "label": "Siinathe",
+          "label_en": "Draft",
+          "label_ny": "Siinathe"
+        },
+        {
+          "status": "submitted",
+          "label": "Yatumizidwa",
+          "label_en": "Submitted",
+          "label_ny": "Yatumizidwa"
+        }
+      ]
+    },
+    {
+      "entity_type": "service_request",
+      "entity_label": "Pempho la ntchito",
+      "statuses": [
+        {
+          "status": "submitted",
+          "label": "Yatumizidwa",
+          "label_en": "Submitted",
+          "label_ny": "Yatumizidwa"
+        },
+        {
+          "status": "under_review",
+          "label": "Ikuwunikidwa",
+          "label_en": "Under review",
+          "label_ny": "Ikuwunikidwa"
+        }
+      ]
+    }
+  ]
+}
+```
+
+#### Errors
+
+| Status | Code | When | Source |
+| --- | --- | --- | --- |
+| 400 | `VALIDATION_ERROR` | The request is not valid | seen in tests |
+
+Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLOAD_TOO_LARGE or 400 JSON_TOO_DEEP for a bad JSON body. See [README](README.md#errors).
+
+#### Side effects
+
+- None recorded (read-only, or not observed in tests).
+
+#### UI notes
+
+- Screen: public website forms.
+- May require a CAPTCHA token when CAPTCHA is enabled.
+- Types: `PublicListStatusLabelsQuery` (query), `PublicListStatusLabelsResponse` (response).
 
 ## Showcase content
 
@@ -878,8 +1052,8 @@ Fields (inferred from recorded responses):
 | `page_type` | string | no | always | seen: custom, landing |
 | `title` | string | no | always |  |
 | `seo` | object | no | always |  |
-| `seo.description` | string | no | sometimes |  |
 | `seo.title` | string | no | sometimes |  |
+| `seo.description` | string | no | sometimes |  |
 | `published_at` | string (date-time) | yes | always |  |
 | `updated_at` | string (date-time) | no | always |  |
 | `sections` | object[] | no | always |  |
@@ -898,8 +1072,8 @@ Example (recorded, ids fake, personal data replaced):
   "seo": {
     "title": "About"
   },
-  "published_at": "2026-12-05T21:35:55.441Z",
-  "updated_at": "2026-12-05T21:35:55.429Z",
+  "published_at": "2026-12-07T03:44:52.486Z",
+  "updated_at": "2026-12-07T03:44:52.486Z",
   "sections": [
     {
       "id": "00000000-0000-4000-8000-000000000001",
@@ -1273,7 +1447,7 @@ Example (recorded, ids fake, personal data replaced):
   "results": [
     {
       "id": "00000000-0000-4000-8000-000000000001",
-      "display_name": "Takondwa Mbewe",
+      "display_name": "Mphatso Chirwa",
       "gender": "female",
       "age_range": null,
       "accent": "Lilongwe Chichewa",
@@ -1361,7 +1535,7 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000001",
-  "display_name": "Takondwa Mbewe",
+  "display_name": "Mphatso Chirwa",
   "gender": "female",
   "age_range": null,
   "accent": "Lilongwe Chichewa",
@@ -1456,7 +1630,7 @@ Example (recorded, ids fake, personal data replaced):
 
 ```json
 {
-  "count": 4,
+  "count": 2,
   "next": null,
   "previous": null,
   "results": [
@@ -1544,7 +1718,7 @@ Example (recorded, ids fake, personal data replaced):
 
 ```json
 {
-  "count": 4,
+  "count": 2,
   "next": null,
   "previous": null,
   "results": [
@@ -1634,7 +1808,7 @@ Example (recorded, ids fake, personal data replaced):
 
 ```json
 {
-  "count": 4,
+  "count": 2,
   "next": null,
   "previous": null,
   "results": [
@@ -1708,16 +1882,16 @@ Example (recorded, ids fake, personal data replaced):
 {
   "results": [
     {
-      "key": "auto_7b6649",
+      "key": "auto_04ecf7",
       "label": "Auto",
       "value": 1,
-      "updated_at": "2026-12-05T21:15:43.045Z"
+      "updated_at": "2026-12-07T03:44:54.049Z"
     },
     {
-      "key": "auto_86d908",
+      "key": "auto_91cc16",
       "label": "Auto",
       "value": 1,
-      "updated_at": "2026-12-05T21:22:56.040Z"
+      "updated_at": "2026-12-07T03:38:46.691Z"
     }
   ]
 }
@@ -1761,7 +1935,7 @@ Query parameters:
 | `q` | string | no | max length 200 |
 | `category` | string | no | max length 30 |
 
-Example query: `?category=cat6fdd2e22fc`
+Example query: `?category=catf94f9e77e0`
 
 #### Response
 
@@ -1778,7 +1952,7 @@ Fields (inferred from recorded responses):
 | `previous` | null (only null seen) | yes | always |  |
 | `results` | object[] | no | always |  |
 | `results[].id` | string (uuid) | no | always |  |
-| `results[].category` | string | no | always | seen: cat6fdd2e22fc |
+| `results[].category` | string | no | always | seen: catf94f9e77e0 |
 | `results[].question` | string | no | always |  |
 | `results[].answer` | string | no | always |  |
 
@@ -1792,7 +1966,7 @@ Example (recorded, ids fake, personal data replaced):
   "results": [
     {
       "id": "00000000-0000-4000-8000-000000000001",
-      "category": "cat6fdd2e22fc",
+      "category": "catf94f9e77e0",
       "question": "Bwanji?",
       "answer": "Chonchi"
     }
@@ -1877,8 +2051,8 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "type": "cookies",
-  "version": "vea2a9add20",
-  "effective_from": "2026-12-04",
+  "version": "v9e7587aa2d",
+  "effective_from": "2026-12-06",
   "body": "Cookie text",
   "document_url": null
 }
@@ -1954,17 +2128,17 @@ Example (recorded):
 
 ```json
 {
-  "name": "Chikondi Banda",
-  "email": "admin.demo@example.com",
+  "name": "Thoko Phiri",
   "consent_privacy": true,
-  "phone": "+265 991 234 567",
-  "subject": "Hello",
-  "message": "I need help with a recording.",
-  "service_interest": "transcription",
-  "source": "landing_page",
+  "message": "<script>alert(\"x\")</script><b>Hello</b>",
+  "email": "officer.demo@example.com",
+  "subject": "Quote <i>please</i>",
   "utm": {
     "utm_source": "facebook",
-    "utm_campaign": "launch"
+    "utm_medium": "social",
+    "utm_campaign": "launch",
+    "utm_term": "transcription",
+    "utm_content": "banner"
   }
 }
 ```
@@ -1989,7 +2163,7 @@ Example (recorded, ids fake, personal data replaced):
   "id": "00000000-0000-4000-8000-000000000001",
   "enquiry_type": "contact",
   "status": "received",
-  "created_at": "2026-12-05T21:39:04.520Z"
+  "created_at": "2026-12-07T03:44:37.386Z"
 }
 ```
 
@@ -2088,7 +2262,7 @@ Example (recorded, ids fake, personal data replaced):
   "id": "00000000-0000-4000-8000-000000000001",
   "enquiry_type": "quote",
   "status": "received",
-  "created_at": "2026-12-05T21:39:04.607Z"
+  "created_at": "2026-12-07T03:45:55.718Z"
 }
 ```
 
@@ -2153,7 +2327,7 @@ Example (recorded):
 ```json
 {
   "name": "Chikondi Banda",
-  "email": "client.demo@example.com",
+  "email": "transcriber.demo@example.com",
   "consent_privacy": true,
   "voice_artist_id": "00000000-0000-4000-8000-000000000001",
   "use": "radio",
@@ -2181,7 +2355,7 @@ Example (recorded, ids fake, personal data replaced):
   "id": "00000000-0000-4000-8000-000000000002",
   "enquiry_type": "voice_audition",
   "status": "received",
-  "created_at": "2026-12-05T21:39:04.830Z"
+  "created_at": "2026-12-07T03:45:55.808Z"
 }
 ```
 
@@ -2249,7 +2423,7 @@ Example (recorded):
 ```json
 {
   "name": "Chikondi Banda",
-  "email": "admin.demo@example.com",
+  "email": "orgclient.demo@example.com",
   "consent_privacy": true,
   "message": "TV documentary narrator",
   "gender": "male",
@@ -2277,7 +2451,7 @@ Example (recorded, ids fake, personal data replaced):
   "id": "00000000-0000-4000-8000-000000000001",
   "enquiry_type": "casting",
   "status": "received",
-  "created_at": "2026-12-05T21:39:04.903Z"
+  "created_at": "2026-12-07T03:45:55.856Z"
 }
 ```
 

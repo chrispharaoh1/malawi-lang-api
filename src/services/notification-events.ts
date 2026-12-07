@@ -72,6 +72,17 @@ export const NOTIFICATION_EVENTS = {
     title: 'Quote declined',
     variables: ['quote_reference', 'project_reference', 'project_link', 'reason'],
   },
+  quote_changes_requested: {
+    audience: 'staff',
+    title: 'Changes requested to a quote',
+    variables: [
+      'quote_reference',
+      'project_reference',
+      'project_link',
+      'client_name',
+      'message',
+    ],
+  },
   quote_expired: {
     audience: 'staff',
     title: 'Quote expired',
@@ -304,6 +315,7 @@ export const STAFF_ALERT_PERMISSIONS = {
   new_enquiry: 'support:view',
   quote_accepted: 'quotes:view',
   quote_declined: 'quotes:view',
+  quote_changes_requested: 'quotes:create',
   quote_expired: 'quotes:create',
   payment_confirmed_staff: 'finance:view',
   payment_proof_submitted: 'finance:confirm_payment',

@@ -12,7 +12,12 @@ export interface PaymentWebhookEvent {
   providerReference: string | null;
   /** Our payment reference (PAY-...), when the provider echoes it. */
   paymentReference: string | null;
-  status: 'pending' | 'confirmed' | 'failed';
+  status: 'pending' | 'confirmed' | 'failed' | 'cancelled';
+  /**
+   * The payer approved but the money is not taken yet (PayPal CHECKOUT.ORDER.APPROVED): the
+   * handler asks the provider to capture (PaymentProvider.getStatus) and applies that result.
+   */
+  captureRequired?: boolean;
   failureReason: string | null;
   /** Decimal string ("12500.00"), as the provider reported it; null when not sent. */
   amount: string | null;
@@ -36,13 +41,13 @@ export interface PaymentWebhookAdapter {
   /** The {provider} path segment, and payments.provider of the payments it may change. */
   readonly name: string;
   /** False until the provider's real scheme is written or its secret is configured: 404. */
-  available(): boolean;
+  available(): boolean | Promise<boolean>;
   /** Signature (HMAC, constant-time compare) and, when the provider sends one, timestamp age. */
   verify(
     headers: Record<string, string | string[] | undefined>,
     rawBody: Buffer,
     now: Date,
-  ): SignatureCheck;
+  ): SignatureCheck | Promise<SignatureCheck>;
   /** Reads the body; only called after verify() succeeded. */
   parse(rawBody: Buffer): ParseResult;
 }
