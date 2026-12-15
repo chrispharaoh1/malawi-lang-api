@@ -710,6 +710,34 @@ export type GetFileStreamResponse = {
 };
 
 /**
+ * Response of GET /api/v1/files/{fileId}/waveform.
+ * @remarks Inferred from recorded responses (fields seen in tests).
+ */
+export type GetFileWaveformResponse = {
+  /** format: uuid */
+  file_id: string;
+  /** values seen: pending, ready, unavailable */
+  status: string;
+  reason: null | string;
+  waveform: null | {
+    /** values seen: audiowaveform-json-v2 */
+    format: string;
+    channels: number;
+    bits: number;
+    sample_rate: number;
+    samples_per_pixel: number;
+    samples_per_second: number;
+    length: number;
+    duration_ms: number;
+    /** format: uri */
+    url: string;
+    expires_in: number;
+    /** format: date-time */
+    expires_at: string;
+  };
+};
+
+/**
  * Query parameters of GET /api/v1/invoices.
  */
 export type ListInvoicesQuery = {

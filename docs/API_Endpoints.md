@@ -1,6 +1,6 @@
 # API Endpoints
 
-Total endpoints: 505 (Phase 1: 306, Phase 2: 172, Phase 3: 12, Phase 4: 15), plus 5 operations-only routes outside `/api/v1` (see Webhooks and Operations).
+Total endpoints: 506 (Phase 1: 307, Phase 2: 172, Phase 3: 12, Phase 4: 15), plus 5 operations-only routes outside `/api/v1` (see Webhooks and Operations).
 Base path: `/api/v1`. Access column: a permission (module:action) or a role. Phase 1 = MVP, 2 = finance and team features, 3 = AI, 4 = partner API. Build Phase 1 first; mark later endpoints `TODO(phase-N)`.
 
 ## Authentication and Account
@@ -145,6 +145,7 @@ Everything a signed-in client does. Clients see only their own records, or their
 | DELETE | `/files/{fileId}` | Remove a file from a draft project | Client | 1 |
 | GET | `/files/{fileId}/download` | Short-lived signed download URL (Logged in the audit log) | Any user (access checked) | 1 |
 | GET | `/files/{fileId}/stream` | Signed URL for a compressed preview (Low-data playback) | Any user (access checked) | 1 |
+| GET | `/files/{fileId}/waveform` | Waveform peaks of an audio or video file for the editors (Never an error for a file the caller may see: status ready with waveform { format audiowaveform-json-v2, sample_rate, samples_per_pixel, samples_per_second, length, duration_ms, url, expires_at }, the url a short-lived link to the peaks JSON; pending while the upload or the analyse-media job is not finished; unavailable with reason not_media, file_infected, ffmpeg_missing, no_audio, decode_failed or missing) | Any user (access checked) | 1 |
 
 ### Services and estimates (project wizard)
 
@@ -315,14 +316,14 @@ Finished work sent to the client. A draft is made from the request's transcript,
 
 | Method | Path | Description | Access | Phase |
 |---|---|---|---|---|
-| GET | `/admin/tasks` | List tasks | tasks:view | 1 |
+| GET | `/admin/tasks` | List tasks (Each task has title, blocked, blocked_by and unblock_hint, e.g. "Complete or reassign TSK-0010 (Intake check)"; pay.rate_missing for a linguist task without a rate) | tasks:view | 1 |
 | GET | `/admin/tasks/board` | Kanban data grouped by status | tasks:view | 2 |
-| GET | `/admin/tasks/{taskId}` | Task detail | tasks:view | 1 |
+| GET | `/admin/tasks/{taskId}` | Task detail (Also blocked, blocked_by and unblock_hint, as in the list) | tasks:view | 1 |
 | POST | `/admin/requests/{requestId}/tasks` | Add a task to a request | tasks:create | 1 |
-| PATCH | `/admin/tasks/{taskId}` | Edit deadline, instructions, rate | tasks:edit | 1 |
-| POST | `/admin/tasks/{taskId}/assign` | Assign to a linguist (Someone who cannot take the task: 409 ASSIGNEE_NOT_ELIGIBLE with details.reason, 409 LINGUIST_UNAVAILABLE or 409 NDA_REQUIRED) | tasks:assign | 1 |
-| POST | `/admin/tasks/{taskId}/reassign` | Reassign with a reason (Someone who cannot take the task: 409 ASSIGNEE_NOT_ELIGIBLE with details.reason, 409 LINGUIST_UNAVAILABLE or 409 NDA_REQUIRED) | tasks:assign | 1 |
-| POST | `/admin/tasks/{taskId}/status` | Change status | tasks:edit | 1 |
+| PATCH | `/admin/tasks/{taskId}` | Edit deadline, instructions, rate (Fields due_at, instructions, pay_rate, pay_unit, currency (MWK or USD); answers the updated task with pay_amount = pay_rate x request quantity) | tasks:edit | 1 |
+| POST | `/admin/tasks/{taskId}/assign` | Assign to a linguist (Someone who cannot take the task: 409 ASSIGNEE_NOT_ELIGIBLE with details.reason, 409 LINGUIST_UNAVAILABLE or 409 NDA_REQUIRED) (Staff steps go to active staff with tasks:work or tasks:view. Assigned is always 200 with warnings [{ code, message, fix?, settings? }]: NO_PAY_RATE has fix { method PATCH, path /admin/tasks/{id}, field pay_rate } and the settings that give a rate (pay.task_rates.<service>, pay.default_rate.<service>); LINGUIST_BUSY) | tasks:assign | 1 |
+| POST | `/admin/tasks/{taskId}/reassign` | Reassign with a reason (Someone who cannot take the task: 409 ASSIGNEE_NOT_ELIGIBLE with details.reason, 409 LINGUIST_UNAVAILABLE or 409 NDA_REQUIRED) (Warnings as for assign) | tasks:assign | 1 |
+| POST | `/admin/tasks/{taskId}/status` | Change status (to: approved, returned, cancelled or skipped. Staff steps are completed with approved from queued or in progress; skipped (reason required) is for intake_check and deliver only, recorded as approved with "Skipped: <reason>" and audit task.skip; 409 SKIP_NOT_ALLOWED otherwise. Answers the task with unblocked [{ task_id, task_number, title, task_type, status, assignee }], the queued tasks that no longer wait, and warnings (NO_PAY_RATE when a linguist task without a rate is approved: allowed, payout waits)) | tasks:edit, or tasks:work for the staff member a staff step is assigned to (complete only) | 1 |
 | DELETE | `/admin/tasks/{taskId}` | Cancel a task | tasks:edit | 1 |
 | POST | `/admin/tasks/bulk-assign` | Assign several tasks | tasks:assign | 2 |
 | GET | `/admin/tasks/{taskId}/suggested-linguists` | Linguists suited to the task by skill, availability and workload | tasks:assign | 2 |
@@ -372,7 +373,7 @@ Finished work sent to the client. A draft is made from the request's transcript,
 | GET | `/admin/users/{userId}/sessions` | Active sessions | users:view | 2 |
 | GET | `/admin/users/{userId}/login-history` | Sign-in attempts | users:view | 2 |
 | DELETE | `/admin/users/{userId}` | Anonymise and delete | users:delete | 2 |
-| GET | `/admin/linguists` | List linguists with skills and performance (Filter suitable_for_task={taskId}: only linguists the task could be assigned to, as assign checks: skill for the service in the needed language, not away, NDA for confidential projects; ranked available before busy, then fewest open tasks; each item adds suitability { rank, warnings }; sort is ignored) | users:view | 1 |
+| GET | `/admin/linguists` | List linguists with skills and performance (Filter suitable_for_task={taskId}: only linguists the task could be assigned to, as assign checks: skill for the service in the needed language, not away, NDA for confidential projects; ranked available before busy, then fewest open tasks; each item adds suitability { rank, warnings }; sort is ignored. For a staff step (intake_check, qa_review, deliver) the candidates are active staff with tasks:work or tasks:view, ranked by fewest open tasks, with candidate_type staff and roles; q searches name and email; the linguist filters are ignored. Every item has candidate_type linguist or staff) | users:view | 1 |
 | GET | `/admin/linguists/{userId}` | Linguist profile | users:view | 1 |
 | PATCH | `/admin/linguists/{userId}` | Edit tier, availability and notes | users:edit | 1 |
 | PUT | `/admin/linguists/{userId}/skills` | Replace skills | users:edit | 1 |
@@ -673,11 +674,11 @@ For transcribers, translators, subtitlers, proofreaders and voice artists. Lingu
 | Method | Path | Description | Access | Phase |
 |---|---|---|---|---|
 | GET | `/work/dashboard` | Open tasks, due today, earnings, quality score | Linguist | 1 |
-| GET | `/work/tasks` | My tasks (Filters: status, service, due) | Linguist | 1 |
-| GET | `/work/tasks/{taskId}` | Task with brief, files and deadline | Linguist | 1 |
+| GET | `/work/tasks` | My tasks (Filters: status, service, due) (Each task has blocked, blocked_by and unblock_hint, e.g. "Waiting for: Intake check (staff)"; assignee is always null for the linguist) | Linguist | 1 |
+| GET | `/work/tasks/{taskId}` | Task with brief, files and deadline (Also blocked, blocked_by and unblock_hint, as in the list) | Linguist | 1 |
 | POST | `/work/tasks/{taskId}/accept` | Accept a task offered to me | Linguist | 2 |
 | POST | `/work/tasks/{taskId}/decline` | Decline or release a task with a reason | Linguist | 2 |
-| POST | `/work/tasks/{taskId}/start` | Start work | Linguist | 1 |
+| POST | `/work/tasks/{taskId}/start` | Start work (409 TASK_NOT_READY while an earlier step is unfinished, with details waiting_for, blocked_by and unblock_hint) | Linguist | 1 |
 | POST | `/work/tasks/{taskId}/time` | Record time spent | Linguist | 2 |
 | POST | `/work/tasks/{taskId}/submit` | Submit for review (Runs automatic checks first) | Linguist | 1 |
 | GET | `/work/tasks/{taskId}/files` | Files for the task (Lookup list, unpaginated: { results } with every item; no page, page_size, count, next or previous) | Linguist | 1 |
@@ -702,7 +703,7 @@ For transcribers, translators, subtitlers, proofreaders and voice artists. Lingu
 | Method | Path | Description | Access | Phase |
 |---|---|---|---|---|
 | GET | `/work/tasks/{taskId}/transcript` | Transcript with segments and speakers (Also brief { instructions, client_notes, glossaries with term_count, style_guides } and media { file_id, url, expires_at }, a short-lived stream URL of the source, or null; the full brief stays at GET /work/tasks/{taskId}/brief) | Linguist | 1 |
-| PUT | `/work/transcripts/{transcriptId}/segments` | Save many segments at once (auto-save) (Optimistic version check) | Linguist | 1 |
+| PUT | `/work/transcripts/{transcriptId}/segments` | Save many segments at once (auto-save) (Optimistic version check) (Every transcript and subtitle edit: 409 TASK_BLOCKED with details blocked_by and unblock_hint while the task waits for an earlier step; 409 TASK_NOT_EDITABLE when it only needs starting) | Linguist | 1 |
 | POST | `/work/transcripts/{transcriptId}/segments` | Insert a segment | Linguist | 1 |
 | PATCH | `/work/transcripts/{transcriptId}/segments/{segmentId}` | Edit text, time or speaker | Linguist | 1 |
 | DELETE | `/work/transcripts/{transcriptId}/segments/{segmentId}` | Delete a segment | Linguist | 1 |
@@ -721,7 +722,7 @@ For transcribers, translators, subtitlers, proofreaders and voice artists. Lingu
 | Method | Path | Description | Access | Phase |
 |---|---|---|---|---|
 | GET | `/work/tasks/{taskId}/subtitles` | Subtitle track with cues (Also brief and media, as for the transcript editor) | Linguist | 1 |
-| PUT | `/work/subtitle-tracks/{trackId}/cues` | Save many cues at once | Linguist | 1 |
+| PUT | `/work/subtitle-tracks/{trackId}/cues` | Save many cues at once (409 TASK_BLOCKED or TASK_NOT_EDITABLE, as for transcript edits) | Linguist | 1 |
 | POST | `/work/subtitle-tracks/{trackId}/cues` | Add a cue | Linguist | 1 |
 | PATCH | `/work/subtitle-tracks/{trackId}/cues/{cueId}` | Edit text or timing | Linguist | 1 |
 | DELETE | `/work/subtitle-tracks/{trackId}/cues/{cueId}` | Delete a cue | Linguist | 1 |

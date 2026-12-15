@@ -58,3 +58,9 @@ filesRouter.get(
   validate({ params: fileIdParams }),
   filesController.stream,
 );
+filesRouter.get(
+  '/files/:fileId/waveform',
+  ...signedIn,
+  validate({ params: fileIdParams }),
+  filesController.waveform,
+);

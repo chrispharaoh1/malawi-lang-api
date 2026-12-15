@@ -129,6 +129,24 @@ export const tasksRepository = {
     });
   },
 
+  /** All tasks of several requests (for blocked_by in lists). */
+  siblingsOf(requestIds: readonly string[], db: Db = prisma) {
+    if (!requestIds.length) return Promise.resolve([]);
+    return db.tasks.findMany({
+      where: { service_request_id: { in: [...new Set(requestIds)] } },
+      orderBy: [{ sequence: 'asc' }, { created_at: 'asc' }],
+      select: {
+        id: true,
+        reference: true,
+        service_request_id: true,
+        task_type: true,
+        sequence: true,
+        status: true,
+        users: person,
+      },
+    });
+  },
+
   findRequest(requestId: string, scope: Prisma.service_requestsWhereInput, db: Db = prisma) {
     return db.service_requests.findFirst({
       where: { AND: [{ id: requestId }, { projects: { deleted_at: null } }, scope] },

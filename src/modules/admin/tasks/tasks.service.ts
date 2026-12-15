@@ -15,13 +15,20 @@ import {
 import { staffRequestWhere, staffTaskWhere } from '../../../services/admin-scope.js';
 import { auditService, type AuditContext } from '../../../services/audit.service.js';
 import { notificationService } from '../../../services/notification.service.js';
-import { getUserPermissions } from '../../../services/permission.service.js';
+import { effectiveScope, getUserPermissions } from '../../../services/permission.service.js';
 import { settingsService } from '../../../services/settings.service.js';
 import {
   canTransitionTask,
   isTaskReady,
   recordStatusHistory,
 } from '../../../services/status-machine.js';
+import {
+  blockState,
+  byRequest,
+  taskTitle,
+  type BlockState,
+  type SiblingTask,
+} from '../../../services/task-blocking.js';
 import { formatQuantity, formatUnitPrice } from '../../invoices/invoices.mapper.js';
 import { dayRange } from '../requests/requests.service.js';
 import {
@@ -56,10 +63,37 @@ const EDITABLE = new Set(['queued', 'in_progress', 'returned']);
 const CLOSED = new Set(['approved', 'cancelled']);
 /** Work still to do (for the overdue filter). */
 const OPEN_WORK = ['queued', 'in_progress', 'returned'];
+/**
+ * Staff steps that may be skipped (POST /status to "skipped" with a reason). The quality
+ * review is never skipped: it is what the client pays for (delivery also needs it approved).
+ */
+const SKIPPABLE = new Set(['intake_check', 'deliver']);
 /** Reassigning these puts the work back in the queue for the new assignee. */
 const REQUEUE_ON_REASSIGN = new Set(['in_progress', 'submitted']);
 
-type Warning = { code: string; message: string };
+/**
+ * A warning on a successful call (HTTP 200: the change was made). `fix` names the call that
+ * clears it; `settings` the settings that would have avoided it.
+ */
+type Warning = {
+  code: string;
+  message: string;
+  fix?: { method: 'PATCH'; path: string; field: string };
+  settings?: string[];
+};
+
+/** NO_PAY_RATE: a linguist task without a rate (assigned or approved anyway). */
+function noPayRate(taskId: string, serviceCode: string, what: string): Warning {
+  return {
+    code: 'NO_PAY_RATE',
+    message: `${what} The task has no pay rate: the linguist's skill has no rate_override and neither "pay.task_rates.${serviceCode}" nor "pay.default_rate.${serviceCode}" gives one. Set pay_rate with PATCH /admin/tasks/${taskId}; payouts wait until it is set.`,
+    fix: { method: 'PATCH', path: `/admin/tasks/${taskId}`, field: 'pay_rate' },
+    settings: [`pay.task_rates.${serviceCode}`, `pay.default_rate.${serviceCode}`],
+  };
+}
+
+/** Pay rates from skills and settings are in MWK (settings pay.*). */
+const PAY_SETTING_CURRENCY = 'MWK';
 
 /* ------------------------------------------------------------------------- */
 /* Helpers                                                                   */
@@ -103,15 +137,17 @@ async function pipelineFor(serviceCode: string): Promise<PipelineStep[]> {
 const payAmount = (rate: string | Decimal | null, quantity: string | Decimal) =>
   rate === null ? null : roundMoney(new Decimal(rate).times(quantity));
 
-export function toTask(row: TaskRow) {
+export function toTask(row: TaskRow, block: BlockState) {
   const request = row.service_requests;
   return {
     id: row.id,
     reference: row.reference,
     task_type: row.task_type,
+    title: taskTitle(row.task_type),
     staff_only: isStaffTaskType(row.task_type),
     sequence: row.sequence,
     status: row.status,
+    ...block,
     due_at: row.due_at,
     is_overdue: row.due_at !== null && row.due_at < new Date() && OPEN_WORK.includes(row.status),
     assignee: row.users,
@@ -124,6 +160,8 @@ export function toTask(row: TaskRow) {
       rate: row.pay_rate === null ? null : formatUnitPrice(row.pay_rate),
       amount: row.pay_amount === null ? null : formatMoney(row.pay_amount),
       currency: row.currency,
+      /** A linguist task with no rate: it can be worked and approved, but not paid out. */
+      rate_missing: !isStaffTaskType(row.task_type) && row.pay_rate === null,
     },
     request: {
       id: request.id,
@@ -144,17 +182,25 @@ function toTaskDetail(
   extra: {
     history: Awaited<ReturnType<typeof repo.statusHistory>>;
     siblings: Awaited<ReturnType<typeof repo.siblings>>;
+    waitForStaffSteps: boolean;
   },
 ) {
   const request = row.service_requests;
   const file = request.files;
+  const base = toTask(
+    row,
+    blockState(row, extra.siblings, {
+      waitForStaffSteps: extra.waitForStaffSteps,
+      audience: 'staff',
+    }),
+  );
   return {
-    ...toTask(row),
+    ...base,
     instructions: row.instructions,
     time_spent_seconds: row.time_spent_seconds,
-    is_ready: isTaskReady(row, extra.siblings),
+    is_ready: isTaskReady(row, extra.siblings, { waitForStaffSteps: extra.waitForStaffSteps }),
     request: {
-      ...toTask(row).request,
+      ...base.request,
       priority: request.priority,
       due_at: request.due_at,
       source_language:
@@ -206,6 +252,35 @@ const auditFields = (row: TaskRow) => ({
   pay_amount: row.pay_amount?.toString() ?? null,
 });
 
+/** toTask for several rows, with blocked / blocked_by / unblock_hint from their requests. */
+async function withBlocks(rows: readonly TaskRow[]) {
+  const [siblings, waitForStaffSteps] = await Promise.all([
+    repo.siblingsOf(rows.map((r) => r.service_request_id)),
+    settingsService.waitForStaffSteps(),
+  ]);
+  const grouped = byRequest(siblings);
+  return rows.map((row) =>
+    toTask(
+      row,
+      blockState(row, grouped.get(row.service_request_id) ?? [], {
+        waitForStaffSteps,
+        audience: 'staff',
+      }),
+    ),
+  );
+}
+
+const oneTask = async (row: TaskRow) => (await withBlocks([row]))[0];
+
+/** Queued tasks of the request that wait for an earlier step. */
+function blockedIds(siblings: readonly SiblingTask[], waitForStaffSteps: boolean): Set<string> {
+  return new Set(
+    siblings
+      .filter((t) => blockState(t, siblings, { waitForStaffSteps, audience: 'staff' }).blocked)
+      .map((t) => t.id),
+  );
+}
+
 async function loadTask(user: AuthUser, scope: Scope, taskId: string): Promise<TaskRow> {
   const row = await repo.findInScope(taskId, staffTaskWhere(user, scope));
   if (!row) throw new NotFoundError('Task not found');
@@ -237,7 +312,8 @@ const notEligible = (message: string, reason: string, assigneeId: string) =>
  *  - other types: an active linguist with a profile and a skill for the request's service
  *    in the right language (TASK_LANGUAGE_SIDE); availability "away" is refused, "busy" is a
  *    warning; confidential projects need a signed NDA.
- * Pay (linguist tasks): the skill's rate_override, else settings "pay.default_rate.<service>".
+ * Pay (linguist tasks): the skill's rate_override, else settings "pay.task_rates.<service>"
+ * for the task type, else "pay.default_rate.<service>" (all MWK).
  */
 async function checkAssignee(
   task: TaskRow,
@@ -308,7 +384,7 @@ async function checkAssignee(
   const rate =
     skillRate !== null
       ? skillRate.toString()
-      : await settingsService.defaultPayRate(request.services.code);
+      : (await settingsService.taskPayRate(request.services.code, task.task_type)).rate;
   return { rate, warnings, staffTask: false };
 }
 
@@ -348,17 +424,18 @@ export const adminTasksService = {
     };
     const orderBy = orderByArgs<Prisma.tasksOrderByWithRelationInput>(query.sort);
     const { rows, count } = await repo.list({ where, orderBy, ...pageArgs(query) });
-    return buildPage(rows.map(toTask), count, query, url);
+    return buildPage(await withBlocks(rows), count, query, url);
   },
 
   async get(user: AuthUser, scope: Scope, taskId: string) {
     const row = await repo.findDetail(taskId, staffTaskWhere(user, scope));
     if (!row) throw new NotFoundError('Task not found');
-    const [history, siblings] = await Promise.all([
+    const [history, siblings, waitForStaffSteps] = await Promise.all([
       repo.statusHistory(row.id),
       repo.siblings(row.service_request_id),
+      settingsService.waitForStaffSteps(),
     ]);
-    return toTaskDetail(row, { history, siblings });
+    return toTaskDetail(row, { history, siblings, waitForStaffSteps });
   },
 
   /**
@@ -407,7 +484,7 @@ export const adminTasksService = {
       });
       return created;
     });
-    return { results: tasks.map(toTask) };
+    return { results: await withBlocks(tasks) };
   },
 
   /** One extra task; sequence defaults to after the last task of the request. */
@@ -444,7 +521,7 @@ export const adminTasksService = {
       });
       return created;
     });
-    return toTask(task);
+    return oneTask(task);
   },
 
   /** Deadline, instructions and pay, while the task is queued, in progress or returned. */
@@ -468,6 +545,7 @@ export const adminTasksService = {
       ...(body.due_at !== undefined && { due_at: body.due_at }),
       ...(body.instructions !== undefined && { instructions: body.instructions }),
       ...(body.pay_unit !== undefined && { pay_unit: body.pay_unit }),
+      ...(body.currency !== undefined && { currency: body.currency }),
       ...(body.pay_rate !== undefined && {
         pay_rate: body.pay_rate,
         pay_amount: payAmount(body.pay_rate, row.service_requests.quantity),
@@ -486,7 +564,7 @@ export const adminTasksService = {
       });
       return after;
     });
-    return toTask(updated);
+    return oneTask(updated);
   },
 
   /**
@@ -534,12 +612,10 @@ export const adminTasksService = {
           pay_rate: check.rate,
           pay_amount: payAmount(check.rate, request.quantity),
           pay_unit: row.pay_unit ?? request.unit,
+          currency: PAY_SETTING_CURRENCY,
         });
       } else if (row.pay_rate === null) {
-        check.warnings.push({
-          code: 'NO_PAY_RATE',
-          message: `No pay rate: the linguist's skill has no rate and the setting "pay.default_rate.${request.services.code}" is not set. Set the rate with PATCH /admin/tasks/{id}.`,
-        });
+        check.warnings.push(noPayRate(row.id, request.services.code, 'Assigned.'));
       }
     }
     const requeue = options.reassign && REQUEUE_ON_REASSIGN.has(row.status);
@@ -583,10 +659,16 @@ export const adminTasksService = {
         previousAssigneeId: row.assignee_id,
       });
     }
-    return { ...toTask(updated), warnings: check.warnings };
+    return { ...(await oneTask(updated)), warnings: check.warnings };
   },
 
-  /** Staff moves: queued -> cancelled, submitted -> approved or returned (reason needed). */
+  /**
+   * Staff moves: queued -> cancelled, submitted -> approved or returned (reason needed);
+   * staff steps (intake_check, qa_review, deliver) are completed with "approved" from queued
+   * or in progress, and intake_check or deliver can be "skipped" with a reason (recorded as
+   * approved; history and audit say skipped). Needs tasks:edit, except that the staff member
+   * a staff step is assigned to may complete it with tasks:work.
+   */
   async changeStatus(
     user: AuthUser,
     scope: Scope,
@@ -595,6 +677,31 @@ export const adminTasksService = {
     context: AuditContext,
   ) {
     const row = await loadTask(user, scope, taskId);
+    if (!effectiveScope(user, 'tasks:edit')) {
+      const ownStaffStep =
+        body.to === 'approved' && isStaffTaskType(row.task_type) && row.assignee_id === user.id;
+      if (!ownStaffStep) {
+        throw new AppError(
+          403,
+          'PERMISSION_DENIED',
+          'You need the "tasks:edit" permission to do this (with tasks:work you can only complete a staff step assigned to you)',
+          { permission: 'tasks:edit' },
+        );
+      }
+    }
+    if (body.to === 'skipped') {
+      if (!SKIPPABLE.has(row.task_type)) {
+        throw new AppError(
+          409,
+          'SKIP_NOT_ALLOWED',
+          isStaffTaskType(row.task_type)
+            ? 'The quality review cannot be skipped; complete it or reassign it'
+            : 'Only a staff step (intake check or delivery) can be skipped',
+          { task_type: row.task_type, skippable: [...SKIPPABLE] },
+        );
+      }
+      return this.move(user, row, 'approved', `Skipped: ${body.reason}`, context, { skip: true });
+    }
     return this.move(user, row, body.to, body.reason ?? null, context);
   },
 
@@ -618,22 +725,30 @@ export const adminTasksService = {
     return this.move(user, row, 'cancelled', reason ?? 'Cancelled by staff', context);
   },
 
+  /**
+   * The move itself. Answers the task with `unblocked` (the queued tasks of the request that
+   * waited for an earlier step before and no longer do) and `warnings` (NO_PAY_RATE when a
+   * linguist task without a rate is approved: allowed, the payout waits for the rate).
+   */
   async move(
     user: AuthUser,
     row: TaskRow,
     to: 'approved' | 'returned' | 'cancelled',
     reason: string | null,
     context: AuditContext,
+    options: { skip?: boolean } = {},
   ) {
     if (!canTransitionTask(row.status, to, 'staff', row.task_type)) {
       throw new AppError(
         409,
         'INVALID_STATUS_TRANSITION',
-        `Cannot change the task from "${row.status}" to "${to}"`,
-        { entity: 'task', from: row.status, to },
+        `Cannot change the task from "${row.status}" to "${options.skip ? 'skipped' : to}"`,
+        { entity: 'task', from: row.status, to: options.skip ? 'skipped' : to },
       );
     }
-    const updated = await repo.transaction(async (tx) => {
+    const waitForStaffSteps = await settingsService.waitForStaffSteps();
+    const { updated, before, after } = await repo.transaction(async (tx) => {
+      const siblingsBefore = await repo.siblings(row.service_request_id, tx);
       const changed = await repo.updateIfStatus(tx, row.id, row.status, {
         status: to,
         ...(to === 'approved' && { approved_at: new Date() }),
@@ -642,20 +757,45 @@ export const adminTasksService = {
         throw new ConflictError('The task was changed by someone else; reload and try again');
       }
       await recordStatusHistory(tx, 'task', row.id, row.status, to, user.id, reason);
-      const after = await repo.findInScope(row.id, {}, tx);
+      const changedRow = await repo.findInScope(row.id, {}, tx);
       await auditService.log({
-        action: to === 'cancelled' ? 'task.cancel' : 'task.status_change',
+        action: options.skip
+          ? 'task.skip'
+          : to === 'cancelled'
+            ? 'task.cancel'
+            : 'task.status_change',
         entityType: 'task',
         entityId: row.id,
         before: { status: row.status },
-        after: { status: to, ...(reason && { reason }) },
+        after: { status: to, ...(options.skip && { skipped: true }), ...(reason && { reason }) },
         context,
         tx,
       });
-      return after!;
+      return {
+        updated: changedRow!,
+        before: siblingsBefore,
+        after: await repo.siblings(row.service_request_id, tx),
+      };
     });
     // TODO(deliver step): when a qa_review task is approved and every earlier task is
     // approved, the request is ready for delivery. The request status is left alone here.
-    return toTask(updated);
+    // TODO: tell the assignees of `unblocked` tasks that they can start (needs a template).
+    const wasBlocked = blockedIds(before, waitForStaffSteps);
+    const stillBlocked = blockedIds(after, waitForStaffSteps);
+    const unblocked = after
+      .filter((t) => t.status === 'queued' && wasBlocked.has(t.id) && !stillBlocked.has(t.id))
+      .map((t) => ({
+        task_id: t.id,
+        task_number: t.reference,
+        title: taskTitle(t.task_type),
+        task_type: t.task_type,
+        status: t.status,
+        assignee: t.users,
+      }));
+    const warnings: Warning[] =
+      to === 'approved' && !isStaffTaskType(row.task_type) && updated.pay_rate === null
+        ? [noPayRate(row.id, updated.service_requests.services.code, 'Approved.')]
+        : [];
+    return { ...(await oneTask(updated)), unblocked, warnings };
   },
 };

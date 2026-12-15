@@ -33,20 +33,67 @@ const MAX_RANKED = 500;
  * request's service in the language the task type needs, not "away", and with a signed NDA
  * when the project is confidential.
  */
-async function suitableFor(taskId: string): Promise<Prisma.usersWhereInput> {
+type MatchingTask = NonNullable<Awaited<ReturnType<typeof repo.findTaskForMatching>>>;
+
+async function matchingTask(taskId: string): Promise<MatchingTask> {
   const task = await repo.findTaskForMatching(taskId);
   if (!task) throw new NotFoundError('Task not found');
-  if (isStaffTaskType(task.task_type)) {
-    throw new ValidationError('The request is not valid', {
-      issues: [
-        {
-          path: 'suitable_for_task',
-          code: 'invalid_value',
-          message: `A ${task.task_type} task is done by staff, not a linguist`,
-        },
+  return task;
+}
+
+/** The permissions that let a staff member take a staff step (as assign checks). */
+const STAFF_STEP_PERMISSIONS = ['tasks:work', 'tasks:view'] as const;
+
+/**
+ * suitable_for_task on a staff step (intake_check, qa_review, deliver): active staff holding
+ * tasks:work or tasks:view, as POST /admin/tasks/{id}/assign accepts, ranked by fewest open
+ * tasks then name. q searches name and email; the linguist filters (service, language, tier,
+ * availability) do not apply to staff and are ignored. Items have the linguist item's fields
+ * (linguist-only ones null or empty) plus candidate_type "staff" and roles.
+ */
+async function staffCandidatesPage(query: ListLinguistsQuery, url: string) {
+  const ids = await repo.staffIdsWithAny(STAFF_STEP_PERMISSIONS);
+  const contains = query.q ? { contains: query.q, mode: 'insensitive' as const } : undefined;
+  const rows = await repo.staffCandidates(
+    {
+      AND: [
+        { id: { in: ids } },
+        ...(contains ? [{ OR: [{ full_name: contains }, { email: contains }] }] : []),
       ],
-    });
-  }
+    },
+    MAX_RANKED,
+  );
+  const open = await repo.openTaskCounts(rows.map((r) => r.id));
+  const ranked = [...rows].sort((a, b) => (open.get(a.id) ?? 0) - (open.get(b.id) ?? 0));
+  const { skip, take } = pageArgs(query);
+  return buildPage(
+    ranked.slice(skip, skip + take).map((r, i) => ({
+      id: r.id,
+      full_name: r.full_name,
+      email: r.email,
+      phone: r.phone,
+      status: r.status,
+      candidate_type: 'staff' as const,
+      roles: r.user_roles_user_roles_user_idTousers.map((ur) => ur.roles),
+      tier: null,
+      availability: null,
+      quality_score: null,
+      on_time_rate: null,
+      tasks_completed: 0,
+      open_tasks: open.get(r.id) ?? 0,
+      nda_signed: false,
+      skills: [],
+      last_login_at: r.last_login_at,
+      created_at: r.created_at,
+      suitability: { rank: skip + i + 1, warnings: [] as string[] },
+    })),
+    rows.length,
+    query,
+    url,
+  );
+}
+
+function suitableFor(task: MatchingTask): Prisma.usersWhereInput {
   const request = task.service_requests;
   const side = TASK_LANGUAGE_SIDE[task.task_type as TaskType];
   const languages = [
@@ -114,6 +161,7 @@ function toLinguist(row: LinguistRow, openTasks: number) {
     email: row.email,
     phone: row.phone,
     status: row.status,
+    candidate_type: 'linguist' as const,
     tier: profile?.tier ?? null,
     availability: profile?.availability ?? null,
     quality_score: profile ? profile.quality_score.toFixed(2) : null,
@@ -161,7 +209,9 @@ const skillKey = (s: { service_id: string; language_id: string }) =>
 
 export const adminLinguistsService = {
   async list(scope: Scope, query: ListLinguistsQuery, url: string) {
-    const suitable = query.suitable_for_task ? await suitableFor(query.suitable_for_task) : null;
+    const task = query.suitable_for_task ? await matchingTask(query.suitable_for_task) : null;
+    if (task && isStaffTaskType(task.task_type)) return staffCandidatesPage(query, url);
+    const suitable = task ? suitableFor(task) : null;
     const contains = query.q ? { contains: query.q, mode: 'insensitive' as const } : undefined;
     const skill =
       query.service || query.language

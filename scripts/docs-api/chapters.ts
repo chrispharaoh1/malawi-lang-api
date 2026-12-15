@@ -285,6 +285,13 @@ export const UI_NOTES: UiNote[] = [
     screen: 'file list download and media player',
     notes: 'Open the returned short-lived URL straight away; do not store it.',
   },
+  {
+    match: /^\w+ \/files\/\{fileId\}\/waveform$/,
+    screen: 'subtitle and transcript editors (waveform under the player)',
+    related: ['GET /files/{fileId}/stream', 'GET /work/tasks/{taskId}/subtitles'],
+    notes:
+      'status "pending": ask again later (the analyse-media job runs after the upload); "unavailable": draw no waveform, the editor still works. When "ready", fetch waveform.url straight away (short-lived): BBC audiowaveform JSON v2, data = [min0, max0, min1, max1, ...] as 8-bit values, samples_per_second pairs per second.',
+  },
   { match: /^\w+ \/files/, screen: 'client project detail (files tab)' },
   {
     match: /^\w+ \/quotes/,

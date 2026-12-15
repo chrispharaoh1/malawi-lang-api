@@ -14,6 +14,13 @@ async function cachedValue(key: string): Promise<unknown> {
   return value;
 }
 
+/** A pay rate setting value as a decimal string (at most 4 decimals), else null. */
+function rateOf(value: unknown): string | null {
+  if (typeof value !== 'number' && typeof value !== 'string') return null;
+  const text = String(value).trim();
+  return /^\d{1,10}(\.\d{1,4})?$/.test(text) ? text : null;
+}
+
 const GIB = 1024 ** 3;
 export const DEFAULT_MAX_FILE_SIZE_GB = 5;
 
@@ -157,10 +164,33 @@ export const settingsService = {
    * "pay.default_rate.<service_code>" (a number, at most 4 decimals); null when not set.
    */
   async defaultPayRate(serviceCode: string): Promise<string | null> {
-    const value = await cachedValue(`pay.default_rate.${serviceCode}`);
-    if (typeof value !== 'number' && typeof value !== 'string') return null;
-    const text = String(value).trim();
-    return /^\d{1,10}(\.\d{1,4})?$/.test(text) ? text : null;
+    return rateOf(await cachedValue(`pay.default_rate.${serviceCode}`));
+  },
+
+  /**
+   * Default pay rate for one task type of a service: "pay.task_rates.<service_code>"
+   * ({ task_type: rate }), else "pay.default_rate.<service_code>". `source` names the
+   * setting the rate came from (null when neither is set).
+   */
+  async taskPayRate(
+    serviceCode: string,
+    taskType: string,
+  ): Promise<{ rate: string | null; source: string | null }> {
+    const perType = await cachedValue(`pay.task_rates.${serviceCode}`);
+    if (perType && typeof perType === 'object' && !Array.isArray(perType)) {
+      const rate = rateOf((perType as Record<string, unknown>)[taskType]);
+      if (rate !== null) return { rate, source: `pay.task_rates.${serviceCode}` };
+    }
+    const rate = await this.defaultPayRate(serviceCode);
+    return { rate, source: rate === null ? null : `pay.default_rate.${serviceCode}` };
+  },
+
+  /**
+   * Whether linguist tasks wait for unfinished earlier staff steps (intake check, quality
+   * review), from "tasks.wait_for_staff_steps" (default true).
+   */
+  async waitForStaffSteps(): Promise<boolean> {
+    return (await cachedValue('tasks.wait_for_staff_steps')) !== false;
   },
 
   /**

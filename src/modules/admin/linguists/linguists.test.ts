@@ -171,18 +171,21 @@ describe('suitable_for_task', () => {
     expect(assigned.status, JSON.stringify(assigned.body)).toBe(200);
   });
 
-  it('rejects staff-only tasks, unknown tasks and a bad id', async () => {
+  it('gives staff for staff-only tasks; rejects unknown tasks and a bad id', async () => {
     const client = await newClient();
     const { requestId } = await queuedRequest(client.id, 'transcription');
     const intake = await prisma.tasks.create({
       data: { service_request_id: requestId, task_type: 'intake_check' },
       select: { id: true },
     });
-    expectError(
-      await adminGet(viewer, `/linguists?suitable_for_task=${intake.id}`),
-      400,
-      'VALIDATION_ERROR',
-    );
+    // A staff step is suggested to staff (Prompt B4), not refused as VALIDATION_ERROR.
+    const staff = await adminGet(viewer, `/linguists?suitable_for_task=${intake.id}`);
+    expect(staff.status).toBe(200);
+    expect(
+      (staff.body.results as { candidate_type: string }[]).every(
+        (c) => c.candidate_type === 'staff',
+      ),
+    ).toBe(true);
     expectError(
       await adminGet(viewer, '/linguists?suitable_for_task=00000000-0000-4000-8000-000000000000'),
       404,

@@ -9,6 +9,31 @@ import { effectiveScope } from '../services/permission.service.js';
  * Sets req.permissionScope to the scope that applies (all, team, own or org), with the
  * client-without-organisation rule already applied.
  */
+/**
+ * Like requirePermission, for routes where any of several permissions lets the caller in (the
+ * service then checks what each one allows). req.permissionScope is the scope of the first
+ * permission held, in the order given. 403 names the first permission.
+ */
+export function requireAnyPermission(...permissions: PermissionCode[]): RequestHandler {
+  return (req, _res, next) => {
+    if (!req.user) throw new UnauthorizedError('Authentication is required');
+    for (const permission of permissions) {
+      const scope = effectiveScope(req.user, permission);
+      if (scope) {
+        req.permissionScope = scope;
+        next();
+        return;
+      }
+    }
+    throw new AppError(
+      403,
+      'PERMISSION_DENIED',
+      `You need the "${permissions[0]}" permission to do this`,
+      { permission: permissions[0], any_of: permissions },
+    );
+  };
+}
+
 export function requirePermission(permission: PermissionCode): RequestHandler {
   return (req, _res, next) => {
     if (!req.user) throw new UnauthorizedError('Authentication is required');

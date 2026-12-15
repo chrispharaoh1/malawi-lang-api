@@ -160,6 +160,23 @@ export const workRepository = {
     });
   },
 
+  /** siblings for several requests at once (task lists). */
+  siblingsOf(requestIds: readonly string[], db: Db = prisma) {
+    if (!requestIds.length) return Promise.resolve([]);
+    return db.tasks.findMany({
+      where: { service_request_id: { in: [...new Set(requestIds)] } },
+      orderBy: [{ sequence: 'asc' }, { created_at: 'asc' }],
+      select: {
+        id: true,
+        reference: true,
+        service_request_id: true,
+        task_type: true,
+        sequence: true,
+        status: true,
+      },
+    });
+  },
+
   /** Locks the request row so two first starts cannot both move it. */
   async lockRequest(tx: Tx, requestId: string): Promise<{ status: string; project_id: string }> {
     const rows = await tx.$queryRaw<{ status: string; project_id: string }[]>`

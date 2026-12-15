@@ -215,7 +215,10 @@ export const transcriptsRepository = {
         service_requests: {
           select: {
             ...transcriptSelect.service_requests.select,
-            tasks: { where: ownTranscriptTasks(userId), select: { id: true, status: true } },
+            tasks: {
+              where: ownTranscriptTasks(userId),
+              select: { id: true, status: true, sequence: true },
+            },
           },
         },
       },

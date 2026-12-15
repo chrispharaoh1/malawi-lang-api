@@ -56,39 +56,39 @@ the admin pricing screens once they exist).
 | timestamps (label) | Timestamps | Nthawi|
 | timestamps: none | No timestamps | Popanda nthawi|
 | timestamps: 30s | Every 30 seconds | Pa masekandi 30 aliwonse |
-| verbatim (label) | Verbatim (keep every um, ah and repetition) |  |
-| output_format (label) | Output format | |
-| output_format: docx | Word (.docx) | |
-| output_format: txt | Plain text (.txt) | |
-| output_format: pdf | PDF | |
+| verbatim (label) | Verbatim (keep every um, ah and repetition) | Vebatimu |
+| output_format (label) | Output format |Fomati ya zotsatira|
+| output_format: docx | Word (.docx) | Word |
+| output_format: txt | Plain text (.txt) | Mawu chabe |
+| output_format: pdf | PDF | PDF |
 
 ### Translation
 
 | Field / choice | English | Chichewa |
 |---|---|---|
-| document_type (label) | Document type | |
-| document_type: general | General | |
-| document_type: legal | Legal | |
-| document_type: medical | Medical or health | |
-| document_type: technical | Technical | |
-| document_type: marketing | Marketing | |
-| document_type: academic | Academic | |
-| keep_formatting (label) | Keep the original layout and formatting | |
-| difficulty (label) | Text difficulty | |
-| difficulty: normal | Standard text | |
-| difficulty: difficult | Specialist or hard to read | |
-| difficulty (help) | Specialist or hard-to-read text costs more. | |
+| document_type (label) | Document type | Mtundu wa chikalata |
+| document_type: general | General |Mawu wamba |
+| document_type: legal | Legal |Zamalamulo |
+| document_type: medical | Medical or health | za umoyo|
+| document_type: technical | Technical | Mawu a ukadaulo|
+| document_type: marketing | Marketing | Zokhudza malonda ndi kutsatsa |
+| document_type: academic | Academic | Zamaphunziro |
+| keep_formatting (label) | Keep the original layout and formatting | Musasinthe maonekedwe ake |
+| difficulty (label) | Text difficulty | Mavutidwe a mawu |
+| difficulty: normal | Standard text | Mawu a chikatikati |
+| difficulty: difficult | Specialist or hard to read | Apaderadera kapena ovuta kuwerenga  |
+| difficulty (help) | Specialist or hard-to-read text costs more. | Mawu apaderadera kapena ovuta kunva amakhala odulirako|
 
 ### Subtitling
 
 | Field / choice | English | Chichewa |
 |---|---|---|
-| subtitle_format (label) | Subtitle format | |
-| subtitle_format: srt | SubRip (.srt) | |
-| subtitle_format: vtt | WebVTT (.vtt) | |
-| subtitle_format: burned_in | Burned into the video | |
+| subtitle_format (label) | Subtitle format | Subtitle format |
+| subtitle_format: srt | SubRip (.srt) | .srt |
+| subtitle_format: vtt | WebVTT (.vtt) | .vtt |
+| subtitle_format: burned_in | Burned into the video | Oikidwilatu pamodzi ndi kanema |
 | caption_type (label) | Captions | |
-| caption_type: subtitles | Subtitles (speech only) | |
+| caption_type: subtitles | Subtitles (speech only) | Su|
 | caption_type: closed_captions | Closed captions (speech and sounds) | |
 | caption_type (help) | The caption language is the target language you choose. | |
 
@@ -96,9 +96,9 @@ the admin pricing screens once they exist).
 
 | Field / choice | English | Chichewa |
 |---|---|---|
-| voice_gender (label) | Voice | |
-| voice_gender: female | Female | |
-| voice_gender: male | Male | |
+| voice_gender (label) | Voice | Mawu|
+| voice_gender: female | Female | Mkazi|
+| voice_gender: male | Male | Mamuna |
 | voice_gender: any | No preference | |
 | tone (label) | Tone | |
 | tone: conversational | Conversational | |
@@ -418,3 +418,26 @@ API messages (error `message` texts):
   "PayPal takes USD invoices only"
 - FILES_PENDING_SCAN: "Some files are still being checked for viruses. Please try again in a
   few minutes."
+
+## Prompt B4: task order and workflow (linguist workspace)
+
+Where: `src/config/pipelines.ts` (`TASK_TYPE_LABELS`, the `ny` values) and
+`src/services/task-blocking.ts` (the hint sentence). Shown to linguists in their task list and
+task detail (`blocked_by[].title`, `unblock_hint`) and in the TASK_BLOCKED message of the
+editors.
+
+| Key | English | Chichewa |
+|---|---|---|
+| intake_check | Intake check | |
+| transcribe | Transcription | |
+| translate | Translation | |
+| proofread | Proofreading | |
+| subtitle_timing | Subtitle timing | |
+| script_check | Script check | |
+| record | Recording | |
+| edit_audio | Audio editing | |
+| qa_review | Quality review | |
+| deliver | Delivery | |
+| hint | Waiting for: {{steps}} | |
+| staff step marker | {{step}} (staff) | |
+| TASK_BLOCKED message | This task cannot be edited yet. Waiting for: {{steps}}. | |

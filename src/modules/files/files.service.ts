@@ -4,6 +4,11 @@ import type { AuthUser } from '../../common/types.js';
 import { env } from '../../config/env.js';
 import type { Scope } from '../../config/permissions.js';
 import { extensionOf } from '../../config/file-types.js';
+import {
+  WAVEFORM_DECODE_RATE,
+  WAVEFORM_PAIRS_PER_SECOND,
+  waveformKey,
+} from '../../lib/media-waveform.js';
 import { displayFileName, storage } from '../../lib/storage.js';
 import { auditService, type AuditContext } from '../../services/audit.service.js';
 import { canAccessFile, type FileAction } from '../../services/file-access.service.js';
@@ -15,7 +20,21 @@ import type {
   ListProjectFilesQuery,
   RenameFileBody,
   SignedUrlResponse,
+  WaveformResponse,
 } from './files.schema.js';
+
+const MEDIA_TYPE = /^(audio|video)\//;
+
+/** quality_flags.waveform written by the analyse-media job (services/file-processing). */
+function waveformFlag(
+  flags: unknown,
+): { status?: unknown; reason?: unknown; [k: string]: unknown } | null {
+  if (!flags || typeof flags !== 'object' || Array.isArray(flags)) return null;
+  const value = (flags as Record<string, unknown>).waveform;
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
 
 /** The file if the user may do `action` with it; otherwise 404 (never reveal hidden files). */
 async function loadFile(user: AuthUser, fileId: string, action: FileAction): Promise<FileRow> {
@@ -152,6 +171,57 @@ export const filesService = {
       expires_in: expiresIn,
       expires_at: new Date(Date.now() + expiresIn * 1000).toISOString(),
       file_name: file.original_name,
+    };
+  },
+
+  /**
+   * GET /files/{id}/waveform: the waveform peaks of an audio or video file, with the access
+   * rules of its download. Never an error for a visible file: status "ready" with a
+   * short-lived signed URL of the peaks JSON (format in src/lib/media-waveform.ts), "pending"
+   * while the upload or the analyse-media job has not finished, or "unavailable" with a
+   * reason (not_media, file_infected, ffmpeg_missing, no_audio, decode_failed, missing).
+   * Not written to the audit log: the peaks are derived data, not the file.
+   */
+  async waveform(user: AuthUser, fileId: string): Promise<WaveformResponse> {
+    const file = await loadFile(user, fileId, 'download');
+    const answer = (
+      status: WaveformResponse['status'],
+      reason: string | null,
+    ): WaveformResponse => ({ file_id: file.id, status, reason, waveform: null });
+    if (!MEDIA_TYPE.test(file.mime_type)) return answer('unavailable', 'not_media');
+    if (file.scan_status === 'infected') return answer('unavailable', 'file_infected');
+    if (file.upload_status !== 'complete') return answer('pending', 'upload_incomplete');
+    const flag = waveformFlag(file.quality_flags);
+    if (!flag) return answer('pending', 'processing');
+    if (flag.status !== 'ready') {
+      return answer('unavailable', typeof flag.reason === 'string' ? flag.reason : 'unknown');
+    }
+    const key = waveformKey(file.id);
+    if (!(await storage().headObject(key))) return answer('unavailable', 'missing');
+    const expiresIn = env.SIGNED_URL_TTL_SECONDS;
+    const url = await storage().signDownloadUrl(key, {
+      expiresIn,
+      disposition: 'inline',
+      contentType: 'application/json',
+      filename: 'waveform.json',
+    });
+    return {
+      file_id: file.id,
+      status: 'ready',
+      reason: null,
+      waveform: {
+        format: 'audiowaveform-json-v2',
+        channels: 1,
+        bits: 8,
+        sample_rate: WAVEFORM_DECODE_RATE,
+        samples_per_pixel: WAVEFORM_DECODE_RATE / WAVEFORM_PAIRS_PER_SECOND,
+        samples_per_second: Number(flag.samples_per_second) || WAVEFORM_PAIRS_PER_SECOND,
+        length: Number(flag.length) || 0,
+        duration_ms: Number(flag.duration_ms) || 0,
+        url,
+        expires_in: expiresIn,
+        expires_at: new Date(Date.now() + expiresIn * 1000).toISOString(),
+      },
     };
   },
 };

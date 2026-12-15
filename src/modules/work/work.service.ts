@@ -7,12 +7,16 @@ import type { AuthUser } from '../../common/types.js';
 import { usesTranscriptEditor } from '../../config/transcripts.js';
 import { auditService, type AuditContext } from '../../services/audit.service.js';
 import { notificationService } from '../../services/notification.service.js';
+import { settingsService } from '../../services/settings.service.js';
 import {
   canTransitionTask,
   changeStatus,
   isTaskReady,
   recordStatusHistory,
+  taskBlockers,
 } from '../../services/status-machine.js';
+import { blockState, byRequest, type BlockState } from '../../services/task-blocking.js';
+import type { Language } from '../../middleware/language.js';
 import { filesService } from '../files/files.service.js';
 import { formatQuantity, formatUnitPrice } from '../invoices/invoices.mapper.js';
 import { checkTrack } from './subtitle-checks.js';
@@ -43,7 +47,7 @@ function malawiToday(now = new Date()): { start: Date; end: Date } {
 
 const languageOf = (l: { code: string; name: string } | null) => l;
 
-function toWorkTask(row: WorkTaskRow) {
+function toWorkTask(row: WorkTaskRow, block: BlockState) {
   const request = row.service_requests;
   return {
     id: row.id,
@@ -51,6 +55,7 @@ function toWorkTask(row: WorkTaskRow) {
     task_type: row.task_type,
     sequence: row.sequence,
     status: row.status,
+    ...block,
     due_at: row.due_at,
     is_overdue:
       row.due_at !== null &&
@@ -90,16 +95,36 @@ function toWorkTask(row: WorkTaskRow) {
 
 type Sibling = Awaited<ReturnType<typeof repo.siblings>>[number];
 
-function readiness(row: WorkTaskRow, siblings: readonly Sibling[]) {
-  const waiting = siblings.filter(
-    (t) =>
-      t.id !== row.id &&
-      t.sequence < row.sequence &&
-      t.status !== 'cancelled' &&
-      t.status !== 'approved',
+/**
+ * toWorkTask for several rows, with blocked / blocked_by / unblock_hint ("Waiting for:
+ * Intake check (staff)"), following the setting tasks.wait_for_staff_steps.
+ */
+async function withBlocks(rows: readonly WorkTaskRow[], language: Language = 'en') {
+  const [siblings, waitForStaffSteps] = await Promise.all([
+    repo.siblingsOf(rows.map((r) => r.service_requests.id)),
+    settingsService.waitForStaffSteps(),
+  ]);
+  const grouped = byRequest(siblings);
+  return rows.map((row) =>
+    toWorkTask(
+      row,
+      blockState(row, grouped.get(row.service_requests.id) ?? [], {
+        waitForStaffSteps,
+        audience: 'linguist',
+        language,
+      }),
+    ),
   );
+}
+
+const oneTask = async (row: WorkTaskRow, language: Language = 'en') =>
+  (await withBlocks([row], language))[0];
+
+/** Earlier steps not finished yet (staff steps left out when the setting says so). */
+function readiness(row: WorkTaskRow, siblings: readonly Sibling[], waitForStaffSteps: boolean) {
+  const waiting = taskBlockers(row, siblings, { waitForStaffSteps });
   return {
-    ready: isTaskReady({ id: row.id, sequence: row.sequence }, siblings),
+    ready: isTaskReady({ id: row.id, sequence: row.sequence }, siblings, { waitForStaffSteps }),
     waiting_for: waiting.map((t) => ({
       reference: t.reference,
       task_type: t.task_type,
@@ -193,7 +218,7 @@ export const workService = {
       overdue,
       awaiting_review: awaitingReview,
       returned,
-      next_tasks: next.map(toWorkTask),
+      next_tasks: await withBlocks(next),
       // TODO(phase-2): earnings from task pay and payouts (GET /work/earnings/summary).
       earnings: { this_month: '0.00', pending: '0.00', currency: 'MWK', available: false },
       quality_score:
@@ -202,7 +227,7 @@ export const workService = {
     };
   },
 
-  async list(user: AuthUser, query: ListWorkTasksQuery, url: string) {
+  async list(user: AuthUser, query: ListWorkTasksQuery, url: string, language: Language = 'en') {
     const now = new Date();
     const today = malawiToday(now);
     const due: Prisma.tasksWhereInput | null =
@@ -241,15 +266,21 @@ export const workService = {
           : o,
     );
     const { rows, count } = await repo.list({ where, orderBy, ...pageArgs(query) });
-    return buildPage(rows.map(toWorkTask), count, query, url);
+    return buildPage(await withBlocks(rows, language), count, query, url);
   },
 
-  async get(user: AuthUser, taskId: string) {
+  async get(user: AuthUser, taskId: string, language: Language = 'en') {
     const row = await loadOwn(user, taskId);
-    const siblings = await repo.siblings(row.service_requests.id);
+    const [siblings, waitForStaffSteps] = await Promise.all([
+      repo.siblings(row.service_requests.id),
+      settingsService.waitForStaffSteps(),
+    ]);
     const request = row.service_requests;
     return {
-      ...toWorkTask(row),
+      ...toWorkTask(
+        row,
+        blockState(row, siblings, { waitForStaffSteps, audience: 'linguist', language }),
+      ),
       instructions: row.instructions,
       brief: {
         instructions: row.instructions,
@@ -258,7 +289,7 @@ export const workService = {
       },
       files: request.files ? [fileSummary(request.files)] : [],
       deadline: { task_due_at: row.due_at, request_due_at: request.due_at },
-      readiness: readiness(row, siblings),
+      readiness: readiness(row, siblings, waitForStaffSteps),
       has_transcript: hasTranscript(row),
       has_subtitles: hasSubtitles(row),
     };
@@ -274,6 +305,7 @@ export const workService = {
       throw invalidMove(row, 'in_progress');
     }
     const request = row.service_requests;
+    const waitForStaffSteps = await settingsService.waitForStaffSteps();
     const result = await repo.transaction(async (tx) => {
       const locked = await repo.lockRequest(tx, request.id);
       if (!WORKABLE_REQUEST_STATUSES.includes(locked.status)) {
@@ -282,13 +314,18 @@ export const workService = {
         });
       }
       const siblings = await repo.siblings(request.id, tx);
-      const ready = readiness(row, siblings);
+      const ready = readiness(row, siblings, waitForStaffSteps);
       if (!ready.ready) {
+        const state = blockState(row, siblings, { waitForStaffSteps, audience: 'linguist' });
         throw new AppError(
           409,
           'TASK_NOT_READY',
           'Earlier steps of this order must be approved before you can start',
-          { waiting_for: ready.waiting_for },
+          {
+            waiting_for: ready.waiting_for,
+            blocked_by: state.blocked_by,
+            unblock_hint: state.unblock_hint,
+          },
         );
       }
       const now = new Date();
@@ -335,7 +372,7 @@ export const workService = {
       return { firstStart, updated: (await repo.findOwn(user.id, row.id, tx))! };
     });
     if (result.firstStart) notificationService.notifyWorkStarted({ requestId: request.id });
-    return toWorkTask(result.updated);
+    return oneTask(result.updated);
   },
 
   /**
@@ -407,7 +444,7 @@ export const workService = {
       return (await repo.findOwn(user.id, row.id, tx))!;
     });
     notificationService.notifyTaskSubmitted({ taskId: row.id, linguistId: user.id });
-    return { ...toWorkTask(updated), warnings };
+    return { ...(await oneTask(updated)), warnings };
   },
 
   /** Short-lived signed URLs through the file service (access rules and audit included). */

@@ -79,7 +79,7 @@ export type AdminListDashboardAlertsResponse = {
       /** format: uuid */
       id: string;
       reference: string;
-      /** values seen: submitted */
+      /** values seen: queued, submitted */
       status: string;
       /** values seen: normal */
       priority: string;
@@ -1366,7 +1366,7 @@ export type AdminListRequestsItem = {
   /** format: uuid */
   id: string;
   reference: string;
-  /** values seen: awaiting_payment, queued, quote_sent, submitted */
+  /** values seen: awaiting_payment, delivered, queued, quote_sent, submitted */
   status: string;
   /** values seen: normal, urgent */
   priority: string;
@@ -1394,7 +1394,7 @@ export type AdminListRequestsItem = {
     id: string;
     reference: string;
     title: string;
-    /** values seen: completed, draft, queued, quote_sent, submitted */
+    /** values seen: awaiting_payment, completed, draft, in_progress, queued, quote_sent, submitted */
     status: string;
   };
   client: {
@@ -1876,10 +1876,25 @@ export type AdminCreateRequestGenerateTaskResponse = {
     reference: string;
     /** values seen: deliver, edit_audio, intake_check, proofread, qa_review, record, script_check, subtitle_timing, transcribe, translate */
     task_type: string;
+    title: string;
     staff_only: boolean;
     sequence: number;
     /** values seen: queued */
     status: string;
+    blocked: boolean;
+    blocked_by: {
+      /** format: uuid */
+      task_id: string;
+      task_number: string;
+      title: string;
+      /** values seen: edit_audio, intake_check, proofread, qa_review, record, script_check, subtitle_timing, transcribe, translate */
+      task_type: string;
+      staff_step: boolean;
+      /** values seen: queued */
+      status: string;
+      assignee: null;
+    }[];
+    unblock_hint: null | string;
     due_at: null | string;
     is_overdue: boolean;
     assignee: null;
@@ -1893,6 +1908,7 @@ export type AdminCreateRequestGenerateTaskResponse = {
       amount: null;
       /** values seen: MWK */
       currency: string;
+      rate_missing: boolean;
     };
     request: {
       /** format: uuid */
@@ -2102,10 +2118,25 @@ export type AdminCreateRequestTaskResponse = {
   reference: string;
   /** values seen: proofread */
   task_type: string;
+  title: string;
   staff_only: boolean;
   sequence: number;
   /** values seen: queued */
   status: string;
+  blocked: boolean;
+  blocked_by: {
+    /** format: uuid */
+    task_id: string;
+    task_number: string;
+    title: string;
+    /** values seen: deliver, intake_check, proofread, qa_review, transcribe */
+    task_type: string;
+    staff_step: boolean;
+    /** values seen: queued */
+    status: string;
+    assignee: null;
+  }[];
+  unblock_hint: string;
   /** format: date-time */
   due_at: string;
   is_overdue: boolean;
@@ -2121,6 +2152,7 @@ export type AdminCreateRequestTaskResponse = {
     amount: null;
     /** values seen: MWK */
     currency: string;
+    rate_missing: boolean;
   };
   request: {
     /** format: uuid */

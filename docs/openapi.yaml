@@ -1924,6 +1924,29 @@ paths:
         required: true
         schema:
           type: string
+  /files/{fileId}/waveform:
+    get:
+      summary: Waveform peaks of an audio or video file for the editors
+      description: 'Never an error for a file the caller may see. status ready: waveform { format: audiowaveform-json-v2, channels, bits, sample_rate, samples_per_pixel, samples_per_second, length, duration_ms, url, expires_in, expires_at }, url being a short-lived link to the peaks JSON (BBC audiowaveform v2: data = [min0, max0, min1, max1, ...], 8-bit). status pending (reason upload_incomplete or processing) or unavailable (not_media, file_infected, ffmpeg_missing, no_audio, decode_failed, missing) with waveform null.'
+      tags:
+      - Client Portal
+      x-access: Any user (access checked)
+      x-phase: 1
+      responses:
+        '200':
+          description: Success
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+      parameters:
+      - name: fileId
+        in: path
+        required: true
+        schema:
+          type: string
   /services/{code}/options-schema:
     get:
       summary: Fields the wizard shows for a service
@@ -4366,6 +4389,7 @@ paths:
   /admin/tasks:
     get:
       summary: List tasks
+      description: 'Each task has title, blocked, blocked_by [{ task_id, task_number, title, task_type, staff_step, status, assignee }] and unblock_hint (e.g. "Complete or reassign TSK-0010 (Intake check)"): the earlier steps a queued task waits for (setting tasks.wait_for_staff_steps). pay.rate_missing is true for a linguist task without a rate.'
       tags:
       - Admin and Staff Portal
       x-access: tasks:view
@@ -4404,6 +4428,7 @@ paths:
   /admin/tasks/{taskId}:
     get:
       summary: Task detail
+      description: 'Also blocked, blocked_by and unblock_hint, as in the list.'
       tags:
       - Admin and Staff Portal
       x-access: tasks:view
@@ -4425,6 +4450,7 @@ paths:
           type: string
     patch:
       summary: Edit deadline, instructions, rate
+      description: 'Fields due_at, instructions, pay_rate, pay_unit and currency (MWK or USD). Answers the updated task; pay_amount = pay_rate x request quantity.'
       tags:
       - Admin and Staff Portal
       x-access: tasks:edit
@@ -4500,8 +4526,7 @@ paths:
   /admin/tasks/{taskId}/assign:
     post:
       summary: Assign to a linguist
-      description: 'A person who cannot take the task gives 409: ASSIGNEE_NOT_ELIGIBLE
-        (details.reason), LINGUIST_UNAVAILABLE or NDA_REQUIRED.'
+      description: 'A person who cannot take the task gives 409: ASSIGNEE_NOT_ELIGIBLE (details.reason), LINGUIST_UNAVAILABLE or NDA_REQUIRED. Staff steps go to active staff with tasks:work or tasks:view. Assigned is always 200 with warnings [{ code, message, fix?, settings? }]: NO_PAY_RATE has fix { method: PATCH, path: /admin/tasks/{id}, field: pay_rate } and settings [pay.task_rates.<service>, pay.default_rate.<service>]; LINGUIST_BUSY.'
       tags:
       - Admin and Staff Portal
       x-access: tasks:assign
@@ -4531,8 +4556,7 @@ paths:
   /admin/tasks/{taskId}/reassign:
     post:
       summary: Reassign with a reason
-      description: 'A person who cannot take the task gives 409: ASSIGNEE_NOT_ELIGIBLE
-        (details.reason), LINGUIST_UNAVAILABLE or NDA_REQUIRED.'
+      description: 'A person who cannot take the task gives 409: ASSIGNEE_NOT_ELIGIBLE (details.reason), LINGUIST_UNAVAILABLE or NDA_REQUIRED. Warnings as for assign.'
       tags:
       - Admin and Staff Portal
       x-access: tasks:assign
@@ -4562,9 +4586,10 @@ paths:
   /admin/tasks/{taskId}/status:
     post:
       summary: Change status
+      description: 'to: approved, returned, cancelled or skipped. Staff steps are completed with approved from queued or in progress; skipped (reason required) is for intake_check and deliver only, recorded as approved with "Skipped: <reason>" and audit task.skip (409 SKIP_NOT_ALLOWED otherwise). Answers the task with unblocked [{ task_id, task_number, title, task_type, status, assignee }] and warnings (NO_PAY_RATE when a linguist task without a rate is approved). With tasks:work only, the assignee of a staff step may complete it (approved); anything else is 403.'
       tags:
       - Admin and Staff Portal
-      x-access: tasks:edit
+      x-access: tasks:edit, or tasks:work for the staff member a staff step is assigned to (complete only)
       x-phase: 1
       responses:
         '200':
@@ -5286,10 +5311,7 @@ paths:
   /admin/linguists:
     get:
       summary: List linguists with skills and performance
-      description: 'suitable_for_task={taskId}: only linguists the task could be assigned
-        to (skill for the service in the needed language, not away, NDA for confidential
-        projects), ranked available before busy, then fewest open tasks; each item gets
-        suitability { rank, warnings }. sort is ignored then.'
+      description: 'suitable_for_task={taskId}: only linguists the task could be assigned to (skill for the service in the needed language, not away, NDA for confidential projects), ranked available before busy, then fewest open tasks; each item gets suitability { rank, warnings }. sort is ignored then. For a staff step (intake_check, qa_review, deliver) the candidates are active staff with tasks:work or tasks:view (candidate_type staff, roles), ranked by fewest open tasks; q searches name and email; linguist filters are ignored. Every item has candidate_type linguist or staff.'
       tags:
       - Admin and Staff Portal
       x-access: users:view
@@ -12889,7 +12911,7 @@ paths:
         - "Linguist Workspace"
       x-access: "Linguist"
       x-phase: 1
-      description: "Tasks assigned to me (staff-only steps and cancelled tasks are never shown). Filters: status (comma list), service (code), due (today, overdue, week), q (task or request reference, project title). Sort: due_at (default, empty last) or created_at, prefix - for descending."
+      description: "Tasks assigned to me (staff-only steps and cancelled tasks are never shown). Filters: status (comma list), service (code), due (today, overdue, week), q (task or request reference, project title). Sort: due_at (default, empty last) or created_at, prefix - for descending. Each task has blocked, blocked_by and unblock_hint (e.g. \"Waiting for: Intake check (staff)\"); assignee is null for linguists."
       parameters:
         - name: "status"
           in: "query"
@@ -12944,7 +12966,7 @@ paths:
         - "Linguist Workspace"
       x-access: "Linguist"
       x-phase: 1
-      description: "Task with brief (instructions, client notes, order options), files (metadata; links from /files), deadline, readiness { ready, waiting_for: earlier steps not yet approved } and has_transcript."
+      description: "Task with brief (instructions, client notes, order options), files (metadata; links from /files), deadline, readiness { ready, waiting_for: earlier steps not yet approved } and has_transcript. Also blocked, blocked_by and unblock_hint, as in the list."
       parameters:
         - name: "taskId"
           in: "path"
@@ -13026,7 +13048,7 @@ paths:
         - "Linguist Workspace"
       x-access: "Linguist"
       x-phase: 1
-      description: "Starts a queued or returned task when every earlier step is approved. The first start of an order moves the request (and the project, if queued) to in_progress as a system change and tells the client (event work_started). A returned task keeps its first started_at. Writes status_history and audit task.start. Body: none (empty object)."
+      description: "Starts a queued or returned task when every earlier step is approved. The first start of an order moves the request (and the project, if queued) to in_progress as a system change and tells the client (event work_started). A returned task keeps its first started_at. Writes status_history and audit task.start. Body: none (empty object). While an earlier step is unfinished, 409 TASK_NOT_READY details also carry blocked_by and unblock_hint."
       parameters:
         - name: "taskId"
           in: "path"
@@ -13532,7 +13554,7 @@ paths:
         - "Linguist Workspace"
       x-access: "Linguist"
       x-phase: 1
-      description: "Auto-save: the whole segment list in order, in one transaction. Segments with an id are updated, without one are added, existing segments left out are deleted; seq is stored as 1..n (when seq is given on every segment it sets the order and must be unique). base_version is the transcript's updated_at from the last GET or save: the row is locked and compared to the millisecond; a different value gives 409 VERSION_CONFLICT with details.current (the server state). Checks: start_ms < end_ms, text up to 5000 characters, at most 2000 segments, no overlap over 50 ms, speakers and segment ids of this transcript. Recomputes word_count and average_confidence; edited_by is set on changed segments. Response: Transcript state: { transcript (with base_version), editable, speakers, segments ordered by seq }. plus saved { updated, inserted, deleted }."
+      description: "Auto-save: the whole segment list in order, in one transaction. Segments with an id are updated, without one are added, existing segments left out are deleted; seq is stored as 1..n (when seq is given on every segment it sets the order and must be unique). base_version is the transcript's updated_at from the last GET or save: the row is locked and compared to the millisecond; a different value gives 409 VERSION_CONFLICT with details.current (the server state). Checks: start_ms < end_ms, text up to 5000 characters, at most 2000 segments, no overlap over 50 ms, speakers and segment ids of this transcript. Recomputes word_count and average_confidence; edited_by is set on changed segments. Response: Transcript state: { transcript (with base_version), editable, speakers, segments ordered by seq }. plus saved { updated, inserted, deleted }. Every transcript and subtitle edit answers 409 TASK_BLOCKED (details blocked_by, unblock_hint) while the task waits for an earlier step, and 409 TASK_NOT_EDITABLE when it only needs starting."
       parameters:
         - name: "transcriptId"
           in: "path"
@@ -14184,7 +14206,7 @@ paths:
         - "Linguist Workspace"
       x-access: "Linguist"
       x-phase: 1
-      description: "Auto-save: the whole cue list in one transaction. Cues with an id are updated, without one are added, cues left out are deleted. seq is optional; given on every cue it sets the order and must be exactly 1..n. base_version is the track's updated_at from the last GET or save: the row is locked (SELECT ... FOR UPDATE) and compared to the millisecond; a different value gives 409 VERSION_CONFLICT with details.current. Checks: start_ms < end_ms, text up to 500 characters, at most 3000 cues. char_count, reading_speed_cps and warnings (rule codes of that cue) are recomputed for every cue. Overlaps are allowed while editing (they block the check and submit). Rules (src/config/subtitle-rules.ts): at most 42 characters per line and 2 lines; reading speed over 20 characters per second is a warning (READING_SPEED_HIGH), over 25 blocks (READING_SPEED_TOO_HIGH); on screen 1000 to 7000 ms (TOO_SHORT, TOO_LONG); gap to the previous cue 0 or at least 80 ms (GAP_TOO_SMALL); no OVERLAP; no EMPTY_TEXT. Line breaks do not count as characters. Response: Track state: { track (with base_version, version, status, language, media_duration_ms), editable, cues ordered by seq: { id, seq, start_ms, end_ms, text, char_count, reading_speed_cps, warnings } }. plus saved { kept, inserted, deleted }."
+      description: "Auto-save: the whole cue list in one transaction. Cues with an id are updated, without one are added, cues left out are deleted. seq is optional; given on every cue it sets the order and must be exactly 1..n. base_version is the track's updated_at from the last GET or save: the row is locked (SELECT ... FOR UPDATE) and compared to the millisecond; a different value gives 409 VERSION_CONFLICT with details.current. Checks: start_ms < end_ms, text up to 500 characters, at most 3000 cues. char_count, reading_speed_cps and warnings (rule codes of that cue) are recomputed for every cue. Overlaps are allowed while editing (they block the check and submit). Rules (src/config/subtitle-rules.ts): at most 42 characters per line and 2 lines; reading speed over 20 characters per second is a warning (READING_SPEED_HIGH), over 25 blocks (READING_SPEED_TOO_HIGH); on screen 1000 to 7000 ms (TOO_SHORT, TOO_LONG); gap to the previous cue 0 or at least 80 ms (GAP_TOO_SMALL); no OVERLAP; no EMPTY_TEXT. Line breaks do not count as characters. Response: Track state: { track (with base_version, version, status, language, media_duration_ms), editable, cues ordered by seq: { id, seq, start_ms, end_ms, text, char_count, reading_speed_cps, warnings } }. plus saved { kept, inserted, deleted }. 409 TASK_BLOCKED or TASK_NOT_EDITABLE, as for transcript edits."
       parameters:
         - name: "trackId"
           in: "path"

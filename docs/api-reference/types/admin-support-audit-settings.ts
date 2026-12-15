@@ -31,7 +31,7 @@ export type AdminListAuditLogsQuery = {
  */
 export type AdminListAuditLogsItem = {
   id: string;
-  /** values seen: setting.update, t3d7de522.create, t3d7de522.secret, t3d7de522.update */
+  /** values seen: setting.update, t5ac831d4.create, t5ac831d4.secret, t5ac831d4.update */
   action: string;
   /** values seen: fixture, setting */
   entity_type: string;
@@ -64,7 +64,7 @@ export type AdminListAuditLogsResponse = Page<AdminListAuditLogsItem>;
  */
 export type AdminGetAuditLogResponse = {
   id: string;
-  /** values seen: t3d7de522.secret */
+  /** values seen: t5ac831d4.secret */
   action: string;
   /** values seen: fixture */
   entity_type: string;
@@ -568,7 +568,7 @@ export type AdminListSettingsResponse = {
   patterns: {
     key: string;
     group: string;
-    /** values seen: array, decimal */
+    /** values seen: array, decimal, object */
     type: string;
     description: string;
   }[];

@@ -22,6 +22,9 @@ export type WorkGetDashboardResponse = {
     sequence: number;
     /** values seen: queued */
     status: string;
+    blocked: boolean;
+    blocked_by: unknown[];
+    unblock_hint: null;
     /** format: date-time */
     due_at: string;
     is_overdue: boolean;
@@ -491,23 +494,37 @@ export type WorkListTasksItem = {
   /** format: uuid */
   id: string;
   reference: string;
-  /** values seen: transcribe */
+  /** values seen: proofread, subtitle_timing, transcribe */
   task_type: string;
   sequence: number;
-  /** values seen: queued, submitted */
+  /** values seen: approved, queued, submitted */
   status: string;
+  blocked: boolean;
+  blocked_by: {
+    /** format: uuid */
+    task_id: string;
+    task_number: string;
+    title: string;
+    /** values seen: intake_check, subtitle_timing, transcribe */
+    task_type: string;
+    staff_step: boolean;
+    /** values seen: queued */
+    status: string;
+    assignee: null;
+  }[];
+  unblock_hint: null | string;
   due_at: null | string;
   is_overdue: boolean;
   /** format: date-time */
   assigned_at: string;
   started_at: null;
-  submitted_at: null;
-  approved_at: null;
+  submitted_at: null | string;
+  approved_at: null | string;
   pay: {
-    unit: null;
-    rate: null;
-    amount: null;
-    /** values seen: MWK */
+    unit: null | string;
+    rate: null | string;
+    amount: null | string;
+    /** values seen: MWK, USD */
     currency: string;
   };
   request: {
@@ -523,13 +540,16 @@ export type WorkListTasksItem = {
       name: string;
     };
     quantity: string;
-    /** values seen: audio_minute */
+    /** values seen: audio_minute, video_minute */
     unit: string;
     source_language: {
       code: string;
       name: string;
     };
-    target_language: null;
+    target_language: null | {
+      code: string;
+      name: string;
+    };
   };
   project: {
     /** format: uuid */
@@ -563,6 +583,20 @@ export type WorkGetTaskResponse = {
   sequence: number;
   /** values seen: queued */
   status: string;
+  blocked: boolean;
+  blocked_by: {
+    /** format: uuid */
+    task_id: string;
+    task_number: string;
+    title: string;
+    /** values seen: intake_check, subtitle_timing, transcribe */
+    task_type: string;
+    staff_step: boolean;
+    /** values seen: queued */
+    status: string;
+    assignee: null;
+  }[];
+  unblock_hint: null | string;
   due_at: null | string;
   is_overdue: boolean;
   /** format: date-time */
@@ -731,6 +765,9 @@ export type WorkStartTaskResponse = {
   sequence: number;
   /** values seen: in_progress */
   status: string;
+  blocked: boolean;
+  blocked_by: unknown[];
+  unblock_hint: null;
   due_at: null;
   is_overdue: boolean;
   assigned_at: null | string;
@@ -795,6 +832,9 @@ export type WorkSubmitTaskResponse = {
   sequence: number;
   /** values seen: submitted */
   status: string;
+  blocked: boolean;
+  blocked_by: unknown[];
+  unblock_hint: null;
   due_at: null;
   is_overdue: boolean;
   /** format: date-time */

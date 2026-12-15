@@ -60,7 +60,7 @@ Example (recorded, ids fake, personal data replaced):
 
 ```json
 {
-  "count": 51,
+  "count": 92,
   "next": null,
   "previous": null,
   "results": [
@@ -700,8 +700,6 @@ Query parameters:
 | --- | --- | --- | --- |
 | `currency` | "MWK" \| "USD" | no |  |
 
-Example query: `?currency=MWK`
-
 #### Response
 
 Success: 200 · Content-Type: application/json
@@ -1072,8 +1070,8 @@ Example (recorded, ids fake, personal data replaced):
   "seo": {
     "title": "About"
   },
-  "published_at": "2026-12-07T03:44:52.486Z",
-  "updated_at": "2026-12-07T03:44:52.486Z",
+  "published_at": "2026-12-15T18:52:49.152Z",
+  "updated_at": "2026-12-15T18:52:49.149Z",
   "sections": [
     {
       "id": "00000000-0000-4000-8000-000000000001",
@@ -1447,7 +1445,7 @@ Example (recorded, ids fake, personal data replaced):
   "results": [
     {
       "id": "00000000-0000-4000-8000-000000000001",
-      "display_name": "Mphatso Chirwa",
+      "display_name": "Kondwani Nyirenda",
       "gender": "female",
       "age_range": null,
       "accent": "Lilongwe Chichewa",
@@ -1535,7 +1533,7 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000001",
-  "display_name": "Mphatso Chirwa",
+  "display_name": "Kondwani Nyirenda",
   "gender": "female",
   "age_range": null,
   "accent": "Lilongwe Chichewa",
@@ -1630,7 +1628,7 @@ Example (recorded, ids fake, personal data replaced):
 
 ```json
 {
-  "count": 2,
+  "count": 3,
   "next": null,
   "previous": null,
   "results": [
@@ -1718,7 +1716,7 @@ Example (recorded, ids fake, personal data replaced):
 
 ```json
 {
-  "count": 2,
+  "count": 3,
   "next": null,
   "previous": null,
   "results": [
@@ -1808,7 +1806,7 @@ Example (recorded, ids fake, personal data replaced):
 
 ```json
 {
-  "count": 2,
+  "count": 3,
   "next": null,
   "previous": null,
   "results": [
@@ -1935,7 +1933,7 @@ Query parameters:
 | `q` | string | no | max length 200 |
 | `category` | string | no | max length 30 |
 
-Example query: `?category=catf94f9e77e0`
+Example query: `?category=catce69759b8e`
 
 #### Response
 
@@ -1952,7 +1950,7 @@ Fields (inferred from recorded responses):
 | `previous` | null (only null seen) | yes | always |  |
 | `results` | object[] | no | always |  |
 | `results[].id` | string (uuid) | no | always |  |
-| `results[].category` | string | no | always | seen: catf94f9e77e0 |
+| `results[].category` | string | no | always | seen: catce69759b8e |
 | `results[].question` | string | no | always |  |
 | `results[].answer` | string | no | always |  |
 
@@ -1966,7 +1964,7 @@ Example (recorded, ids fake, personal data replaced):
   "results": [
     {
       "id": "00000000-0000-4000-8000-000000000001",
-      "category": "catf94f9e77e0",
+      "category": "catce69759b8e",
       "question": "Bwanji?",
       "answer": "Chonchi"
     }
@@ -2051,8 +2049,8 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "type": "cookies",
-  "version": "v9e7587aa2d",
-  "effective_from": "2026-12-06",
+  "version": "v8428405de3",
+  "effective_from": "2026-12-14",
   "body": "Cookie text",
   "document_url": null
 }
@@ -2131,7 +2129,7 @@ Example (recorded):
   "name": "Thoko Phiri",
   "consent_privacy": true,
   "message": "<script>alert(\"x\")</script><b>Hello</b>",
-  "email": "officer.demo@example.com",
+  "email": "client.demo@example.com",
   "subject": "Quote <i>please</i>",
   "utm": {
     "utm_source": "facebook",
@@ -2163,7 +2161,7 @@ Example (recorded, ids fake, personal data replaced):
   "id": "00000000-0000-4000-8000-000000000001",
   "enquiry_type": "contact",
   "status": "received",
-  "created_at": "2026-12-07T03:44:37.386Z"
+  "created_at": "2026-12-15T18:51:01.105Z"
 }
 ```
 
@@ -2234,11 +2232,10 @@ Example (recorded):
   "email": "officer.demo@example.com",
   "consent_privacy": true,
   "service_interest": "translation",
-  "source_language": "en",
-  "target_language": "ny",
-  "quantity": "2500",
-  "deadline": "2026-12-31",
-  "message": "Health brochure"
+  "attachment_ids": [
+    "00000000-0000-4000-8000-000000000001",
+    "00000000-0000-4000-8000-000000000002"
+  ]
 }
 ```
 
@@ -2259,10 +2256,10 @@ Example (recorded, ids fake, personal data replaced):
 
 ```json
 {
-  "id": "00000000-0000-4000-8000-000000000001",
+  "id": "00000000-0000-4000-8000-000000000003",
   "enquiry_type": "quote",
   "status": "received",
-  "created_at": "2026-12-07T03:45:55.718Z"
+  "created_at": "2026-12-15T18:54:14.743Z"
 }
 ```
 
@@ -2327,7 +2324,7 @@ Example (recorded):
 ```json
 {
   "name": "Chikondi Banda",
-  "email": "transcriber.demo@example.com",
+  "email": "client.demo@example.com",
   "consent_privacy": true,
   "voice_artist_id": "00000000-0000-4000-8000-000000000001",
   "use": "radio",
@@ -2355,7 +2352,7 @@ Example (recorded, ids fake, personal data replaced):
   "id": "00000000-0000-4000-8000-000000000002",
   "enquiry_type": "voice_audition",
   "status": "received",
-  "created_at": "2026-12-07T03:45:55.808Z"
+  "created_at": "2026-12-15T18:54:17.060Z"
 }
 ```
 
@@ -2423,7 +2420,7 @@ Example (recorded):
 ```json
 {
   "name": "Chikondi Banda",
-  "email": "orgclient.demo@example.com",
+  "email": "admin.demo@example.com",
   "consent_privacy": true,
   "message": "TV documentary narrator",
   "gender": "male",
@@ -2451,7 +2448,7 @@ Example (recorded, ids fake, personal data replaced):
   "id": "00000000-0000-4000-8000-000000000001",
   "enquiry_type": "casting",
   "status": "received",
-  "created_at": "2026-12-07T03:45:55.856Z"
+  "created_at": "2026-12-15T18:54:17.172Z"
 }
 ```
 

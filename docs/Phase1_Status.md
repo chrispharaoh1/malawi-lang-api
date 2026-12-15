@@ -1,15 +1,15 @@
 # Phase 1 backend status
 
-As of 2026-12-07 (Prompt B1, backend changes requested by the frontend; before that Prompt 16,
-webhooks, hardening and Phase 1 close-out).
+As of 2026-12-15 (Prompt B4, task assignment and workflow fixes; before that Prompt B1, backend
+changes requested by the frontend, and Prompt 16, webhooks, hardening and Phase 1 close-out).
 
 ## What exists
 
-**Endpoints.** `docs/API_Endpoints.md` lists 505 endpoints:
+**Endpoints.** `docs/API_Endpoints.md` lists 506 endpoints:
 
 | Phase | Endpoints | Registered |
 |-------|-----------|------------|
-| 1 (MVP) | 306 | 306 (0 missing) |
+| 1 (MVP) | 307 | 307 (0 missing) |
 | 2 (finance and team features) | 172 | not built |
 | 3 (AI) | 12 | not built |
 | 4 (partner API) | 15 | not built |
@@ -31,7 +31,7 @@ finance, pricing, support, tags and notes, audit, settings, integrations, CMS, v
 | Job | When | What |
 |-----|------|------|
 | send-email, send-sms, send-whatsapp | per notification | Deliveries, 5 retries with backoff |
-| analyse-media | after each upload | Checksum, duration, sample rate (ffprobe) |
+| analyse-media | after each upload | Checksum, duration, sample rate (ffprobe); waveform peaks of audio and video (ffmpeg), served by GET /files/{id}/waveform |
 | invoice-pdf | when an invoice PDF could not be stored at issue | Renders and stores it; 5 retries with backoff |
 | payment-poll | every 30 seconds | Asks providers about pending payments; expires payments past expires_at (asks the provider first, so a late success still confirms) |
 | housekeeping | hourly at :07 | Quotes expired; invoices overdue; stale uploads failed; unused public attachments removed; delivered deliverables auto-approved (`deliverables.auto_complete_at`); overdue task alerts (once per deadline, to the assignee and the assigner); sessions and one-time tokens removed 30 days after expiry, revocation or use; idempotency keys removed after 24 hours |
@@ -67,6 +67,29 @@ decline (table idempotency_keys); submit refuses unscanned files (FILES_PENDING_
 files.allow_unscanned_submit); quote request-changes; invoice project_id filter and
 payment-options; payment methods with flow, currency and fields; payment statuses cancelled and
 expired with expires_at; a PayPal provider (USD only, off until configured in settings).
+
+**Prompt B4 (task assignment and workflow).**
+
+- *Pay rates.* Assigning answers 200 with `warnings`; NO_PAY_RATE carries `fix` (PATCH
+  /admin/tasks/{id}, field pay_rate) and the settings that give a rate. Rates come from the
+  skill rate_override, then `pay.task_rates.<service>` (per task type, new), then
+  `pay.default_rate.<service>`; such rates are MWK and set the task currency to MWK. PATCH
+  takes `currency`. A linguist task without a rate can be assigned, worked and approved
+  (approval answers the same warning; `pay.rate_missing` flags it); payouts (Phase 2,
+  TODO(phase-2) in finance) must refuse tasks without a rate. Demo seed sets placeholder rates.
+- *Staff steps.* GET /admin/linguists?suitable_for_task= on a staff step lists staff with
+  tasks:work or tasks:view (candidate_type staff) instead of 400 VALIDATION_ERROR. POST
+  /admin/tasks/{id}/status accepts tasks:work for the assignee completing a staff step, and
+  `to: "skipped"` (reason required, intake_check and deliver only; recorded as approved,
+  audit task.skip); every move answers `unblocked`.
+- *Blocked tasks.* Every admin and linguist task has `blocked`, `blocked_by` and
+  `unblock_hint`; transcript and subtitle edits answer 409 TASK_BLOCKED while an earlier step
+  is unfinished. Setting `tasks.wait_for_staff_steps` (default true, the earlier behaviour)
+  lets linguist tasks ignore unfinished staff steps.
+- *Waveforms.* analyse-media stores peaks at `waveforms/{file_id}/peaks-v2.json` (BBC
+  audiowaveform JSON v2, 8-bit min/max, 100 pairs per second) and records
+  `quality_flags.waveform`; GET /files/{id}/waveform answers ready (signed link), pending or
+  unavailable. `npm run dev:make-waveforms` makes peaks for files stored before.
 
 ## Deferred work: TODO(phase-N) markers by module
 

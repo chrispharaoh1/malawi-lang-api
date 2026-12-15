@@ -106,13 +106,13 @@ Example (recorded, ids fake, personal data replaced):
 
 ```json
 {
-  "count": 8,
+  "count": 16,
   "next": null,
   "previous": null,
   "results": [
     {
       "id": "00000000-0000-4000-8000-000000000001",
-      "display_name": "Thokozani Phiri",
+      "display_name": "Mphatso Chirwa",
       "gender": "female",
       "age_range": "adult",
       "accent": null,
@@ -120,19 +120,19 @@ Example (recorded, ids fake, personal data replaced):
         "ny"
       ],
       "tone_tags": [
-        "tone6a326a40db"
+        "tonedbaa849cee"
       ],
       "bio": "Warm Malawian voice",
       "photo_file_id": null,
       "photo_url": null,
       "user": null,
-      "is_public": false,
-      "public_consent_at": "2026-12-07T03:39:09.161Z",
+      "is_public": true,
+      "public_consent_at": "2026-12-07T03:45:58.036Z",
       "active": true,
       "deactivated_at": null,
       "listed_publicly": false,
       "voice_line_count": 0,
-      "sort_order": -1999119437,
+      "sort_order": -1999528811,
       "samples": [
         {
           "id": "00000000-0000-4000-8000-000000000002",
@@ -154,11 +154,11 @@ Example (recorded, ids fake, personal data replaced):
             "scan_status": "clean"
           },
           "url": null,
-          "created_at": "2026-12-07T03:39:09.166Z"
+          "created_at": "2026-12-07T03:45:58.056Z"
         }
       ],
-      "created_at": "2026-12-07T03:39:09.164Z",
-      "updated_at": "2026-12-07T03:39:09.164Z"
+      "created_at": "2026-12-07T03:45:58.051Z",
+      "updated_at": "2026-12-07T03:45:58.051Z"
     },
     {
       "id": "00000000-0000-4000-8000-000000000004",
@@ -170,22 +170,45 @@ Example (recorded, ids fake, personal data replaced):
         "ny"
       ],
       "tone_tags": [
-        "tone6a326a40db"
+        "tonedbaa849cee"
       ],
       "bio": "Warm Malawian voice",
       "photo_file_id": null,
       "photo_url": null,
       "user": null,
-      "is_public": true,
-      "public_consent_at": "2026-12-07T03:39:09.160Z",
+      "is_public": false,
+      "public_consent_at": "2026-12-07T03:45:58.045Z",
       "active": true,
       "deactivated_at": null,
       "listed_publicly": false,
       "voice_line_count": 0,
-      "sort_order": -1999119437,
-      "samples": [],
-      "created_at": "2026-12-07T03:39:09.162Z",
-      "updated_at": "2026-12-07T03:39:09.162Z"
+      "sort_order": -1999528811,
+      "samples": [
+        {
+          "id": "00000000-0000-4000-8000-000000000005",
+          "title": "Radio advert",
+          "language": {
+            "code": "ny",
+            "name": "Chichewa"
+          },
+          "tone": "warm",
+          "use_case": "radio",
+          "duration_seconds": 30.5,
+          "is_public": true,
+          "sort_order": 0,
+          "file": {
+            "id": "00000000-0000-4000-8000-000000000006",
+            "original_name": "Chikondi Banda",
+            "mime_type": "audio/mpeg",
+            "size_bytes": 1024,
+            "scan_status": "clean"
+          },
+          "url": null,
+          "created_at": "2026-12-07T03:45:58.063Z"
+        }
+      ],
+      "created_at": "2026-12-07T03:45:58.060Z",
+      "updated_at": "2026-12-07T03:45:58.060Z"
     }
   ]
 }
@@ -250,7 +273,7 @@ Example (recorded):
 
 ```json
 {
-  "display_name": "Mphatso Chirwa",
+  "display_name": "Kondwani Nyirenda",
   "gender": "female",
   "accent": "Lilongwe Chichewa",
   "languages": [
@@ -303,7 +326,7 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000002",
-  "display_name": "Mphatso Chirwa",
+  "display_name": "Kondwani Nyirenda",
   "gender": "female",
   "age_range": null,
   "accent": "Lilongwe Chichewa",
@@ -321,7 +344,7 @@ Example (recorded, ids fake, personal data replaced):
   "user": {
     "id": "00000000-0000-4000-8000-000000000001",
     "full_name": "Kondwani Nyirenda",
-    "email": "client.demo@example.com"
+    "email": "translator.demo@example.com"
   },
   "is_public": false,
   "public_consent_at": null,
@@ -331,8 +354,8 @@ Example (recorded, ids fake, personal data replaced):
   "voice_line_count": 0,
   "sort_order": 0,
   "samples": [],
-  "created_at": "2026-12-07T03:45:18.936Z",
-  "updated_at": "2026-12-07T03:45:18.936Z"
+  "created_at": "2026-12-15T18:53:22.304Z",
+  "updated_at": "2026-12-15T18:53:22.304Z"
 }
 ```
 
@@ -471,7 +494,7 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000001",
-  "display_name": "Mphatso Chirwa",
+  "display_name": "Kondwani Nyirenda",
   "gender": "female",
   "age_range": null,
   "accent": "Lilongwe Chichewa",
@@ -489,7 +512,7 @@ Example (recorded, ids fake, personal data replaced):
   "user": {
     "id": "00000000-0000-4000-8000-000000000002",
     "full_name": "Kondwani Nyirenda",
-    "email": "client.demo@example.com"
+    "email": "translator.demo@example.com"
   },
   "is_public": false,
   "public_consent_at": null,
@@ -519,11 +542,11 @@ Example (recorded, ids fake, personal data replaced):
         "scan_status": "pending"
       },
       "url": "https://api.example.com/dev-storage/object?signature=…(shortened)",
-      "created_at": "2026-12-07T03:45:19.202Z"
+      "created_at": "2026-12-15T18:53:22.697Z"
     }
   ],
-  "created_at": "2026-12-07T03:45:18.936Z",
-  "updated_at": "2026-12-07T03:45:19.244Z"
+  "created_at": "2026-12-15T18:53:22.304Z",
+  "updated_at": "2026-12-15T18:53:22.771Z"
 }
 ```
 
@@ -697,11 +720,11 @@ Example (recorded, ids fake, personal data replaced):
       "scan_status": "pending"
     },
     "url": "https://api.example.com/dev-storage/object?signature=…(shortened)",
-    "created_at": "2026-12-07T03:45:19.447Z"
+    "created_at": "2026-12-15T18:53:23.090Z"
   },
   "artist": {
     "id": "00000000-0000-4000-8000-000000000003",
-    "display_name": "Chikondi Banda",
+    "display_name": "Mphatso Chirwa",
     "gender": "female",
     "age_range": null,
     "accent": "Lilongwe Chichewa",
@@ -718,7 +741,7 @@ Example (recorded, ids fake, personal data replaced):
     "photo_url": null,
     "user": null,
     "is_public": false,
-    "public_consent_at": "2026-12-07T03:45:19.300Z",
+    "public_consent_at": "2026-12-15T18:53:22.848Z",
     "active": true,
     "deactivated_at": null,
     "listed_publicly": false,
@@ -745,7 +768,7 @@ Example (recorded, ids fake, personal data replaced):
           "scan_status": "pending"
         },
         "url": "https://api.example.com/dev-storage/object?signature=…(shortened)",
-        "created_at": "2026-12-07T03:45:19.398Z"
+        "created_at": "2026-12-15T18:53:23.011Z"
       },
       {
         "id": "00000000-0000-4000-8000-000000000001",
@@ -767,11 +790,11 @@ Example (recorded, ids fake, personal data replaced):
           "scan_status": "pending"
         },
         "url": "https://api.example.com/dev-storage/object?signature=…(shortened)",
-        "created_at": "2026-12-07T03:45:19.447Z"
+        "created_at": "2026-12-15T18:53:23.090Z"
       }
     ],
-    "created_at": "2026-12-07T03:45:19.281Z",
-    "updated_at": "2026-12-07T03:45:19.297Z"
+    "created_at": "2026-12-15T18:53:22.828Z",
+    "updated_at": "2026-12-15T18:53:22.853Z"
   }
 }
 ```
@@ -879,7 +902,7 @@ Example (recorded, ids fake, personal data replaced):
   "unpublished": true,
   "artist": {
     "id": "00000000-0000-4000-8000-000000000001",
-    "display_name": "Mphatso Chirwa",
+    "display_name": "Kondwani Nyirenda",
     "gender": "female",
     "age_range": null,
     "accent": "Lilongwe Chichewa",
@@ -897,18 +920,18 @@ Example (recorded, ids fake, personal data replaced):
     "user": {
       "id": "00000000-0000-4000-8000-000000000002",
       "full_name": "Kondwani Nyirenda",
-      "email": "client.demo@example.com"
+      "email": "translator.demo@example.com"
     },
     "is_public": true,
-    "public_consent_at": "2026-12-07T03:45:19.006Z",
+    "public_consent_at": "2026-12-15T18:53:22.397Z",
     "active": true,
     "deactivated_at": null,
     "listed_publicly": false,
     "voice_line_count": 0,
     "sort_order": 0,
     "samples": [],
-    "created_at": "2026-12-07T03:45:18.936Z",
-    "updated_at": "2026-12-07T03:45:19.107Z"
+    "created_at": "2026-12-15T18:53:22.304Z",
+    "updated_at": "2026-12-15T18:53:22.548Z"
   }
 }
 ```
@@ -1035,7 +1058,7 @@ Example (recorded, ids fake, personal data replaced):
 {
   "artist": {
     "id": "00000000-0000-4000-8000-000000000001",
-    "display_name": "Mphatso Chirwa",
+    "display_name": "Kondwani Nyirenda",
     "gender": "female",
     "age_range": null,
     "accent": "Lilongwe Chichewa",
@@ -1053,10 +1076,10 @@ Example (recorded, ids fake, personal data replaced):
     "user": {
       "id": "00000000-0000-4000-8000-000000000002",
       "full_name": "Kondwani Nyirenda",
-      "email": "client.demo@example.com"
+      "email": "translator.demo@example.com"
     },
     "is_public": true,
-    "public_consent_at": "2026-12-07T03:45:19.006Z",
+    "public_consent_at": "2026-12-15T18:53:22.397Z",
     "active": true,
     "deactivated_at": null,
     "listed_publicly": true,
@@ -1083,11 +1106,11 @@ Example (recorded, ids fake, personal data replaced):
           "scan_status": "pending"
         },
         "url": "https://api.example.com/dev-storage/object?signature=…(shortened)",
-        "created_at": "2026-12-07T03:45:19.071Z"
+        "created_at": "2026-12-15T18:53:22.492Z"
       }
     ],
-    "created_at": "2026-12-07T03:45:18.936Z",
-    "updated_at": "2026-12-07T03:45:19.107Z"
+    "created_at": "2026-12-15T18:53:22.304Z",
+    "updated_at": "2026-12-15T18:53:22.548Z"
   },
   "changed": true
 }
@@ -1184,7 +1207,7 @@ Example (recorded, ids fake, personal data replaced):
 
 ```json
 {
-  "count": 10,
+  "count": 20,
   "next": null,
   "previous": null,
   "results": [
@@ -1199,8 +1222,8 @@ Example (recorded, ids fake, personal data replaced):
       "published_at": null,
       "has_unpublished_changes": true,
       "section_count": 0,
-      "created_at": "2026-12-07T03:39:09.000Z",
-      "updated_at": "2026-12-07T03:39:09.000Z",
+      "created_at": "2026-12-07T03:45:57.883Z",
+      "updated_at": "2026-12-07T03:45:57.883Z",
       "updated_by": null
     },
     {
@@ -1215,8 +1238,8 @@ Example (recorded, ids fake, personal data replaced):
       "published_at": null,
       "has_unpublished_changes": true,
       "section_count": 0,
-      "created_at": "2026-12-07T03:39:08.928Z",
-      "updated_at": "2026-12-07T03:39:08.928Z",
+      "created_at": "2026-12-07T03:45:57.816Z",
+      "updated_at": "2026-12-07T03:45:57.816Z",
       "updated_by": null
     }
   ]
@@ -1396,8 +1419,8 @@ Example (recorded, ids fake, personal data replaced):
   "published_at": null,
   "has_unpublished_changes": true,
   "section_count": 3,
-  "created_at": "2026-12-07T03:44:52.655Z",
-  "updated_at": "2026-12-07T03:44:52.655Z",
+  "created_at": "2026-12-15T18:52:49.477Z",
+  "updated_at": "2026-12-15T18:52:49.477Z",
   "updated_by": {
     "id": "00000000-0000-4000-8000-000000000002",
     "full_name": "Mphatso Chirwa"
@@ -1427,7 +1450,7 @@ Example (recorded, ids fake, personal data replaced):
           "ny": "One (ny)"
         }
       },
-      "updated_at": "2026-12-07T03:44:52.658Z"
+      "updated_at": "2026-12-15T18:52:49.480Z"
     },
     {
       "id": "00000000-0000-4000-8000-000000000004",
@@ -1448,7 +1471,7 @@ Example (recorded, ids fake, personal data replaced):
           "ny": "Two (ny)"
         }
       },
-      "updated_at": "2026-12-07T03:44:52.661Z"
+      "updated_at": "2026-12-15T18:52:49.482Z"
     }
   ],
   "published_version": null,
@@ -1557,8 +1580,8 @@ Example (recorded, ids fake, personal data replaced):
   "published_at": null,
   "has_unpublished_changes": true,
   "section_count": 1,
-  "created_at": "2026-12-07T03:44:53.818Z",
-  "updated_at": "2026-12-07T03:44:53.818Z",
+  "created_at": "2026-12-15T18:52:51.475Z",
+  "updated_at": "2026-12-15T18:52:51.475Z",
   "updated_by": {
     "id": "00000000-0000-4000-8000-000000000002",
     "full_name": "Mphatso Chirwa"
@@ -1588,7 +1611,7 @@ Example (recorded, ids fake, personal data replaced):
           "ny": "Our services (ny)"
         }
       },
-      "updated_at": "2026-12-07T03:44:53.820Z"
+      "updated_at": "2026-12-15T18:52:51.477Z"
     }
   ],
   "published_version": null,
@@ -1728,11 +1751,11 @@ Example (recorded, ids fake, personal data replaced):
     "ny": "Za ife"
   },
   "status": "published",
-  "published_at": "2026-12-07T03:44:53.121Z",
+  "published_at": "2026-12-15T18:52:50.080Z",
   "has_unpublished_changes": false,
   "section_count": 1,
-  "created_at": "2026-12-07T03:44:53.063Z",
-  "updated_at": "2026-12-07T03:44:53.152Z",
+  "created_at": "2026-12-15T18:52:49.969Z",
+  "updated_at": "2026-12-15T18:52:50.136Z",
   "updated_by": {
     "id": "00000000-0000-4000-8000-000000000002",
     "full_name": "Mphatso Chirwa"
@@ -1762,12 +1785,12 @@ Example (recorded, ids fake, personal data replaced):
           "ny": "Welcome (ny)"
         }
       },
-      "updated_at": "2026-12-07T03:44:53.064Z"
+      "updated_at": "2026-12-15T18:52:49.971Z"
     }
   ],
   "published_version": {
     "version_no": 1,
-    "published_at": "2026-12-07T03:44:53.122Z",
+    "published_at": "2026-12-15T18:52:50.077Z",
     "published_by": {
       "id": "00000000-0000-4000-8000-000000000002",
       "full_name": "Mphatso Chirwa"
@@ -1944,8 +1967,8 @@ Example (recorded, ids fake, personal data replaced):
   "published_at": null,
   "has_unpublished_changes": true,
   "section_count": 3,
-  "created_at": "2026-12-07T03:44:52.655Z",
-  "updated_at": "2026-12-07T03:44:52.714Z",
+  "created_at": "2026-12-15T18:52:49.477Z",
+  "updated_at": "2026-12-15T18:52:49.518Z",
   "updated_by": {
     "id": "00000000-0000-4000-8000-000000000004",
     "full_name": "Mphatso Chirwa"
@@ -1975,7 +1998,7 @@ Example (recorded, ids fake, personal data replaced):
           "ny": "Three (ny)"
         }
       },
-      "updated_at": "2026-12-07T03:44:52.714Z"
+      "updated_at": "2026-12-15T18:52:49.518Z"
     },
     {
       "id": "00000000-0000-4000-8000-000000000002",
@@ -1996,7 +2019,7 @@ Example (recorded, ids fake, personal data replaced):
           "ny": "One (ny)"
         }
       },
-      "updated_at": "2026-12-07T03:44:52.714Z"
+      "updated_at": "2026-12-15T18:52:49.518Z"
     }
   ],
   "published_version": null,
@@ -2172,7 +2195,7 @@ Example (recorded, ids fake, personal data replaced):
         }
       ]
     },
-    "updated_at": "2026-12-07T03:44:52.970Z"
+    "updated_at": "2026-12-15T18:52:49.803Z"
   },
   "page": {
     "id": "00000000-0000-4000-8000-000000000002",
@@ -2186,8 +2209,8 @@ Example (recorded, ids fake, personal data replaced):
     "published_at": null,
     "has_unpublished_changes": true,
     "section_count": 1,
-    "created_at": "2026-12-07T03:44:52.834Z",
-    "updated_at": "2026-12-07T03:44:52.970Z",
+    "created_at": "2026-12-15T18:52:49.611Z",
+    "updated_at": "2026-12-15T18:52:49.803Z",
     "updated_by": {
       "id": "00000000-0000-4000-8000-000000000003",
       "full_name": "Mphatso Chirwa"
@@ -2220,7 +2243,7 @@ Example (recorded, ids fake, personal data replaced):
             }
           ]
         },
-        "updated_at": "2026-12-07T03:44:52.970Z"
+        "updated_at": "2026-12-15T18:52:49.803Z"
       }
     ],
     "published_version": null,
@@ -2353,11 +2376,11 @@ Example (recorded, ids fake, personal data replaced):
       "ny": "Za ife"
     },
     "status": "published",
-    "published_at": "2026-12-07T03:44:52.486Z",
+    "published_at": "2026-12-15T18:52:49.152Z",
     "has_unpublished_changes": false,
     "section_count": 1,
-    "created_at": "2026-12-07T03:44:52.432Z",
-    "updated_at": "2026-12-07T03:44:52.480Z",
+    "created_at": "2026-12-15T18:52:49.052Z",
+    "updated_at": "2026-12-15T18:52:49.137Z",
     "updated_by": {
       "id": "00000000-0000-4000-8000-000000000002",
       "full_name": "Mphatso Chirwa"
@@ -2395,12 +2418,12 @@ Example (recorded, ids fake, personal data replaced):
             "ny": "Welcome (ny)"
           }
         },
-        "updated_at": "2026-12-07T03:44:52.434Z"
+        "updated_at": "2026-12-15T18:52:49.054Z"
       }
     ],
     "published_version": {
       "version_no": 1,
-      "published_at": "2026-12-07T03:44:52.486Z",
+      "published_at": "2026-12-15T18:52:49.149Z",
       "published_by": {
         "id": "00000000-0000-4000-8000-000000000002",
         "full_name": "Mphatso Chirwa"
@@ -2538,11 +2561,11 @@ Example (recorded, ids fake, personal data replaced):
       "en": "New title"
     },
     "status": "archived",
-    "published_at": "2026-12-07T03:44:52.588Z",
+    "published_at": "2026-12-15T18:52:49.368Z",
     "has_unpublished_changes": false,
     "section_count": 1,
-    "created_at": "2026-12-07T03:44:52.432Z",
-    "updated_at": "2026-12-07T03:44:52.613Z",
+    "created_at": "2026-12-15T18:52:49.052Z",
+    "updated_at": "2026-12-15T18:52:49.415Z",
     "updated_by": {
       "id": "00000000-0000-4000-8000-000000000002",
       "full_name": "Mphatso Chirwa"
@@ -2564,12 +2587,12 @@ Example (recorded, ids fake, personal data replaced):
             "en": "Changed heading"
           }
         },
-        "updated_at": "2026-12-07T03:44:52.519Z"
+        "updated_at": "2026-12-15T18:52:49.214Z"
       }
     ],
     "published_version": {
       "version_no": 2,
-      "published_at": "2026-12-07T03:44:52.588Z",
+      "published_at": "2026-12-15T18:52:49.366Z",
       "published_by": {
         "id": "00000000-0000-4000-8000-000000000002",
         "full_name": "Mphatso Chirwa"
@@ -2706,8 +2729,8 @@ Example (recorded, ids fake, personal data replaced):
     "seo": {
       "title": "About"
     },
-    "published_at": "2026-12-07T03:44:52.486Z",
-    "updated_at": "2026-12-07T03:44:52.543Z",
+    "published_at": "2026-12-15T18:52:49.152Z",
+    "updated_at": "2026-12-15T18:52:49.266Z",
     "sections": [
       {
         "id": "00000000-0000-4000-8000-000000000001",
@@ -2795,7 +2818,7 @@ Example (recorded, ids fake, personal data replaced):
   "kind": "asset",
   "scan_status": "pending",
   "url": "https://api.example.com/dev-storage/object?signature=…(shortened)",
-  "created_at": "2026-12-07T03:44:52.411Z"
+  "created_at": "2026-12-15T18:52:49.016Z"
 }
 ```
 
@@ -2915,7 +2938,7 @@ Example (recorded, ids fake, personal data replaced):
 
 ```json
 {
-  "count": 6,
+  "count": 12,
   "next": null,
   "previous": null,
   "results": [
@@ -2952,36 +2975,47 @@ Example (recorded, ids fake, personal data replaced):
     },
     {
       "id": "00000000-0000-4000-8000-000000000002",
-      "slug": "pf-anon-5050216219",
+      "slug": "study-",
       "title": {
-        "en": "Case study",
-        "ny": "Nkhani"
+        "en": "Renamed study"
       },
-      "summary": {},
-      "body": {},
-      "service": {
-        "code": "translation",
-        "name": "Translation"
+      "summary": {
+        "en": "Subtitles for 12 episodes"
       },
-      "sector": "sector-",
-      "languages": [
-        "ny"
-      ],
+      "body": {
+        "blocks": [],
+        "cover_alt": {
+          "en": "Studio microphone"
+        }
+      },
+      "service": null,
+      "sector": null,
+      "languages": [],
       "client_name": "Mphatso Chirwa",
-      "year": null,
-      "cover_file_id": null,
-      "cover_url": null,
+      "year": 2026,
+      "cover_file_id": "00000000-0000-4000-8000-000000000003",
+      "cover_url": "https://api.example.com/dev-storage/object?signature=…(shortened)",
       "project_id": null,
-      "consent_status": "anonymised",
+      "consent_status": "approved",
       "consent_record_id": null,
       "is_featured": false,
-      "status": "published",
+      "status": "archived",
       "sort_order": 0,
       "has_unpublished_changes": true,
-      "published_version": null,
-      "missing_translations": [],
-      "created_at": "2026-12-07T03:39:09.036Z",
-      "updated_at": "2026-12-07T03:39:09.036Z"
+      "published_version": {
+        "version_no": 2,
+        "published_at": "2026-12-07T03:44:53.515Z",
+        "published_by": {
+          "id": "00000000-0000-4000-8000-000000000004",
+          "full_name": "Mphatso Chirwa"
+        }
+      },
+      "missing_translations": [
+        "title",
+        "summary"
+      ],
+      "created_at": "2026-12-07T03:44:53.388Z",
+      "updated_at": "2026-12-07T03:44:53.589Z"
     }
   ]
 }
@@ -3139,8 +3173,8 @@ Example (recorded, ids fake, personal data replaced):
   "missing_translations": [
     "summary"
   ],
-  "created_at": "2026-12-07T03:44:53.388Z",
-  "updated_at": "2026-12-07T03:44:53.388Z"
+  "created_at": "2026-12-15T18:52:50.578Z",
+  "updated_at": "2026-12-15T18:52:50.578Z"
 }
 ```
 
@@ -3312,7 +3346,7 @@ Example (recorded, ids fake, personal data replaced):
   "has_unpublished_changes": true,
   "published_version": {
     "version_no": 2,
-    "published_at": "2026-12-07T03:44:53.515Z",
+    "published_at": "2026-12-15T18:52:50.871Z",
     "published_by": {
       "id": "00000000-0000-4000-8000-000000000003",
       "full_name": "Mphatso Chirwa"
@@ -3322,8 +3356,8 @@ Example (recorded, ids fake, personal data replaced):
     "title",
     "summary"
   ],
-  "created_at": "2026-12-07T03:44:53.388Z",
-  "updated_at": "2026-12-07T03:44:53.568Z"
+  "created_at": "2026-12-15T18:52:50.578Z",
+  "updated_at": "2026-12-15T18:52:51.024Z"
 }
 ```
 
@@ -3463,7 +3497,7 @@ Example (recorded, ids fake, personal data replaced):
     "has_unpublished_changes": false,
     "published_version": {
       "version_no": 2,
-      "published_at": "2026-12-07T03:44:53.515Z",
+      "published_at": "2026-12-15T18:52:50.871Z",
       "published_by": {
         "id": "00000000-0000-4000-8000-000000000002",
         "full_name": "Mphatso Chirwa"
@@ -3473,8 +3507,8 @@ Example (recorded, ids fake, personal data replaced):
       "title",
       "summary"
     ],
-    "created_at": "2026-12-07T03:44:53.388Z",
-    "updated_at": "2026-12-07T03:44:53.510Z"
+    "created_at": "2026-12-15T18:52:50.578Z",
+    "updated_at": "2026-12-15T18:52:50.855Z"
   },
   "version_no": 2,
   "missing_translations": [
@@ -3638,7 +3672,7 @@ Example (recorded, ids fake, personal data replaced):
 
 ```json
 {
-  "count": 4,
+  "count": 8,
   "next": null,
   "previous": null,
   "results": [
@@ -3648,11 +3682,11 @@ Example (recorded, ids fake, personal data replaced):
       "logo_file_id": null,
       "website_url": null,
       "partner_type": "client",
-      "consent_at": "2026-12-07T03:39:09.219Z",
+      "consent_at": null,
       "is_visible": true,
-      "sort_order": -1999119437,
-      "created_at": "2026-12-07T03:39:09.222Z",
-      "updated_at": "2026-12-07T03:39:09.222Z",
+      "sort_order": -1999528811,
+      "created_at": "2026-12-07T03:45:58.149Z",
+      "updated_at": "2026-12-07T03:45:58.149Z",
       "logo_url": null
     },
     {
@@ -3661,11 +3695,11 @@ Example (recorded, ids fake, personal data replaced):
       "logo_file_id": null,
       "website_url": null,
       "partner_type": "client",
-      "consent_at": null,
-      "is_visible": true,
-      "sort_order": -1999119437,
-      "created_at": "2026-12-07T03:39:09.224Z",
-      "updated_at": "2026-12-07T03:39:09.224Z",
+      "consent_at": "2026-12-07T03:45:58.136Z",
+      "is_visible": false,
+      "sort_order": -1999528811,
+      "created_at": "2026-12-07T03:45:58.151Z",
+      "updated_at": "2026-12-07T03:45:58.151Z",
       "logo_url": null
     }
   ]
@@ -3766,11 +3800,11 @@ Example (recorded, ids fake, personal data replaced):
   "logo_file_id": null,
   "website_url": "https://acme.demo",
   "partner_type": "client",
-  "consent_at": "2026-12-07T03:44:53.730Z",
+  "consent_at": "2026-12-15T18:52:51.318Z",
   "is_visible": true,
   "sort_order": 0,
-  "created_at": "2026-12-07T03:44:53.733Z",
-  "updated_at": "2026-12-07T03:44:53.733Z",
+  "created_at": "2026-12-15T18:52:51.322Z",
+  "updated_at": "2026-12-15T18:52:51.322Z",
   "logo_url": null
 }
 ```
@@ -3873,11 +3907,11 @@ Example (recorded, ids fake, personal data replaced):
   "logo_file_id": null,
   "website_url": "https://acme.demo",
   "partner_type": "client",
-  "consent_at": "2026-12-07T03:44:53.730Z",
+  "consent_at": "2026-12-15T18:52:51.318Z",
   "is_visible": false,
   "sort_order": 0,
-  "created_at": "2026-12-07T03:44:53.733Z",
-  "updated_at": "2026-12-07T03:44:53.767Z",
+  "created_at": "2026-12-15T18:52:51.322Z",
+  "updated_at": "2026-12-15T18:52:51.391Z",
   "logo_url": null
 }
 ```
@@ -4046,33 +4080,37 @@ Example (recorded, ids fake, personal data replaced):
 
 ```json
 {
-  "count": 7,
+  "count": 12,
   "next": null,
   "previous": null,
   "results": [
     {
       "id": "00000000-0000-4000-8000-000000000001",
-      "author_name": "Tiwonge Mwale",
+      "author_name": "Limbani Gondwe",
       "author_role": null,
       "organisation_name": null,
       "quote": {
-        "en": "x",
-        "ny": "x"
+        "en": "Great work",
+        "ny": "Ntchito yabwino"
       },
-      "rating": null,
+      "rating": 5,
       "avatar_file_id": null,
       "avatar_url": null,
-      "portfolio_item": null,
+      "portfolio_item": {
+        "id": "00000000-0000-4000-8000-000000000002",
+        "slug": "consented--51fe-440a-b5f3-",
+        "consent_status": "approved"
+      },
       "consent_record_id": null,
-      "has_consent": false,
-      "is_visible": false,
-      "sort_order": -1999119437,
+      "has_consent": true,
+      "is_visible": true,
+      "sort_order": -1999528811,
       "missing_translations": [],
-      "created_at": "2026-12-07T03:39:09.237Z",
-      "updated_at": "2026-12-07T03:39:09.237Z"
+      "created_at": "2026-12-07T03:45:58.164Z",
+      "updated_at": "2026-12-07T03:45:58.164Z"
     },
     {
-      "id": "00000000-0000-4000-8000-000000000002",
+      "id": "00000000-0000-4000-8000-000000000003",
       "author_name": "Mphatso Chirwa",
       "author_role": null,
       "organisation_name": null,
@@ -4087,10 +4125,10 @@ Example (recorded, ids fake, personal data replaced):
       "consent_record_id": null,
       "has_consent": false,
       "is_visible": true,
-      "sort_order": -1999119437,
+      "sort_order": -1999528811,
       "missing_translations": [],
-      "created_at": "2026-12-07T03:39:09.234Z",
-      "updated_at": "2026-12-07T03:39:09.234Z"
+      "created_at": "2026-12-07T03:45:58.162Z",
+      "updated_at": "2026-12-07T03:45:58.162Z"
     }
   ]
 }
@@ -4221,8 +4259,8 @@ Example (recorded, ids fake, personal data replaced):
   "is_visible": true,
   "sort_order": 0,
   "missing_translations": [],
-  "created_at": "2026-12-07T03:44:53.661Z",
-  "updated_at": "2026-12-07T03:44:53.661Z"
+  "created_at": "2026-12-15T18:52:51.207Z",
+  "updated_at": "2026-12-15T18:52:51.207Z"
 }
 ```
 
@@ -4352,8 +4390,8 @@ Example (recorded, ids fake, personal data replaced):
   "is_visible": false,
   "sort_order": 0,
   "missing_translations": [],
-  "created_at": "2026-12-07T03:44:53.844Z",
-  "updated_at": "2026-12-07T03:44:53.868Z"
+  "created_at": "2026-12-15T18:52:51.519Z",
+  "updated_at": "2026-12-15T18:52:51.560Z"
 }
 ```
 
@@ -4494,7 +4532,7 @@ Fields (inferred from recorded responses):
 | `previous` | null (only null seen) | yes | always |  |
 | `results` | object[] | no | always |  |
 | `results[].id` | string (uuid) | no | always |  |
-| `results[].category` | string | no | always | seen: catfed5c44569, cf256f364 |
+| `results[].category` | string | no | always | seen: catf94f9e77e0, catfed5c44569, cd58ef16b, cf256f364 |
 | `results[].question` | object | no | always |  |
 | `results[].question.en` | string | no | always |  |
 | `results[].question.ny` | string | no | sometimes |  |
@@ -4511,12 +4549,29 @@ Example (recorded, ids fake, personal data replaced):
 
 ```json
 {
-  "count": 4,
+  "count": 8,
   "next": null,
   "previous": null,
   "results": [
     {
       "id": "00000000-0000-4000-8000-000000000001",
+      "category": "catf94f9e77e0",
+      "question": {
+        "en": "How?",
+        "ny": "Bwanji?"
+      },
+      "answer": {
+        "en": "Like this",
+        "ny": "Chonchi"
+      },
+      "is_published": true,
+      "sort_order": 0,
+      "created_at": "2026-12-07T03:45:58.192Z",
+      "updated_at": "2026-12-07T03:45:58.192Z",
+      "missing_translations": []
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000002",
       "category": "catfed5c44569",
       "question": {
         "en": "Hidden",
@@ -4530,23 +4585,6 @@ Example (recorded, ids fake, personal data replaced):
       "sort_order": 0,
       "created_at": "2026-12-07T03:39:09.263Z",
       "updated_at": "2026-12-07T03:39:09.263Z",
-      "missing_translations": []
-    },
-    {
-      "id": "00000000-0000-4000-8000-000000000002",
-      "category": "catfed5c44569",
-      "question": {
-        "en": "How?",
-        "ny": "Bwanji?"
-      },
-      "answer": {
-        "en": "Like this",
-        "ny": "Chonchi"
-      },
-      "is_published": true,
-      "sort_order": 0,
-      "created_at": "2026-12-07T03:39:09.260Z",
-      "updated_at": "2026-12-07T03:39:09.260Z",
       "missing_translations": []
     }
   ]
@@ -4630,7 +4668,7 @@ Fields (inferred from recorded responses):
 | Field | Type | Nullable | Present | Notes |
 | --- | --- | --- | --- | --- |
 | `id` | string (uuid) | no | always |  |
-| `category` | string | no | always | seen: cd58ef16b |
+| `category` | string | no | always | seen: c9b09c0cd |
 | `question` | object | no | always |  |
 | `question.en` | string | no | always |  |
 | `answer` | object | no | always |  |
@@ -4655,8 +4693,8 @@ Example (recorded, ids fake, personal data replaced):
   },
   "is_published": false,
   "sort_order": 0,
-  "created_at": "2026-12-07T03:44:53.907Z",
-  "updated_at": "2026-12-07T03:44:53.907Z",
+  "created_at": "2026-12-15T18:52:51.625Z",
+  "updated_at": "2026-12-15T18:52:51.625Z",
   "missing_translations": [
     "question",
     "answer"
@@ -4742,7 +4780,7 @@ Fields (inferred from recorded responses):
 | Field | Type | Nullable | Present | Notes |
 | --- | --- | --- | --- | --- |
 | `id` | string (uuid) | no | always |  |
-| `category` | string | no | always | seen: cd58ef16b |
+| `category` | string | no | always | seen: c9b09c0cd |
 | `question` | object | no | always |  |
 | `question.en` | string | no | always |  |
 | `answer` | object | no | always |  |
@@ -4767,8 +4805,8 @@ Example (recorded, ids fake, personal data replaced):
   },
   "is_published": true,
   "sort_order": 2,
-  "created_at": "2026-12-07T03:44:53.907Z",
-  "updated_at": "2026-12-07T03:44:53.987Z",
+  "created_at": "2026-12-15T18:52:51.625Z",
+  "updated_at": "2026-12-15T18:52:51.799Z",
   "missing_translations": [
     "question",
     "answer"
@@ -4847,7 +4885,7 @@ Fields (inferred from recorded responses):
 | --- | --- | --- | --- | --- |
 | `results` | object[] | no | always |  |
 | `results[].id` | string (uuid) | no | always |  |
-| `results[].category` | string | no | always | seen: cd58ef16b |
+| `results[].category` | string | no | always | seen: c9b09c0cd |
 | `results[].question` | object | no | always |  |
 | `results[].question.en` | string | no | always |  |
 | `results[].answer` | object | no | always |  |
@@ -4874,8 +4912,8 @@ Example (recorded, ids fake, personal data replaced):
       },
       "is_published": false,
       "sort_order": 1,
-      "created_at": "2026-12-07T03:44:53.927Z",
-      "updated_at": "2026-12-07T03:44:53.968Z",
+      "created_at": "2026-12-15T18:52:51.675Z",
+      "updated_at": "2026-12-15T18:52:51.768Z",
       "missing_translations": [
         "question",
         "answer"
@@ -4892,8 +4930,8 @@ Example (recorded, ids fake, personal data replaced):
       },
       "is_published": false,
       "sort_order": 2,
-      "created_at": "2026-12-07T03:44:53.907Z",
-      "updated_at": "2026-12-07T03:44:53.968Z",
+      "created_at": "2026-12-15T18:52:51.625Z",
+      "updated_at": "2026-12-15T18:52:51.768Z",
       "missing_translations": [
         "question",
         "answer"
@@ -5113,29 +5151,12 @@ Example (recorded, ids fake, personal data replaced):
 
 ```json
 {
-  "count": 3,
+  "count": 6,
   "next": null,
   "previous": null,
   "results": [
     {
       "id": "00000000-0000-4000-8000-000000000001",
-      "user_id": null,
-      "name": "T. Phiri",
-      "role_title": {
-        "en": "Editor",
-        "ny": "Mkonzi"
-      },
-      "bio": {},
-      "photo_file_id": null,
-      "is_public": true,
-      "sort_order": -1999119437,
-      "created_at": "2026-12-07T03:39:09.245Z",
-      "updated_at": "2026-12-07T03:39:09.245Z",
-      "photo_url": null,
-      "missing_translations": []
-    },
-    {
-      "id": "00000000-0000-4000-8000-000000000002",
       "user_id": null,
       "name": "Private",
       "role_title": {
@@ -5145,9 +5166,26 @@ Example (recorded, ids fake, personal data replaced):
       "bio": {},
       "photo_file_id": null,
       "is_public": false,
-      "sort_order": -1999119437,
-      "created_at": "2026-12-07T03:39:09.246Z",
-      "updated_at": "2026-12-07T03:39:09.246Z",
+      "sort_order": -1999528811,
+      "created_at": "2026-12-07T03:45:58.177Z",
+      "updated_at": "2026-12-07T03:45:58.177Z",
+      "photo_url": null,
+      "missing_translations": []
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "user_id": null,
+      "name": "T. Phiri",
+      "role_title": {
+        "en": "Editor",
+        "ny": "Mkonzi"
+      },
+      "bio": {},
+      "photo_file_id": null,
+      "is_public": true,
+      "sort_order": -1999528811,
+      "created_at": "2026-12-07T03:45:58.175Z",
+      "updated_at": "2026-12-07T03:45:58.175Z",
       "photo_url": null,
       "missing_translations": []
     }
@@ -5261,8 +5299,8 @@ Example (recorded, ids fake, personal data replaced):
   "photo_file_id": null,
   "is_public": false,
   "sort_order": 0,
-  "created_at": "2026-12-07T03:44:53.794Z",
-  "updated_at": "2026-12-07T03:44:53.794Z",
+  "created_at": "2026-12-15T18:52:51.432Z",
+  "updated_at": "2026-12-15T18:52:51.432Z",
   "photo_url": null,
   "missing_translations": []
 }
@@ -5380,8 +5418,8 @@ Example (recorded, ids fake, personal data replaced):
   "photo_file_id": null,
   "is_public": false,
   "sort_order": 0,
-  "created_at": "2026-12-07T03:44:53.882Z",
-  "updated_at": "2026-12-07T03:44:53.893Z",
+  "created_at": "2026-12-15T18:52:51.582Z",
+  "updated_at": "2026-12-15T18:52:51.604Z",
   "photo_url": null,
   "missing_translations": []
 }
@@ -5514,7 +5552,7 @@ Example (recorded):
 {
   "stats": [
     {
-      "key": "stat_376092",
+      "key": "stat_c39fce",
       "label": {
         "en": "Hours",
         "ny": "Maola"
@@ -5548,6 +5586,15 @@ Example (recorded, ids fake, personal data replaced):
 {
   "results": [
     {
+      "key": "auto_04ecf7",
+      "label": {
+        "en": "Auto"
+      },
+      "value": "1.00",
+      "is_automatic": true,
+      "updated_at": "2026-12-07T03:44:54.049Z"
+    },
+    {
       "key": "auto_91cc16",
       "label": {
         "en": "Auto"
@@ -5555,16 +5602,6 @@ Example (recorded, ids fake, personal data replaced):
       "value": "1.00",
       "is_automatic": true,
       "updated_at": "2026-12-07T03:38:46.691Z"
-    },
-    {
-      "key": "stat_0f1e95",
-      "label": {
-        "en": "Hours",
-        "ny": "Maola"
-      },
-      "value": "1250.50",
-      "is_automatic": false,
-      "updated_at": "2026-12-07T03:38:46.684Z"
     }
   ]
 }

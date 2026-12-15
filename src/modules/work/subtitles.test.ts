@@ -81,7 +81,12 @@ describe('opening the subtitles', () => {
     expect(
       await prisma.subtitle_tracks.count({ where: { service_request_id: order.requestId } }),
     ).toBe(1);
-    // Not started: no changes yet.
+    // Not started, and the transcription before it is not finished: blocked, no changes yet.
+    const blocked = await save(first.body.track.id, first.body.track.base_version, []);
+    expectError(blocked, 409, 'TASK_BLOCKED');
+    expect(blocked.body.error.details.unblock_hint).toBe('Waiting for: Transcription');
+    // Earlier steps done but not started yet: TASK_NOT_EDITABLE (start it first).
+    await prisma.tasks.update({ where: { id: order.transcribeId }, data: { status: 'approved' } });
     expectError(
       await save(first.body.track.id, first.body.track.base_version, []),
       409,

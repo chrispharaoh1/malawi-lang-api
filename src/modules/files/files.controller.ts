@@ -43,4 +43,8 @@ export const filesController = {
       await filesService.signedUrl(requireUser(req), fileId(req), 'stream', auditContext(req)),
     );
   }) satisfies RequestHandler,
+
+  waveform: (async (req, res) => {
+    res.json(await filesService.waveform(requireUser(req), fileId(req)));
+  }) satisfies RequestHandler,
 };

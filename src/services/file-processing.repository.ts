@@ -41,4 +41,13 @@ export const fileProcessingRepository = {
       select: { id: true },
     });
   },
+
+  /** Replaces quality_flags (the waveform re-run keeps the other flags itself). */
+  updateQualityFlags(fileId: string, qualityFlags: Prisma.InputJsonObject) {
+    return prisma.files.update({
+      where: { id: fileId },
+      data: { quality_flags: qualityFlags, updated_at: new Date() },
+      select: { id: true },
+    });
+  },
 };
