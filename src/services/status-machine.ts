@@ -188,18 +188,49 @@ export function canTransitionTask(
   );
 }
 
+export interface TaskOrderOptions {
+  /**
+   * false: earlier staff steps (intake_check, qa_review, deliver) never block a task
+   * (setting tasks.wait_for_staff_steps). Default true.
+   */
+  waitForStaffSteps?: boolean;
+}
+
+/**
+ * The earlier tasks of the same request a task waits for: lower sequence, not cancelled and
+ * not approved (staff steps left out when waitForStaffSteps is false), in sequence order.
+ */
+export function taskBlockers<
+  T extends { id: string; sequence: number; status: string; task_type?: string },
+>(
+  task: { id: string; sequence: number },
+  siblings: readonly T[],
+  options: TaskOrderOptions = {},
+): T[] {
+  const waitForStaff = options.waitForStaffSteps ?? true;
+  return siblings
+    .filter(
+      (t) =>
+        t.id !== task.id &&
+        t.sequence < task.sequence &&
+        t.status !== 'cancelled' &&
+        t.status !== 'approved' &&
+        (waitForStaff || t.task_type === undefined || !isStaffTaskType(t.task_type)),
+    )
+    .sort((a, b) => a.sequence - b.sequence);
+}
+
 /**
  * True when a task can be worked: every earlier task of its request (lower sequence, not
- * cancelled) is approved. Enforced by the linguist workspace step (starting a task); the
+ * cancelled) is approved; see taskBlockers. Enforced when a linguist starts a task; the
  * admin endpoints only show it.
  */
 export function isTaskReady(
   task: { id: string; sequence: number },
-  siblings: readonly { id: string; sequence: number; status: string }[],
+  siblings: readonly { id: string; sequence: number; status: string; task_type?: string }[],
+  options: TaskOrderOptions = {},
 ): boolean {
-  return siblings
-    .filter((t) => t.id !== task.id && t.sequence < task.sequence && t.status !== 'cancelled')
-    .every((t) => t.status === 'approved');
+  return taskBlockers(task, siblings, options).length === 0;
 }
 
 export function canTransition(

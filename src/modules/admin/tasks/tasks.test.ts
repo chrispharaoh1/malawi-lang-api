@@ -291,6 +291,7 @@ describe('assigning', () => {
       rate: '12.50',
       amount: '125.00',
       currency: 'MWK',
+      rate_missing: false,
     });
 
     await clearSetting('pay.default_rate.transcription');

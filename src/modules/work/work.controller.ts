@@ -17,12 +17,13 @@ export const workController = {
         requireUser(req),
         req.query as unknown as ListWorkTasksQuery,
         req.originalUrl,
+        req.language,
       ),
     );
   }) satisfies RequestHandler,
 
   get: (async (req, res) => {
-    res.json(await workService.get(requireUser(req), taskId(req)));
+    res.json(await workService.get(requireUser(req), taskId(req), req.language));
   }) satisfies RequestHandler,
 
   start: (async (req, res) => {

@@ -40,22 +40,43 @@ export type AdminListTasksItem = {
   /** format: uuid */
   id: string;
   reference: string;
-  /** values seen: deliver, intake_check, proofread, qa_review, transcribe */
+  /** values seen: deliver, intake_check, proofread, qa_review, subtitle_timing, transcribe */
   task_type: string;
+  title: string;
   staff_only: boolean;
   sequence: number;
   /** values seen: queued */
   status: string;
+  blocked: boolean;
+  blocked_by: Array<{
+    /** format: uuid */
+    task_id: string;
+    task_number: string;
+    title: string;
+    /** values seen: intake_check, proofread, qa_review, subtitle_timing, transcribe */
+    task_type: string;
+    staff_step: boolean;
+    /** values seen: queued */
+    status: string;
+    assignee: null | {
+      /** format: uuid */
+      id: string;
+      full_name: string;
+      /** values seen: linguist, staff */
+      user_type: string;
+    };
+  }>;
+  unblock_hint: null | string;
   due_at: null | string;
   is_overdue: boolean;
   assignee: null | {
     /** format: uuid */
     id: string;
     full_name: string;
-    /** values seen: staff */
+    /** values seen: linguist, staff */
     user_type: string;
   };
-  assigned_at: null;
+  assigned_at: null | string;
   started_at: null;
   submitted_at: null;
   approved_at: null;
@@ -65,6 +86,7 @@ export type AdminListTasksItem = {
     amount: null;
     /** values seen: MWK */
     currency: string;
+    rate_missing: boolean;
   };
   request: {
     /** format: uuid */
@@ -77,7 +99,7 @@ export type AdminListTasksItem = {
       name: string;
     };
     quantity: string;
-    /** values seen: audio_minute */
+    /** values seen: audio_minute, video_minute */
     unit: string;
   };
   project: {
@@ -107,27 +129,47 @@ export type AdminGetTaskResponse = {
   /** format: uuid */
   id: string;
   reference: string;
-  /** values seen: proofread */
+  /** values seen: proofread, transcribe */
   task_type: string;
+  title: string;
   staff_only: boolean;
   sequence: number;
   /** values seen: queued */
   status: string;
-  /** format: date-time */
-  due_at: string;
+  blocked: boolean;
+  blocked_by: {
+    /** format: uuid */
+    task_id: string;
+    task_number: string;
+    title: string;
+    /** values seen: intake_check, transcribe */
+    task_type: string;
+    staff_step: boolean;
+    /** values seen: queued */
+    status: string;
+    assignee: null;
+  }[];
+  unblock_hint: string;
+  due_at: null | string;
   is_overdue: boolean;
-  assignee: null;
-  assigned_at: null;
+  assignee: null | {
+    /** format: uuid */
+    id: string;
+    full_name: string;
+    /** values seen: linguist */
+    user_type: string;
+  };
+  assigned_at: null | string;
   started_at: null;
   submitted_at: null;
   approved_at: null;
   pay: {
-    /** values seen: audio_minute */
-    unit: string;
+    unit: null | string;
     rate: null;
     amount: null;
     /** values seen: MWK */
     currency: string;
+    rate_missing: boolean;
   };
   request: {
     /** format: uuid */
@@ -140,14 +182,13 @@ export type AdminGetTaskResponse = {
       name: string;
     };
     quantity: string;
-    /** values seen: audio_minute */
+    /** values seen: audio_minute, video_minute */
     unit: string;
     /** values seen: normal */
     priority: string;
-    /** format: date-time */
-    due_at: string;
+    due_at: null | string;
     source_language: string;
-    target_language: null;
+    target_language: null | string;
   };
   project: {
     /** format: uuid */
@@ -168,7 +209,7 @@ export type AdminGetTaskResponse = {
   created_at: string;
   /** format: date-time */
   updated_at: string;
-  instructions: string;
+  instructions: null | string;
   time_spent_seconds: number;
   is_ready: boolean;
   file: {
@@ -178,17 +219,23 @@ export type AdminGetTaskResponse = {
     duration_seconds: number;
   };
   history: unknown[];
-  sequence_tasks: {
+  sequence_tasks: Array<{
     /** format: uuid */
     id: string;
     reference: string;
-    /** values seen: deliver, intake_check, proofread, qa_review, transcribe */
+    /** values seen: deliver, intake_check, proofread, qa_review, subtitle_timing, transcribe */
     task_type: string;
     sequence: number;
     /** values seen: queued */
     status: string;
-    assignee: null;
-  }[];
+    assignee: null | {
+      /** format: uuid */
+      id: string;
+      full_name: string;
+      /** values seen: linguist */
+      user_type: string;
+    };
+  }>;
 };
 
 /**
@@ -199,6 +246,7 @@ export type AdminUpdateTaskRequest = {
   instructions?: string | null;
   pay_rate?: number | string | null;
   pay_unit?: string | null;
+  currency?: "MWK" | "USD";
 };
 
 /**
@@ -211,12 +259,32 @@ export type AdminUpdateTaskResponse = {
   reference: string;
   /** values seen: proofread */
   task_type: string;
+  title: string;
   staff_only: boolean;
   sequence: number;
   /** values seen: queued */
   status: string;
-  /** format: date-time */
-  due_at: string;
+  blocked: boolean;
+  blocked_by: Array<{
+    /** format: uuid */
+    task_id: string;
+    task_number: string;
+    title: string;
+    /** values seen: intake_check, subtitle_timing, transcribe */
+    task_type: string;
+    staff_step: boolean;
+    /** values seen: queued */
+    status: string;
+    assignee: null | {
+      /** format: uuid */
+      id: string;
+      full_name: string;
+      /** values seen: linguist */
+      user_type: string;
+    };
+  }>;
+  unblock_hint: string;
+  due_at: null | string;
   is_overdue: boolean;
   assignee: {
     /** format: uuid */
@@ -231,14 +299,14 @@ export type AdminUpdateTaskResponse = {
   submitted_at: null;
   approved_at: null;
   pay: {
-    /** values seen: audio_minute */
-    unit: string;
+    unit: null | string;
     /** format: decimal */
     rate: string;
     /** format: decimal */
     amount: string;
-    /** values seen: MWK */
+    /** values seen: MWK, USD */
     currency: string;
+    rate_missing: boolean;
   };
   request: {
     /** format: uuid */
@@ -251,7 +319,7 @@ export type AdminUpdateTaskResponse = {
       name: string;
     };
     quantity: string;
-    /** values seen: audio_minute */
+    /** values seen: audio_minute, video_minute */
     unit: string;
   };
   project: {
@@ -285,10 +353,14 @@ export type AdminDeleteTaskResponse = {
   reference: string;
   /** values seen: proofread */
   task_type: string;
+  title: string;
   staff_only: boolean;
   sequence: number;
   /** values seen: cancelled */
   status: string;
+  blocked: boolean;
+  blocked_by: unknown[];
+  unblock_hint: null;
   due_at: null;
   is_overdue: boolean;
   assignee: null;
@@ -303,6 +375,7 @@ export type AdminDeleteTaskResponse = {
     amount: null;
     /** values seen: MWK */
     currency: string;
+    rate_missing: boolean;
   };
   request: {
     /** format: uuid */
@@ -329,6 +402,8 @@ export type AdminDeleteTaskResponse = {
   created_at: string;
   /** format: date-time */
   updated_at: string;
+  unblocked: unknown[];
+  warnings: unknown[];
 };
 
 /**
@@ -351,10 +426,31 @@ export type AdminAssignTaskResponse = {
   reference: string;
   /** values seen: intake_check, proofread, transcribe, translate */
   task_type: string;
+  title: string;
   staff_only: boolean;
   sequence: number;
   /** values seen: queued */
   status: string;
+  blocked: boolean;
+  blocked_by: Array<{
+    /** format: uuid */
+    task_id: string;
+    task_number: string;
+    title: string;
+    /** values seen: intake_check, subtitle_timing, transcribe, translate */
+    task_type: string;
+    staff_step: boolean;
+    /** values seen: queued */
+    status: string;
+    assignee: null | {
+      /** format: uuid */
+      id: string;
+      full_name: string;
+      /** values seen: linguist */
+      user_type: string;
+    };
+  }>;
+  unblock_hint: null | string;
   due_at: null;
   is_overdue: boolean;
   assignee: {
@@ -375,6 +471,7 @@ export type AdminAssignTaskResponse = {
     amount: null | string;
     /** values seen: MWK */
     currency: string;
+    rate_missing: boolean;
   };
   request: {
     /** format: uuid */
@@ -387,7 +484,7 @@ export type AdminAssignTaskResponse = {
       name: string;
     };
     quantity: string;
-    /** values seen: audio_minute, word */
+    /** values seen: audio_minute, video_minute, word */
     unit: string;
   };
   project: {
@@ -404,6 +501,13 @@ export type AdminAssignTaskResponse = {
   warnings: {
     code: string;
     message: string;
+    fix?: {
+      /** values seen: PATCH */
+      method: string;
+      path: string;
+      field: string;
+    };
+    settings?: string[];
   }[];
 };
 
@@ -427,10 +531,25 @@ export type AdminReassignTaskResponse = {
   reference: string;
   /** values seen: transcribe */
   task_type: string;
+  title: string;
   staff_only: boolean;
   sequence: number;
   /** values seen: queued */
   status: string;
+  blocked: boolean;
+  blocked_by: {
+    /** format: uuid */
+    task_id: string;
+    task_number: string;
+    title: string;
+    /** values seen: intake_check */
+    task_type: string;
+    staff_step: boolean;
+    /** values seen: queued */
+    status: string;
+    assignee: null;
+  }[];
+  unblock_hint: string;
   due_at: null;
   is_overdue: boolean;
   assignee: {
@@ -452,6 +571,7 @@ export type AdminReassignTaskResponse = {
     amount: null;
     /** values seen: MWK */
     currency: string;
+    rate_missing: boolean;
   };
   request: {
     /** format: uuid */
@@ -481,6 +601,13 @@ export type AdminReassignTaskResponse = {
   warnings: {
     code: string;
     message: string;
+    fix: {
+      /** values seen: PATCH */
+      method: string;
+      path: string;
+      field: string;
+    };
+    settings: string[];
   }[];
 };
 
@@ -488,7 +615,7 @@ export type AdminReassignTaskResponse = {
  * Request body of POST /api/v1/admin/tasks/{taskId}/status.
  */
 export type AdminStatusTaskRequest = {
-  to: "approved" | "returned" | "cancelled";
+  to: "approved" | "returned" | "cancelled" | "skipped";
   /** min length 1; max length 1000 */
   reason?: string;
 };
@@ -503,16 +630,26 @@ export type AdminStatusTaskResponse = {
   reference: string;
   /** values seen: intake_check, qa_review, transcribe */
   task_type: string;
+  title: string;
   staff_only: boolean;
   sequence: number;
   /** values seen: approved, returned */
   status: string;
+  blocked: boolean;
+  blocked_by: unknown[];
+  unblock_hint: null;
   due_at: null;
   is_overdue: boolean;
-  assignee: null;
-  assigned_at: null;
+  assignee: null | {
+    /** format: uuid */
+    id: string;
+    full_name: string;
+    /** values seen: linguist, staff */
+    user_type: string;
+  };
+  assigned_at: null | string;
   started_at: null | string;
-  submitted_at: null;
+  submitted_at: null | string;
   approved_at: null | string;
   pay: {
     unit: null | string;
@@ -520,6 +657,7 @@ export type AdminStatusTaskResponse = {
     amount: null;
     /** values seen: MWK */
     currency: string;
+    rate_missing: boolean;
   };
   request: {
     /** format: uuid */
@@ -546,4 +684,32 @@ export type AdminStatusTaskResponse = {
   created_at: string;
   /** format: date-time */
   updated_at: string;
+  unblocked: {
+    /** format: uuid */
+    task_id: string;
+    task_number: string;
+    title: string;
+    /** values seen: transcribe */
+    task_type: string;
+    /** values seen: queued */
+    status: string;
+    assignee: {
+      /** format: uuid */
+      id: string;
+      full_name: string;
+      /** values seen: linguist */
+      user_type: string;
+    };
+  }[];
+  warnings: {
+    code: string;
+    message: string;
+    fix: {
+      /** values seen: PATCH */
+      method: string;
+      path: string;
+      field: string;
+    };
+    settings: string[];
+  }[];
 };

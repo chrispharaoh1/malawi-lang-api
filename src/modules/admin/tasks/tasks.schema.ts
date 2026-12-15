@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CURRENCIES } from '../../../common/money.js';
 import { pageQuerySchema, sortParam } from '../../../common/pagination.js';
 import { TASK_TYPES } from '../../../config/pipelines.js';
 import { TASK_STATUSES } from '../../../services/status-machine.js';
@@ -78,6 +79,8 @@ export const patchTaskBody = z
     instructions: z.string().trim().max(5000).nullable().optional(),
     pay_rate: payRate.nullable().optional(),
     pay_unit: z.string().trim().min(1).max(16).nullable().optional(),
+    /** The currency of pay_rate and pay_amount (rates from settings are MWK). */
+    currency: z.enum(CURRENCIES).optional(),
   })
   .strict()
   .refine((b) => Object.keys(b).length > 0, 'Send at least one field to change');
@@ -92,8 +95,12 @@ export const reassignTaskBody = z
   .object({ assignee_id: z.uuid('Not a valid user id'), reason })
   .strict();
 
-/** Staff moves (see TASK_TRANSITIONS); returned and cancelled need a reason. */
-export const STAFF_TASK_TARGETS = ['approved', 'returned', 'cancelled'] as const;
+/**
+ * Staff moves (see TASK_TRANSITIONS); returned, cancelled and skipped need a reason.
+ * "skipped" is for staff steps (intake_check, deliver): the step is recorded as approved, with
+ * "Skipped: <reason>" in its history and a task.skip audit entry.
+ */
+export const STAFF_TASK_TARGETS = ['approved', 'returned', 'cancelled', 'skipped'] as const;
 export const taskStatusBody = z
   .object({ to: z.enum(STAFF_TASK_TARGETS), reason: reason.optional() })
   .strict()

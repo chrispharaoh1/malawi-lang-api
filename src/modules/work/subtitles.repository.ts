@@ -153,7 +153,10 @@ export const subtitlesRepository = {
         service_requests: {
           select: {
             ...trackSelect.service_requests.select,
-            tasks: { where: ownSubtitleTasks(userId), select: { id: true, status: true } },
+            tasks: {
+              where: ownSubtitleTasks(userId),
+              select: { id: true, status: true, sequence: true },
+            },
           },
         },
       },

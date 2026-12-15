@@ -179,6 +179,49 @@ async function seedBankDetails(): Promise<Result> {
   return { table: `settings (${key})`, inserted: 1 };
 }
 
+/**
+ * PLACEHOLDER linguist pay rates (MWK per unit of the service: audio minute, word, video
+ * minute, finished minute), so assigning a demo task gives it a rate. One setting per
+ * service: pay.task_rates.<service> (a rate per linguist task type) and
+ * pay.default_rate.<service> (for task types not listed). The owner sets the real rates.
+ */
+const DEMO_PAY_RATES: Record<string, { perTask: Record<string, string>; fallback: string }> = {
+  transcription: { perTask: { transcribe: '600', proofread: '250' }, fallback: '400' },
+  translation: { perTask: { translate: '10', proofread: '4' }, fallback: '8' },
+  subtitling: {
+    perTask: { transcribe: '600', translate: '700', subtitle_timing: '500', proofread: '250' },
+    fallback: '400',
+  },
+  voice_over: {
+    perTask: { script_check: '1000', record: '6000', edit_audio: '2000' },
+    fallback: '3000',
+  },
+};
+
+async function seedPayRates(): Promise<Result> {
+  let inserted = 0;
+  for (const [service, rates] of Object.entries(DEMO_PAY_RATES)) {
+    for (const [key, value, what] of [
+      [`pay.task_rates.${service}`, rates.perTask, 'per task type'],
+      [`pay.default_rate.${service}`, rates.fallback, 'fallback'],
+    ] as const) {
+      if (await prisma.settings.findUnique({ where: { setting_key: key }, select: { id: true } })) {
+        continue;
+      }
+      await prisma.settings.create({
+        data: {
+          setting_key: key,
+          category: 'pay',
+          description: `${LABEL} linguist pay rate ${what} (MWK); set the real rate`,
+          value,
+        },
+      });
+      inserted += 1;
+    }
+  }
+  return { table: 'settings (pay.task_rates.*, pay.default_rate.*)', inserted };
+}
+
 async function seedFaqs(): Promise<Result> {
   if ((await prisma.faqs.count()) > 0) return { table: 'faqs', inserted: 'skipped (not empty)' };
   const data = [
@@ -493,6 +536,7 @@ async function main() {
     seedTax,
     seedExchangeRate,
     seedBankDetails,
+    seedPayRates,
     seedFaqs,
     seedLandingPage,
     seedPartners,

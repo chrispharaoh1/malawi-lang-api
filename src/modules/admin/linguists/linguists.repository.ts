@@ -97,6 +97,44 @@ export const linguistsRepository = {
     });
   },
 
+  /**
+   * Active staff holding any of the permissions (any scope, roles not expired), through
+   * v_user_permissions: the people a staff step can be given to.
+   */
+  async staffIdsWithAny(permissions: readonly string[]): Promise<string[]> {
+    const rows = await prisma.$queryRaw<{ id: string }[]>`
+      SELECT DISTINCT u.id
+        FROM users u
+        JOIN v_user_permissions p ON p.user_id = u.id
+       WHERE p.permission = ANY(${[...permissions]}::text[])
+         AND u.user_type = 'staff'
+         AND u.status = 'active'
+         AND u.deleted_at IS NULL`;
+    return rows.map((r) => r.id);
+  },
+
+  /** Staff candidates for a staff step (suitable_for_task), by name. */
+  staffCandidates(where: Prisma.usersWhereInput, take: number) {
+    return prisma.users.findMany({
+      where,
+      orderBy: [{ full_name: 'asc' }],
+      take,
+      select: {
+        id: true,
+        full_name: true,
+        email: true,
+        phone: true,
+        status: true,
+        last_login_at: true,
+        created_at: true,
+        user_roles_user_roles_user_idTousers: {
+          where: { OR: [{ expires_at: null }, { expires_at: { gt: new Date() } }] },
+          select: { roles: { select: { slug: true, name: true } } },
+        },
+      },
+    });
+  },
+
   /** Open task counts for several assignees in one grouped query. */
   async openTaskCounts(userIds: readonly string[]): Promise<Map<string, number>> {
     if (!userIds.length) return new Map();

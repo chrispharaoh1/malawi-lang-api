@@ -60,7 +60,7 @@ Fields (inferred from recorded responses):
 | Field | Type | Nullable | Present | Notes |
 | --- | --- | --- | --- | --- |
 | `count` | number | no | always |  |
-| `next` | null (only null seen) | yes | always |  |
+| `next` | string | yes | always |  |
 | `previous` | null (only null seen) | yes | always |  |
 | `results` | object[] | no | always |  |
 | `results[].id` | string (uuid) | no | always |  |
@@ -96,13 +96,13 @@ Example (recorded, ids fake, personal data replaced):
 
 ```json
 {
-  "count": 20,
-  "next": null,
+  "count": 37,
+  "next": "/api/v1/admin/support/tickets?page=2",
   "previous": null,
   "results": [
     {
       "id": "00000000-0000-4000-8000-000000000001",
-      "reference": "TCK-0020",
+      "reference": "TCK-0037",
       "subject": "Cannot download my file",
       "description": "The download link says expired.",
       "category": "delivery",
@@ -120,18 +120,18 @@ Example (recorded, ids fake, personal data replaced):
       "project": null,
       "assignee": null,
       "conversation_id": "00000000-0000-4000-8000-000000000003",
-      "first_response_due_at": "2026-12-08T03:44:35.323Z",
+      "first_response_due_at": "2026-12-16T18:50:58.319Z",
       "first_responded_at": null,
       "resolved_at": null,
-      "created_at": "2026-12-07T03:44:35.336Z",
-      "updated_at": "2026-12-07T03:44:35.336Z"
+      "created_at": "2026-12-15T18:50:58.322Z",
+      "updated_at": "2026-12-15T18:50:58.322Z"
     },
     {
       "id": "00000000-0000-4000-8000-000000000004",
-      "reference": "TCK-0019",
-      "subject": "Help",
-      "description": "Please",
-      "category": "other",
+      "reference": "TCK-0036",
+      "subject": "Wrong amount",
+      "description": "I was charged twice.",
+      "category": "billing",
       "priority": "normal",
       "status": "open",
       "source": "portal",
@@ -143,14 +143,18 @@ Example (recorded, ids fake, personal data replaced):
         "user_type": "client"
       },
       "organisation_id": null,
-      "project": null,
+      "project": {
+        "id": "00000000-0000-4000-8000-000000000006",
+        "reference": "PRJ-0632",
+        "title": "Demo project"
+      },
       "assignee": null,
       "conversation_id": null,
-      "first_response_due_at": "2026-12-07T03:43:49.418Z",
+      "first_response_due_at": null,
       "first_responded_at": null,
       "resolved_at": null,
-      "created_at": "2026-12-07T03:43:49.421Z",
-      "updated_at": "2026-12-07T03:43:49.421Z"
+      "created_at": "2026-12-07T03:45:33.519Z",
+      "updated_at": "2026-12-07T03:45:33.519Z"
     }
   ]
 }
@@ -256,7 +260,7 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000001",
-  "reference": "TCK-0023",
+  "reference": "TCK-0040",
   "subject": "Cannot download my file",
   "description": "The download link says expired.",
   "category": "delivery",
@@ -274,11 +278,11 @@ Example (recorded, ids fake, personal data replaced):
   "project": null,
   "assignee": null,
   "conversation_id": "00000000-0000-4000-8000-000000000003",
-  "first_response_due_at": "2026-12-08T03:44:36.266Z",
-  "first_responded_at": "2026-12-07T03:44:36.312Z",
+  "first_response_due_at": "2026-12-16T18:50:59.599Z",
+  "first_responded_at": "2026-12-15T18:50:59.695Z",
   "resolved_at": null,
-  "created_at": "2026-12-07T03:44:36.280Z",
-  "updated_at": "2026-12-07T03:44:36.309Z",
+  "created_at": "2026-12-15T18:50:59.604Z",
+  "updated_at": "2026-12-15T18:50:59.665Z",
   "messages": [
     {
       "id": "00000000-0000-4000-8000-000000000004",
@@ -295,7 +299,7 @@ Example (recorded, ids fake, personal data replaced):
       "attachments": [],
       "reply_to_id": null,
       "edited_at": null,
-      "created_at": "2026-12-07T03:44:36.268Z",
+      "created_at": "2026-12-15T18:50:59.601Z",
       "internal": false
     },
     {
@@ -313,7 +317,7 @@ Example (recorded, ids fake, personal data replaced):
       "attachments": [],
       "reply_to_id": null,
       "edited_at": null,
-      "created_at": "2026-12-07T03:44:36.301Z",
+      "created_at": "2026-12-15T18:50:59.672Z",
       "internal": false
     }
   ]
@@ -436,7 +440,7 @@ Example (recorded, ids fake, personal data replaced):
 {
   "ticket": {
     "id": "00000000-0000-4000-8000-000000000001",
-    "reference": "TCK-0023",
+    "reference": "TCK-0040",
     "subject": "Cannot download my file",
     "description": "The download link says expired.",
     "category": "delivery",
@@ -454,11 +458,11 @@ Example (recorded, ids fake, personal data replaced):
     "project": null,
     "assignee": null,
     "conversation_id": "00000000-0000-4000-8000-000000000003",
-    "first_response_due_at": "2026-12-08T03:44:36.266Z",
-    "first_responded_at": "2026-12-07T03:44:36.312Z",
+    "first_response_due_at": "2026-12-16T18:50:59.599Z",
+    "first_responded_at": "2026-12-15T18:50:59.695Z",
     "resolved_at": null,
-    "created_at": "2026-12-07T03:44:36.280Z",
-    "updated_at": "2026-12-07T03:44:36.309Z"
+    "created_at": "2026-12-15T18:50:59.604Z",
+    "updated_at": "2026-12-15T18:50:59.665Z"
   },
   "message": {
     "id": "00000000-0000-4000-8000-000000000004",
@@ -475,7 +479,7 @@ Example (recorded, ids fake, personal data replaced):
     "attachments": [],
     "reply_to_id": null,
     "edited_at": null,
-    "created_at": "2026-12-07T03:44:36.301Z",
+    "created_at": "2026-12-15T18:50:59.672Z",
     "internal": false
   }
 }
@@ -541,7 +545,7 @@ Example (recorded):
 
 ```json
 {
-  "body": "Client is upset. INTERNAL--a7e6-4e53-abf4-"
+  "body": "Client is upset. INTERNAL--9a4d-4a7f-8b08-"
 }
 ```
 
@@ -600,7 +604,7 @@ Example (recorded, ids fake, personal data replaced):
 {
   "ticket": {
     "id": "00000000-0000-4000-8000-000000000001",
-    "reference": "TCK-0023",
+    "reference": "TCK-0040",
     "subject": "Cannot download my file",
     "description": "The download link says expired.",
     "category": "delivery",
@@ -618,11 +622,11 @@ Example (recorded, ids fake, personal data replaced):
     "project": null,
     "assignee": null,
     "conversation_id": "00000000-0000-4000-8000-000000000003",
-    "first_response_due_at": "2026-12-08T03:44:36.266Z",
-    "first_responded_at": "2026-12-07T03:44:36.312Z",
+    "first_response_due_at": "2026-12-16T18:50:59.599Z",
+    "first_responded_at": "2026-12-15T18:50:59.695Z",
     "resolved_at": null,
-    "created_at": "2026-12-07T03:44:36.280Z",
-    "updated_at": "2026-12-07T03:44:36.309Z"
+    "created_at": "2026-12-15T18:50:59.604Z",
+    "updated_at": "2026-12-15T18:50:59.665Z"
   },
   "message": {
     "id": "00000000-0000-4000-8000-000000000004",
@@ -635,11 +639,11 @@ Example (recorded, ids fake, personal data replaced):
     "message_type": "internal",
     "channel": "portal",
     "status": "sent",
-    "body": "Client is upset. INTERNAL--a7e6-4e53-abf4-",
+    "body": "Client is upset. INTERNAL--9a4d-4a7f-8b08-",
     "attachments": [],
     "reply_to_id": null,
     "edited_at": null,
-    "created_at": "2026-12-07T03:44:36.894Z",
+    "created_at": "2026-12-15T18:51:00.655Z",
     "internal": true
   }
 }
@@ -749,7 +753,7 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000001",
-  "reference": "TCK-0024",
+  "reference": "TCK-0041",
   "subject": "Cannot download my file",
   "description": "The download link says expired.",
   "category": "billing",
@@ -767,11 +771,11 @@ Example (recorded, ids fake, personal data replaced):
   "project": null,
   "assignee": null,
   "conversation_id": "00000000-0000-4000-8000-000000000003",
-  "first_response_due_at": "2026-12-08T03:44:37.121Z",
+  "first_response_due_at": "2026-12-16T18:51:00.847Z",
   "first_responded_at": null,
   "resolved_at": null,
-  "created_at": "2026-12-07T03:44:37.134Z",
-  "updated_at": "2026-12-07T03:44:37.188Z"
+  "created_at": "2026-12-15T18:51:00.850Z",
+  "updated_at": "2026-12-15T18:51:00.876Z"
 }
 ```
 
@@ -878,7 +882,7 @@ Example (recorded, ids fake, personal data replaced):
 {
   "ticket": {
     "id": "00000000-0000-4000-8000-000000000002",
-    "reference": "TCK-0021",
+    "reference": "TCK-0038",
     "subject": "Cannot download my file",
     "description": "The download link says expired.",
     "category": "delivery",
@@ -899,11 +903,11 @@ Example (recorded, ids fake, personal data replaced):
       "full_name": "Mphatso Chirwa"
     },
     "conversation_id": "00000000-0000-4000-8000-000000000004",
-    "first_response_due_at": "2026-12-08T03:44:36.051Z",
+    "first_response_due_at": "2026-12-16T18:50:59.294Z",
     "first_responded_at": null,
     "resolved_at": null,
-    "created_at": "2026-12-07T03:44:36.063Z",
-    "updated_at": "2026-12-07T03:44:36.135Z"
+    "created_at": "2026-12-15T18:50:59.297Z",
+    "updated_at": "2026-12-15T18:50:59.388Z"
   },
   "changed": true
 }
@@ -1026,7 +1030,7 @@ Example (recorded, ids fake, personal data replaced):
 {
   "ticket": {
     "id": "00000000-0000-4000-8000-000000000001",
-    "reference": "TCK-0024",
+    "reference": "TCK-0041",
     "subject": "Cannot download my file",
     "description": "The download link says expired.",
     "category": "billing",
@@ -1044,11 +1048,11 @@ Example (recorded, ids fake, personal data replaced):
     "project": null,
     "assignee": null,
     "conversation_id": "00000000-0000-4000-8000-000000000003",
-    "first_response_due_at": "2026-12-08T03:44:37.121Z",
-    "first_responded_at": "2026-12-07T03:44:37.233Z",
-    "resolved_at": "2026-12-07T03:44:37.242Z",
-    "created_at": "2026-12-07T03:44:37.134Z",
-    "updated_at": "2026-12-07T03:44:37.252Z"
+    "first_response_due_at": "2026-12-16T18:51:00.847Z",
+    "first_responded_at": "2026-12-15T18:51:00.922Z",
+    "resolved_at": "2026-12-15T18:51:00.933Z",
+    "created_at": "2026-12-15T18:51:00.850Z",
+    "updated_at": "2026-12-15T18:51:00.933Z"
   },
   "message": {
     "id": "00000000-0000-4000-8000-000000000004",
@@ -1065,7 +1069,7 @@ Example (recorded, ids fake, personal data replaced):
     "attachments": [],
     "reply_to_id": null,
     "edited_at": null,
-    "created_at": "2026-12-07T03:44:37.225Z",
+    "created_at": "2026-12-15T18:51:00.914Z",
     "internal": false
   },
   "changed": true
@@ -1140,7 +1144,7 @@ Fields (inferred from recorded responses):
 | Field | Type | Nullable | Present | Notes |
 | --- | --- | --- | --- | --- |
 | `count` | number | no | always |  |
-| `next` | null (only null seen) | yes | always |  |
+| `next` | string | yes | always |  |
 | `previous` | null (only null seen) | yes | always |  |
 | `results` | object[] | no | always |  |
 | `results[].id` | string (uuid) | no | always |  |
@@ -1181,8 +1185,8 @@ Example (recorded, ids fake, personal data replaced):
 
 ```json
 {
-  "count": 19,
-  "next": null,
+  "count": 36,
+  "next": "/api/v1/admin/enquiries?page=2",
   "previous": null,
   "results": [
     {
@@ -1209,28 +1213,35 @@ Example (recorded, ids fake, personal data replaced):
       "consent_privacy": true,
       "assignee": null,
       "converted_project": null,
-      "created_at": "2026-12-07T03:44:21.736Z",
-      "updated_at": "2026-12-07T03:44:21.736Z"
+      "created_at": "2026-12-15T18:48:30.302Z",
+      "updated_at": "2026-12-15T18:48:30.302Z"
     },
     {
       "id": "00000000-0000-4000-8000-000000000003",
-      "enquiry_type": "quote",
+      "enquiry_type": "contact",
       "status": "new",
-      "name": "Takondwa Mbewe",
-      "email": "client.demo@example.com",
+      "name": "Demo",
+      "email": "translator.demo@example.com",
       "phone": null,
-      "subject": "Custom quote for PRJ-0546: Radio interviews",
-      "message": "Please quote for 20 more minutes of audio.",
+      "subject": null,
+      "message": null,
       "message_format": "text",
       "service_interest": null,
-      "attachments": [],
-      "source": "client_portal",
+      "attachments": [
+        {
+          "file_id": "00000000-0000-4000-8000-000000000004",
+          "name": "interview.mp3",
+          "size_bytes": 17,
+          "mime_type": "audio/mpeg"
+        }
+      ],
+      "source": null,
       "utm": {},
       "consent_privacy": true,
       "assignee": null,
       "converted_project": null,
-      "created_at": "2026-12-07T03:43:56.839Z",
-      "updated_at": "2026-12-07T03:43:56.839Z"
+      "created_at": "2026-12-15T18:38:55.239Z",
+      "updated_at": "2026-12-15T18:38:55.239Z"
     }
   ]
 }
@@ -1341,7 +1352,7 @@ Example (recorded, ids fake, personal data replaced):
   "enquiry_type": "contact",
   "status": "contacted",
   "name": "Thoko Phiri",
-  "email": "officer.demo@example.com",
+  "email": "client.demo@example.com",
   "phone": null,
   "subject": "Quote <i>please</i>",
   "message": "<script>alert(\"x\")</script><b>Hello</b>",
@@ -1362,8 +1373,8 @@ Example (recorded, ids fake, personal data replaced):
     "full_name": "Mphatso Chirwa"
   },
   "converted_project": null,
-  "created_at": "2026-12-07T03:44:37.386Z",
-  "updated_at": "2026-12-07T03:44:37.457Z"
+  "created_at": "2026-12-15T18:51:01.105Z",
+  "updated_at": "2026-12-15T18:51:01.199Z"
 }
 ```
 
@@ -1488,7 +1499,7 @@ Example (recorded, ids fake, personal data replaced):
     "enquiry_type": "contact",
     "status": "converted",
     "name": "Thoko Phiri",
-    "email": "translator.demo@example.com",
+    "email": "orgclient.demo@example.com",
     "phone": "+26599*****67",
     "subject": "Interview transcripts",
     "message": "Please call me.",
@@ -1504,30 +1515,30 @@ Example (recorded, ids fake, personal data replaced):
     },
     "converted_project": {
       "id": "00000000-0000-4000-8000-000000000003",
-      "reference": "PRJ-0588",
+      "reference": "PRJ-0974",
       "title": "Interview transcripts",
       "status": "draft"
     },
-    "created_at": "2026-12-07T03:44:37.497Z",
-    "updated_at": "2026-12-07T03:44:37.540Z"
+    "created_at": "2026-12-15T18:51:01.256Z",
+    "updated_at": "2026-12-15T18:51:01.307Z"
   },
   "client": {
     "id": "00000000-0000-4000-8000-000000000004",
     "full_name": "Thokozani Phiri",
-    "email": "translator.demo@example.com",
+    "email": "orgclient.demo@example.com",
     "phone": "+26599*****67",
     "status": "invited",
     "created": true
   },
   "project": {
     "id": "00000000-0000-4000-8000-000000000003",
-    "reference": "PRJ-0588",
+    "reference": "PRJ-0974",
     "title": "Interview transcripts",
     "status": "draft"
   },
   "invitation": {
     "sent_by": "email",
-    "expires_at": "2026-12-14T03:44:37.548Z"
+    "expires_at": "2026-12-22T18:51:01.328Z"
   }
 }
 ```
@@ -1636,7 +1647,7 @@ Example (recorded, ids fake, personal data replaced):
 
 ```json
 {
-  "count": 49,
+  "count": 80,
   "next": "/api/v1/admin/conversations?page=2",
   "previous": null,
   "results": [
@@ -1647,7 +1658,7 @@ Example (recorded, ids fake, personal data replaced):
       "project": null,
       "ticket": {
         "id": "00000000-0000-4000-8000-000000000002",
-        "reference": "TCK-0020",
+        "reference": "TCK-0037",
         "status": "open"
       },
       "assignee": null,
@@ -1660,13 +1671,13 @@ Example (recorded, ids fake, personal data replaced):
         },
         "status": "sent",
         "body": "The download link says expired.",
-        "created_at": "2026-12-07T03:44:35.324Z"
+        "created_at": "2026-12-15T18:50:58.320Z"
       },
       "needs_reply": true,
       "is_participant": false,
       "unread_count": null,
-      "last_message_at": "2026-12-07T03:44:35.324Z",
-      "created_at": "2026-12-07T03:44:35.340Z"
+      "last_message_at": "2026-12-15T18:50:58.320Z",
+      "created_at": "2026-12-15T18:50:58.327Z"
     },
     {
       "id": "00000000-0000-4000-8000-000000000005",
@@ -1674,7 +1685,7 @@ Example (recorded, ids fake, personal data replaced):
       "subject": "Radio interviews",
       "project": {
         "id": "00000000-0000-4000-8000-000000000006",
-        "reference": "PRJ-0409",
+        "reference": "PRJ-0898",
         "title": "Radio interviews"
       },
       "ticket": null,
@@ -1688,13 +1699,13 @@ Example (recorded, ids fake, personal data replaced):
         },
         "status": "sent",
         "body": "m29",
-        "created_at": "2026-12-07T03:42:35.914Z"
+        "created_at": "2026-12-15T18:49:46.352Z"
       },
       "needs_reply": true,
       "is_participant": false,
       "unread_count": null,
-      "last_message_at": "2026-12-07T03:42:35.914Z",
-      "created_at": "2026-12-07T03:42:35.414Z"
+      "last_message_at": "2026-12-15T18:49:46.352Z",
+      "created_at": "2026-12-15T18:49:45.450Z"
     }
   ]
 }
@@ -1805,7 +1816,7 @@ Example (recorded, ids fake, personal data replaced):
   "attachments": [],
   "reply_to_id": null,
   "edited_at": null,
-  "created_at": "2026-12-07T03:44:38.349Z",
+  "created_at": "2026-12-15T18:51:02.617Z",
   "internal": false
 }
 ```
@@ -2038,7 +2049,7 @@ Query parameters:
 | `from` | string (date) | no |  |
 | `to` | string (date) | no |  |
 
-Example query: `?action=t3d7de522.&entity_type=fixture&entity_id=00000000-0000-4000-8000-000000000001`
+Example query: `?action=t5ac831d4.&entity_type=fixture&entity_id=00000000-0000-4000-8000-000000000001`
 
 #### Response
 
@@ -2055,7 +2066,7 @@ Fields (inferred from recorded responses):
 | `previous` | string | yes | always |  |
 | `results` | object[] | no | always |  |
 | `results[].id` | string | no | always |  |
-| `results[].action` | string | no | always | seen: setting.update, t3d7de522.create, t3d7de522.secret, t3d7de522.update |
+| `results[].action` | string | no | always | seen: setting.update, t5ac831d4.create, t5ac831d4.secret, t5ac831d4.update |
 | `results[].entity_type` | string | no | always | seen: fixture, setting |
 | `results[].entity_id` | string (uuid) | no | always |  |
 | `results[].actor` | object | yes | always |  |
@@ -2076,8 +2087,8 @@ Example (recorded, ids fake, personal data replaced):
   "previous": null,
   "results": [
     {
-      "id": "1572",
-      "action": "t3d7de522.secret",
+      "id": "2511",
+      "action": "t5ac831d4.secret",
       "entity_type": "fixture",
       "entity_id": "00000000-0000-4000-8000-000000000001",
       "actor": null,
@@ -2086,14 +2097,14 @@ Example (recorded, ids fake, personal data replaced):
       "occurred_at": "2026-03-03T07:00:00.000Z"
     },
     {
-      "id": "1571",
-      "action": "t3d7de522.update",
+      "id": "2510",
+      "action": "t5ac831d4.update",
       "entity_type": "fixture",
       "entity_id": "00000000-0000-4000-8000-000000000001",
       "actor": {
         "id": "00000000-0000-4000-8000-000000000002",
         "full_name": "Mphatso Chirwa",
-        "email": "orgclient.demo@example.com",
+        "email": "client.demo@example.com",
         "user_type": "staff"
       },
       "ip_address": null,
@@ -2158,7 +2169,7 @@ Fields (inferred from recorded responses):
 | Field | Type | Nullable | Present | Notes |
 | --- | --- | --- | --- | --- |
 | `id` | string | no | always |  |
-| `action` | string | no | always | seen: t3d7de522.secret |
+| `action` | string | no | always | seen: t5ac831d4.secret |
 | `entity_type` | string | no | always | seen: fixture |
 | `entity_id` | string (uuid) | no | always |  |
 | `actor` | null (only null seen) | yes | always |  |
@@ -2172,8 +2183,8 @@ Example (recorded, ids fake, personal data replaced):
 
 ```json
 {
-  "id": "1572",
-  "action": "t3d7de522.secret",
+  "id": "2511",
+  "action": "t5ac831d4.secret",
   "entity_type": "fixture",
   "entity_id": "00000000-0000-4000-8000-000000000001",
   "actor": null,
@@ -2279,7 +2290,7 @@ Fields (inferred from recorded responses):
 | `patterns` | object[] | no | always |  |
 | `patterns[].key` | string | no | always |  |
 | `patterns[].group` | string | no | always |  |
-| `patterns[].type` | string | no | always | seen: array, decimal |
+| `patterns[].type` | string | no | always | seen: array, decimal, object |
 | `patterns[].description` | string | no | always |  |
 
 Example (recorded, ids fake, personal data replaced):
@@ -2365,7 +2376,7 @@ Example (recorded, ids fake, personal data replaced):
       "key": "pay.default_rate.<service_code>",
       "group": "pay",
       "type": "decimal",
-      "description": "Default linguist pay rate per unit for a service (MWK, at most 4 decimals)"
+      "description": "Default linguist pay rate per unit for a service (MWK, at most 4 decimals); used when pay.task_rates.<service> has no rate for the task type"
     }
   ]
 }
@@ -2478,7 +2489,7 @@ Example (recorded, ids fake, personal data replaced):
   "sensitive": false,
   "requires_reauth": true,
   "alerts_super_admins": true,
-  "updated_at": "2026-12-07T03:44:13.021Z",
+  "updated_at": "2026-12-15T18:50:43.067Z",
   "updated_by": {
     "id": "00000000-0000-4000-8000-000000000001",
     "full_name": "Mphatso Chirwa"
@@ -2610,10 +2621,10 @@ Example (recorded, ids fake, personal data replaced):
       "last_test": {
         "ok": true,
         "message": "Provider \"simulator\" is available; no payment was created",
-        "tested_at": "2026-12-07T03:40:04.018Z",
+        "tested_at": "2026-12-15T18:37:56.501Z",
         "tested_by": "00000000-0000-4000-8000-000000000001"
       },
-      "updated_at": "2026-12-07T03:40:04.023Z",
+      "updated_at": "2026-12-15T18:37:56.511Z",
       "updated_by": {
         "id": "00000000-0000-4000-8000-000000000001",
         "full_name": "Mphatso Chirwa"
@@ -2650,10 +2661,10 @@ Example (recorded, ids fake, personal data replaced):
       "last_test": {
         "ok": true,
         "message": "Sent to your own phone with fake-sms",
-        "tested_at": "2026-12-07T03:40:03.995Z",
+        "tested_at": "2026-12-15T18:37:56.457Z",
         "tested_by": "00000000-0000-4000-8000-000000000001"
       },
-      "updated_at": "2026-12-07T03:40:03.999Z",
+      "updated_at": "2026-12-15T18:37:56.468Z",
       "updated_by": {
         "id": "00000000-0000-4000-8000-000000000001",
         "full_name": "Mphatso Chirwa"
@@ -2804,10 +2815,10 @@ Example (recorded, ids fake, personal data replaced):
   "last_test": {
     "ok": false,
     "message": "Connection refused",
-    "tested_at": "2026-12-07T03:40:03.954Z",
+    "tested_at": "2026-12-15T18:37:56.386Z",
     "tested_by": "00000000-0000-4000-8000-000000000001"
   },
-  "updated_at": "2026-12-07T03:44:13.240Z",
+  "updated_at": "2026-12-15T18:50:43.337Z",
   "updated_by": {
     "id": "00000000-0000-4000-8000-000000000002",
     "full_name": "Mphatso Chirwa"
@@ -2886,7 +2897,7 @@ Example (recorded, ids fake, personal data replaced):
   "provider": "email",
   "ok": true,
   "message": "Sent to your own address with fake",
-  "tested_at": "2026-12-07T03:44:13.652Z",
+  "tested_at": "2026-12-15T18:50:43.904Z",
   "tested_by": "00000000-0000-4000-8000-000000000001"
 }
 ```

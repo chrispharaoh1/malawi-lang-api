@@ -89,6 +89,7 @@ describe('settings', () => {
     expect((res.body.patterns as { key: string }[]).map((p) => p.key)).toEqual([
       'tasks.pipeline.<service_code>',
       'pay.default_rate.<service_code>',
+      'pay.task_rates.<service_code>',
     ]);
     expect(keys.some((k) => k.startsWith('integrations.'))).toBe(false);
     expectError(

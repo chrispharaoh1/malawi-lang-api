@@ -22,6 +22,23 @@ export const TASK_TYPES = [
 ] as const;
 export type TaskType = (typeof TASK_TYPES)[number];
 
+/**
+ * Names of the task types shown to people (blocked_by titles, unblock hints). ny null: no
+ * Chichewa yet, English is used (docs/translations-todo.md).
+ */
+export const TASK_TYPE_LABELS: Record<TaskType, { en: string; ny: string | null }> = {
+  intake_check: { en: 'Intake check', ny: null },
+  transcribe: { en: 'Transcription', ny: null },
+  translate: { en: 'Translation', ny: null },
+  proofread: { en: 'Proofreading', ny: null },
+  subtitle_timing: { en: 'Subtitle timing', ny: null },
+  script_check: { en: 'Script check', ny: null },
+  record: { en: 'Recording', ny: null },
+  edit_audio: { en: 'Audio editing', ny: null },
+  qa_review: { en: 'Quality review', ny: null },
+  deliver: { en: 'Delivery', ny: null },
+};
+
 /** Task types done by staff; every other type is done by a linguist. */
 export const STAFF_TASK_TYPES: ReadonlySet<TaskType> = new Set([
   'intake_check',

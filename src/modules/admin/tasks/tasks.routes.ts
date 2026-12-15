@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { requirePermission } from '../../../middleware/require-permission.js';
+import { requireAnyPermission, requirePermission } from '../../../middleware/require-permission.js';
 import { validate } from '../../../middleware/validate.js';
 import { requestIdParams } from '../requests/requests.schema.js';
 import { adminTasksController as c } from './tasks.controller.js';
@@ -65,9 +65,11 @@ adminTasksRouter.post(
   validate({ params: taskIdParams, body: reassignTaskBody }),
   c.reassign,
 );
+// tasks:edit; or tasks:work for the staff member completing a staff step assigned to them
+// (checked in the service).
 adminTasksRouter.post(
   '/tasks/:taskId/status',
-  requirePermission('tasks:edit'),
+  requireAnyPermission('tasks:edit', 'tasks:work'),
   validate({ params: taskIdParams, body: taskStatusBody }),
   c.changeStatus,
 );

@@ -24,6 +24,7 @@ import type {
 } from './transcripts.schema.js';
 import { waveformTool, type WaveformPeaks } from './waveform.js';
 import { editorContext } from './editor-context.js';
+import { blockedEditError } from './task-blocked.js';
 import { workRepository } from './work.repository.js';
 
 /** Task statuses in which the linguist may change the transcript. */
@@ -109,6 +110,8 @@ async function loadVisible(user: AuthUser, transcriptId: string): Promise<Visibl
 async function loadEditable(user: AuthUser, transcriptId: string): Promise<VisibleTranscript> {
   const row = await loadVisible(user, transcriptId);
   if (!isEditable(row)) {
+    const blocked = await blockedEditError(row.service_request_id, row.service_requests.tasks);
+    if (blocked) throw blocked;
     throw new AppError(
       409,
       'TASK_NOT_EDITABLE',

@@ -447,17 +447,15 @@ export type AdminListLinguistsItem = {
   full_name: string;
   /** format: email */
   email: string;
-  phone: null;
+  phone: null | string;
   /** values seen: active */
   status: string;
-  /** values seen: senior, standard */
-  tier: string;
-  /** values seen: available, busy */
-  availability: string;
-  /** format: decimal */
-  quality_score: string;
-  /** format: decimal */
-  on_time_rate: string;
+  /** values seen: linguist, staff */
+  candidate_type: string;
+  tier: null | string;
+  availability: null | string;
+  quality_score: null | string;
+  on_time_rate: null | string;
   tasks_completed: number;
   open_tasks: number;
   nda_signed: boolean;
@@ -482,6 +480,10 @@ export type AdminListLinguistsItem = {
     rank: number;
     warnings: string[];
   };
+  roles?: {
+    slug: string;
+    name: string;
+  }[];
 };
 
 /**
@@ -503,6 +505,8 @@ export type AdminGetLinguistResponse = {
   phone: null;
   /** values seen: active, suspended */
   status: string;
+  /** values seen: linguist */
+  candidate_type: string;
   /** values seen: senior, standard */
   tier: string;
   /** values seen: available, busy */
@@ -607,6 +611,8 @@ export type AdminUpdateLinguistResponse = {
   phone: null;
   /** values seen: active */
   status: string;
+  /** values seen: linguist */
+  candidate_type: string;
   /** values seen: reviewer, standard */
   tier: string;
   /** values seen: available, away */

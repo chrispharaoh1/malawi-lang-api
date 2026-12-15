@@ -18,6 +18,7 @@ import type {
   SubtitleExportQuery,
 } from './subtitles.schema.js';
 import { editorContext } from './editor-context.js';
+import { blockedEditError } from './task-blocked.js';
 import { workRepository } from './work.repository.js';
 
 /** Task statuses in which the linguist may change the track. */
@@ -97,6 +98,8 @@ async function loadVisible(user: AuthUser, trackId: string): Promise<VisibleTrac
 async function loadEditable(user: AuthUser, trackId: string): Promise<VisibleTrack> {
   const row = await loadVisible(user, trackId);
   if (!row.service_requests.tasks.some((t) => EDITABLE_TASK_STATUSES.includes(t.status))) {
+    const blocked = await blockedEditError(row.service_request_id, row.service_requests.tasks);
+    if (blocked) throw blocked;
     throw new AppError(
       409,
       'TASK_NOT_EDITABLE',

@@ -286,7 +286,8 @@ export const financeService = {
           },
         };
       }),
-      // TODO(phase-2): linguist payouts due.
+      // TODO(phase-2): linguist payouts due. Tasks without pay_rate (tasks.pay.rate_missing)
+      // are never paid out: the payout run must refuse or list them until a rate is set.
       payouts_due: null,
     };
   },

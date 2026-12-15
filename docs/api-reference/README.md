@@ -6,7 +6,7 @@ This folder is the reference for building the website, client portal, admin port
 
 ## How to use this reference
 
-- [INDEX.md](INDEX.md): every endpoint (510: 311 implemented, 199 planned) with its access, phase, status and a link to its chapter.
+- [INDEX.md](INDEX.md): every endpoint (511: 312 implemented, 199 planned) with its access, phase, status and a link to its chapter.
 - One chapter per area, each endpoint in the same block: purpose, who can call it, phase and status, request (headers, path and query parameters, body with an example), response (fields with types and nullability, a recorded example), errors, side effects and UI notes:
   - [auth.md](auth.md): Authentication and account
   - [public.md](public.md): Public website
@@ -51,10 +51,10 @@ Example `POST /auth/login` response (recorded):
   "access_token": "eyJhbGciOi…(shortened)",
   "expires_in": 900,
   "refresh_token": "eyJhbGciOi…(shortened)",
-  "refresh_token_expires_at": "2027-01-06T03:42:38.594Z",
+  "refresh_token_expires_at": "2027-01-14T18:51:24.524Z",
   "user": {
     "id": "00000000-0000-4000-8000-000000000001",
-    "email": "transcriber.demo@example.com",
+    "email": "client.demo@example.com",
     "phone": "+26599*****67",
     "full_name": "Takondwa Mbewe",
     "display_name": null,
@@ -67,8 +67,8 @@ Example `POST /auth/login` response (recorded):
     "two_factor_enabled": false,
     "marketing_opt_in": false,
     "avatar_file_id": null,
-    "last_login_at": "2026-12-07T03:42:38.485Z",
-    "created_at": "2026-12-07T03:42:38.488Z"
+    "last_login_at": "2026-12-15T18:51:24.398Z",
+    "created_at": "2026-12-15T18:51:24.400Z"
   }
 }
 ```
@@ -165,7 +165,7 @@ Every error has the same shape and an HTTP status that matches it:
 - `request_id` identifies the request in the server logs: show it on unexpected errors.
 - **413** comes as `PAYLOAD_TOO_LARGE` (JSON body) or `FILE_TOO_LARGE` (file; `details` gives the limit). **429** comes as `RATE_LIMITED` with the headers below.
 
-### All error codes (176), by HTTP status
+### All error codes (178), by HTTP status
 
 Found in the code. "Where" is the module or middleware that raises it; each endpoint lists the codes it was seen returning in the tests plus those its middleware can return.
 
@@ -198,7 +198,7 @@ Found in the code. "Where" is the module or middleware that raises it; each endp
 | 403 | `INVALID_SIGNATURE` | This link is invalid or has expired | dev-storage | Hide or disable the action and show the message. |
 | 403 | `INVITATION_NOT_ACCEPTED` | Accept your invitation before signing in. Use the link in the invitation email. | auth | Hide or disable the action and show the message. |
 | 403 | `LINGUIST_ONLY` | This is only available to linguists | work | Hide or disable the action and show the message. |
-| 403 | `PERMISSION_DENIED` | You need the "…" permission to do this | admin/requests, admin/tags-notes, middleware | Hide or disable the action and show the message. |
+| 403 | `PERMISSION_DENIED` | You need the "…" permission to do this | admin/requests, admin/tags-notes, admin/tasks, middleware | Hide or disable the action and show the message. |
 | 403 | `PROJECT_OWNER_ONLY` | Only the person who created this project can change it | projects, services/billing-access.service | Hide or disable the action and show the message. |
 | 403 | `REAUTH_REQUIRED` | Your current password is incorrect | me, middleware | Ask for the current password and repeat the request with current_password in the body. |
 | 403 | `ROLE_LOCKED` | The Super Admin role's permissions cannot be changed | admin/roles | Hide or disable the action and show the message. |
@@ -263,6 +263,7 @@ Found in the code. "Where" is the module or middleware that raises it; each endp
 | 409 | `REVISION_LIMIT_REACHED` | At most … open revision requests per deliverable | deliverables | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `ROLE_IN_USE` | This role is assigned to users; remove it from them first | admin/roles | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `ROLE_NOT_APPLICABLE` | These roles are not for … accounts | admin/users | Reload the record and show the message; the action does not fit the current state. |
+| 409 | `SKIP_NOT_ALLOWED` | - | admin/tasks | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `SLUG_TAKEN` | This address is already used by another case study | admin/cms | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `SOURCE_SUPERSEDED` | This transcript version was replaced | admin/deliverables | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `SPEAKER_LABEL_EXISTS` | Another speaker already has this label | work | Reload the record and show the message; the action does not fit the current state. |
@@ -271,6 +272,7 @@ Found in the code. "Where" is the module or middleware that raises it; each endp
 | 409 | `TAG_EXISTS` | A tag named "…" already exists | admin/tags-notes | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `TASK_ALREADY_ASSIGNED` | The task is already assigned; use POST /admin/tasks/{id}/reassign with a reason | admin/tasks | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `TASK_ALREADY_STARTED` | Only a task that has not started can be cancelled | admin/tasks | Reload the record and show the message; the action does not fit the current state. |
+| 409 | `TASK_BLOCKED` | This task cannot be edited yet. …. | work | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `TASK_CLOSED` | The task is "…" | admin/tasks | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `TASK_NOT_ASSIGNED` | The task is not assigned; use assign | admin/tasks | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `TASK_NOT_EDITABLE` | The task cannot be edited while it is "…" | admin/tasks, work | Reload the record and show the message; the action does not fit the current state. |

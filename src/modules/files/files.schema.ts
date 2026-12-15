@@ -51,3 +51,27 @@ export interface SignedUrlResponse {
   expires_at: string;
   file_name: string;
 }
+
+/**
+ * GET /files/{id}/waveform. waveform is set only when status is "ready"; its url serves the
+ * peaks JSON (BBC audiowaveform format version 2: data = [min0, max0, min1, max1, ...],
+ * 8-bit values, one pair per samples_per_pixel samples at sample_rate).
+ */
+export interface WaveformResponse {
+  file_id: string;
+  status: 'ready' | 'pending' | 'unavailable';
+  reason: string | null;
+  waveform: {
+    format: 'audiowaveform-json-v2';
+    channels: 1;
+    bits: 8;
+    sample_rate: number;
+    samples_per_pixel: number;
+    samples_per_second: number;
+    length: number;
+    duration_ms: number;
+    url: string;
+    expires_in: number;
+    expires_at: string;
+  } | null;
+}

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { CURRENCIES } from '../common/money.js';
-import { DEFAULT_PIPELINES, pipelineSchema } from './pipelines.js';
+import { DEFAULT_PIPELINES, pipelineSchema, STAFF_TASK_TYPES, TASK_TYPES } from './pipelines.js';
 
 /*
  * Every setting the API knows (settings.setting_key). GET /admin/settings lists these and
@@ -73,7 +73,10 @@ export const businessHoursSchema = z
         closes: clockTime,
       })
       .strict()
-      .refine((p) => p.opens < p.closes, { message: 'closes must be after opens', path: ['closes'] }),
+      .refine((p) => p.opens < p.closes, {
+        message: 'closes must be after opens',
+        path: ['closes'],
+      }),
   )
   .max(7)
   .refine(
@@ -96,6 +99,15 @@ export const PAYPAL_SECRET_VARIABLES = [
 ] as const;
 const decimalText = (pattern: RegExp, message: string) =>
   z.union([z.number().nonnegative().finite(), z.string().trim().regex(pattern, message)]);
+
+const rateText = decimalText(/^\d{1,10}(\.\d{1,4})?$/, 'Use a number with at most 4 decimals');
+/** Linguist task types: the ones paid per unit (staff steps are not). */
+const PAID_TASK_TYPES = TASK_TYPES.filter((t) => !STAFF_TASK_TYPES.has(t));
+/** pay.task_rates.<service_code>: a rate per linguist task type. */
+export const taskRatesSchema = z
+  .object(Object.fromEntries(PAID_TASK_TYPES.map((t) => [t, rateText.optional()])))
+  .strict()
+  .refine((v) => Object.keys(v).length > 0, 'Give a rate for at least one task type');
 
 const DEFINITIONS: SettingDefinition[] = [
   /* General -------------------------------------------------------------------- */
@@ -370,6 +382,16 @@ const DEFINITIONS: SettingDefinition[] = [
       .max(24 * 30),
     default: 24,
   },
+  /* Tasks ------------------------------------------------------------------------- */
+  {
+    key: 'tasks.wait_for_staff_steps',
+    group: 'tasks',
+    type: 'boolean',
+    description:
+      'true (default): a linguist task waits for every earlier step of its order, staff steps (intake check, quality review) included. false: linguist tasks wait only for earlier linguist tasks; unfinished staff steps no longer block them.',
+    schema: z.boolean(),
+    default: true,
+  },
   /* Per service --------------------------------------------------------------------- */
   {
     key: 'tasks.pipeline',
@@ -384,8 +406,19 @@ const DEFINITIONS: SettingDefinition[] = [
     key: 'pay.default_rate',
     group: 'pay',
     type: 'decimal',
-    description: 'Default linguist pay rate per unit for a service (MWK, at most 4 decimals)',
-    schema: decimalText(/^\d{1,10}(\.\d{1,4})?$/, 'Use a number with at most 4 decimals'),
+    description:
+      'Default linguist pay rate per unit for a service (MWK, at most 4 decimals); used when pay.task_rates.<service> has no rate for the task type',
+    schema: rateText,
+    default: null,
+    perService: true,
+  },
+  {
+    key: 'pay.task_rates',
+    group: 'pay',
+    type: 'object',
+    description:
+      'Linguist pay rate per unit for each task type of a service, e.g. { "transcribe": "600", "proofread": "250" } (MWK, at most 4 decimals). A skill rate_override comes first; pay.default_rate.<service> is the fallback.',
+    schema: taskRatesSchema,
     default: null,
     perService: true,
   },

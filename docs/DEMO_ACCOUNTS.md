@@ -33,6 +33,26 @@ Also seeded:
 - **Notifications** for the individual client: four in-app notifications, one already read.
 - **Bank details** (`payments.bank_details` setting): a placeholder bank account shown for bank
   transfers. Replace it before going live.
+- **Linguist pay rates** (PLACEHOLDER values in MWK per unit of the service; the owner sets
+  the real ones in Admin > Settings). Assigning a demo task to a linguist gives it a rate, so
+  there is no NO_PAY_RATE warning. Settings that already exist are left alone.
+
+  | Setting | Demo value |
+  |---------|------------|
+  | `pay.task_rates.transcription` | `{ "transcribe": "600", "proofread": "250" }` (per audio minute) |
+  | `pay.task_rates.translation` | `{ "translate": "10", "proofread": "4" }` (per word) |
+  | `pay.task_rates.subtitling` | `{ "transcribe": "600", "translate": "700", "subtitle_timing": "500", "proofread": "250" }` (per video minute) |
+  | `pay.task_rates.voice_over` | `{ "script_check": "1000", "record": "6000", "edit_audio": "2000" }` (per finished minute) |
+  | `pay.default_rate.<service>` | Fallback for a task type not listed above: transcription 400, translation 8, subtitling 400, voice_over 3000 |
+
+  Order used when a task is assigned: the linguist skill's `rate_override`, then
+  `pay.task_rates.<service>` for the task type, then `pay.default_rate.<service>`. With none,
+  the assignment still succeeds with a `NO_PAY_RATE` warning; set the rate with
+  `PATCH /admin/tasks/{id}` (`pay_rate`, `currency`).
+- **Task order setting** `tasks.wait_for_staff_steps` is not seeded: its default (true) makes
+  linguist tasks wait for unfinished staff steps such as the intake check.
+- **Waveforms:** the demo source files are short silent WAVs. To make their waveform peaks
+  (GET /files/{id}/waveform) run `npm run dev:make-waveforms` (needs ffmpeg).
 - No second set of demo accounts for the test database: the seed has no target option (it
   always uses `DATABASE_URL`), and tests create their own users.
 

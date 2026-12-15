@@ -272,7 +272,7 @@ export type PublicListFaqsQuery = {
 export type PublicListFaqsItem = {
   /** format: uuid */
   id: string;
-  /** values seen: catf94f9e77e0 */
+  /** values seen: catce69759b8e */
   category: string;
   question: string;
   answer: string;
