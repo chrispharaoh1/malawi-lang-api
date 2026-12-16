@@ -99,7 +99,7 @@ export type AdminListDashboardAlertsResponse = {
       /** format: uuid */
       id: string;
       reference: string;
-      /** values seen: submitted */
+      /** values seen: queued, submitted */
       status: string;
       /** values seen: normal */
       priority: string;
@@ -1366,7 +1366,7 @@ export type AdminListRequestsItem = {
   /** format: uuid */
   id: string;
   reference: string;
-  /** values seen: awaiting_payment, delivered, queued, quote_sent, submitted */
+  /** values seen: awaiting_payment, in_progress, queued, quote_sent, submitted */
   status: string;
   /** values seen: normal, urgent */
   priority: string;
@@ -1378,7 +1378,7 @@ export type AdminListRequestsItem = {
   source_language: null | string;
   target_language: null | string;
   quantity: string;
-  /** values seen: audio_minute, word */
+  /** values seen: audio_minute, video_minute, word */
   unit: string;
   /** format: decimal */
   unit_price: string;
@@ -1394,7 +1394,7 @@ export type AdminListRequestsItem = {
     id: string;
     reference: string;
     title: string;
-    /** values seen: awaiting_payment, completed, draft, in_progress, queued, quote_sent, submitted */
+    /** values seen: completed, draft, in_progress, queued, quote_sent, submitted */
     status: string;
   };
   client: {
@@ -1902,6 +1902,19 @@ export type AdminCreateRequestGenerateTaskResponse = {
     started_at: null;
     submitted_at: null;
     approved_at: null;
+    round: number;
+    /** values seen: normal */
+    priority: string;
+    language_pair: {
+      source: {
+        code: string;
+        name: string;
+      };
+      target: null | {
+        code: string;
+        name: string;
+      };
+    };
     pay: {
       unit: null | string;
       rate: null;
@@ -2145,6 +2158,16 @@ export type AdminCreateRequestTaskResponse = {
   started_at: null;
   submitted_at: null;
   approved_at: null;
+  round: number;
+  /** values seen: normal */
+  priority: string;
+  language_pair: {
+    source: {
+      code: string;
+      name: string;
+    };
+    target: null;
+  };
   pay: {
     /** values seen: audio_minute */
     unit: string;

@@ -1,7 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import { AppError, ConflictError, NotFoundError } from '../../../common/errors.js';
 import { Decimal, formatMoney, roundMoney } from '../../../common/money.js';
-import { buildPage, orderByArgs, pageArgs } from '../../../common/pagination.js';
+import { buildPage, orderByArgs, pageArgs, parseSort } from '../../../common/pagination.js';
 import type { AuthUser } from '../../../common/types.js';
 import type { Scope } from '../../../config/permissions.js';
 import {
@@ -17,6 +17,16 @@ import { auditService, type AuditContext } from '../../../services/audit.service
 import { notificationService } from '../../../services/notification.service.js';
 import { effectiveScope, getUserPermissions } from '../../../services/permission.service.js';
 import { settingsService } from '../../../services/settings.service.js';
+import { reviewChecks, type CheckItem } from '../../../services/review-checks.js';
+import {
+  encodeReview,
+  readSubmissionSnapshot,
+  roundsOf,
+  submissionContent,
+  taskReviewService,
+  workKind,
+  type ReviewComment,
+} from '../../../services/task-review.service.js';
 import {
   canTransitionTask,
   isTaskReady,
@@ -37,12 +47,13 @@ import {
   type TaskDetailRow,
   type TaskRow,
 } from './tasks.repository.js';
-import type {
-  AddTaskBody,
-  AssignTaskBody,
-  ListTasksQuery,
-  PatchTaskBody,
-  TaskStatusBody,
+import {
+  TASK_SORTS,
+  type AddTaskBody,
+  type AssignTaskBody,
+  type ListTasksQuery,
+  type PatchTaskBody,
+  type TaskStatusBody,
 } from './tasks.schema.js';
 
 /*
@@ -68,6 +79,8 @@ const OPEN_WORK = ['queued', 'in_progress', 'returned'];
  * review is never skipped: it is what the client pays for (delivery also needs it approved).
  */
 const SKIPPABLE = new Set(['intake_check', 'deliver']);
+/** Task statuses whose work a reviewer can read (GET /admin/tasks/{id}/work). */
+const REVIEWABLE = new Set(['submitted', 'returned', 'approved']);
 /** Reassigning these puts the work back in the queue for the new assignee. */
 const REQUEUE_ON_REASSIGN = new Set(['in_progress', 'submitted']);
 
@@ -137,7 +150,7 @@ async function pipelineFor(serviceCode: string): Promise<PipelineStep[]> {
 const payAmount = (rate: string | Decimal | null, quantity: string | Decimal) =>
   rate === null ? null : roundMoney(new Decimal(rate).times(quantity));
 
-export function toTask(row: TaskRow, block: BlockState) {
+export function toTask(row: TaskRow, block: BlockState, round = 0) {
   const request = row.service_requests;
   return {
     id: row.id,
@@ -155,6 +168,15 @@ export function toTask(row: TaskRow, block: BlockState) {
     started_at: row.started_at,
     submitted_at: row.submitted_at,
     approved_at: row.approved_at,
+    /** Submissions so far (round n = the n-th submission; 0 = never submitted). */
+    round,
+    /** The request's priority (low, normal, high, urgent). */
+    priority: request.priority,
+    /** The request's languages (target null for services without one). */
+    language_pair: {
+      source: request.languages_service_requests_source_language_idTolanguages,
+      target: request.languages_service_requests_target_language_idTolanguages,
+    },
     pay: {
       unit: row.pay_unit,
       rate: row.pay_rate === null ? null : formatUnitPrice(row.pay_rate),
@@ -183,6 +205,7 @@ function toTaskDetail(
     history: Awaited<ReturnType<typeof repo.statusHistory>>;
     siblings: Awaited<ReturnType<typeof repo.siblings>>;
     waitForStaffSteps: boolean;
+    round: number;
   },
 ) {
   const request = row.service_requests;
@@ -193,6 +216,7 @@ function toTaskDetail(
       waitForStaffSteps: extra.waitForStaffSteps,
       audience: 'staff',
     }),
+    extra.round,
   );
   return {
     ...base,
@@ -224,11 +248,19 @@ function toTaskDetail(
           duration_seconds: file.duration_seconds === null ? null : Number(file.duration_seconds),
         }
       : null,
+    /**
+     * Status changes, oldest first. from, to, actor and at (Prompt B5) repeat from_status,
+     * to_status, changed_by and changed_at, which are kept for existing callers.
+     */
     history: extra.history.map((h) => ({
       id: Number(h.id),
+      from: h.from_status,
+      to: h.to_status,
+      reason: h.reason,
+      actor: h.users ? { id: h.users.id, name: h.users.full_name } : null,
+      at: h.changed_at,
       from_status: h.from_status,
       to_status: h.to_status,
-      reason: h.reason,
       changed_at: h.changed_at,
       changed_by: h.users,
     })),
@@ -254,9 +286,10 @@ const auditFields = (row: TaskRow) => ({
 
 /** toTask for several rows, with blocked / blocked_by / unblock_hint from their requests. */
 async function withBlocks(rows: readonly TaskRow[]) {
-  const [siblings, waitForStaffSteps] = await Promise.all([
+  const [siblings, waitForStaffSteps, rounds] = await Promise.all([
     repo.siblingsOf(rows.map((r) => r.service_request_id)),
     settingsService.waitForStaffSteps(),
+    roundsOf(rows.map((r) => r.id)),
   ]);
   const grouped = byRequest(siblings);
   return rows.map((row) =>
@@ -266,6 +299,7 @@ async function withBlocks(rows: readonly TaskRow[]) {
         waitForStaffSteps,
         audience: 'staff',
       }),
+      rounds.get(row.id) ?? 0,
     ),
   );
 }
@@ -388,6 +422,61 @@ async function checkAssignee(
   return { rate, warnings, staffTask: false };
 }
 
+/**
+ * Line comments must point at segments or cues of the task's request (current transcript or
+ * track): 422 INVALID_COMMENT_TARGET lists the ones that do not.
+ */
+async function checkCommentTargets(row: TaskRow, comments: readonly ReviewComment[]) {
+  const unknown: { target_type: string; target_id: string }[] = [];
+  for (const type of ['segment', 'cue'] as const) {
+    const ids = comments.filter((c) => c.target_type === type).map((c) => c.target_id);
+    const found = await taskReviewService.targetIds(row.service_request_id, type, ids);
+    for (const id of ids) if (!found.has(id)) unknown.push({ target_type: type, target_id: id });
+  }
+  if (unknown.length) {
+    throw new AppError(
+      422,
+      'INVALID_COMMENT_TARGET',
+      "Some comments point at lines that are not part of this task's work",
+      { unknown },
+    );
+  }
+}
+
+/**
+ * After a move: the assignee hears about a review decision on submitted work (task_returned,
+ * task_approved), and the assignees of tasks that no longer wait hear they can start
+ * (task_unblocked). Runs in the background; never fails the move.
+ */
+function notifyAfterMove(
+  row: TaskRow,
+  to: string,
+  reason: string | null,
+  commentCount: number,
+  unblocked: readonly { task_id: string; assignee: { id: string } | null }[],
+) {
+  if (row.status === 'submitted' && row.assignee_id) {
+    if (to === 'returned') {
+      notificationService.notifyTaskReturned({
+        taskId: row.id,
+        assigneeId: row.assignee_id,
+        reason: reason ?? '',
+        commentCount,
+      });
+    } else if (to === 'approved') {
+      notificationService.notifyTaskApproved({ taskId: row.id, assigneeId: row.assignee_id });
+    }
+  }
+  for (const task of unblocked) {
+    if (task.assignee) {
+      notificationService.notifyTaskUnblocked({
+        taskId: task.task_id,
+        assigneeId: task.assignee.id,
+      });
+    }
+  }
+}
+
 /* ------------------------------------------------------------------------- */
 /* Service                                                                   */
 /* ------------------------------------------------------------------------- */
@@ -409,6 +498,29 @@ export const adminTasksService = {
         ...(query.service ? [{ service_requests: { services: { code: query.service } } }] : []),
         ...(query.overdue ? [{ due_at: { lt: new Date() }, status: { in: OPEN_WORK } }] : []),
         ...(due ? [{ due_at: due }] : []),
+        ...(query.language_source
+          ? [
+              {
+                service_requests: {
+                  languages_service_requests_source_language_idTolanguages: {
+                    code: query.language_source,
+                  },
+                },
+              },
+            ]
+          : []),
+        ...(query.language_target
+          ? [
+              {
+                service_requests: {
+                  languages_service_requests_target_language_idTolanguages: {
+                    code: query.language_target,
+                  },
+                },
+              },
+            ]
+          : []),
+        ...(query.priority ? [{ service_requests: { priority: query.priority } }] : []),
         ...(contains
           ? [
               {
@@ -422,7 +534,21 @@ export const adminTasksService = {
           : []),
       ],
     };
-    const orderBy = orderByArgs<Prisma.tasksOrderByWithRelationInput>(query.sort);
+    // The review queue (status=submitted alone) is oldest submission first by default.
+    const reviewQueue = query.status?.length === 1 && query.status[0] === 'submitted';
+    const sort = query.sort ?? parseSort(reviewQueue ? 'submitted_at' : '-created_at', TASK_SORTS);
+    // Tasks never submitted (or without a deadline) last.
+    const orderBy = orderByArgs<Prisma.tasksOrderByWithRelationInput>(sort).map(
+      (o): Prisma.tasksOrderByWithRelationInput => {
+        for (const field of ['due_at', 'submitted_at'] as const) {
+          const direction = o[field];
+          if (direction === 'asc' || direction === 'desc') {
+            return { [field]: { sort: direction, nulls: 'last' } };
+          }
+        }
+        return o;
+      },
+    );
     const { rows, count } = await repo.list({ where, orderBy, ...pageArgs(query) });
     return buildPage(await withBlocks(rows), count, query, url);
   },
@@ -430,12 +556,126 @@ export const adminTasksService = {
   async get(user: AuthUser, scope: Scope, taskId: string) {
     const row = await repo.findDetail(taskId, staffTaskWhere(user, scope));
     if (!row) throw new NotFoundError('Task not found');
-    const [history, siblings, waitForStaffSteps] = await Promise.all([
+    const [history, siblings, waitForStaffSteps, rounds] = await Promise.all([
       repo.statusHistory(row.id),
       repo.siblings(row.service_request_id),
       settingsService.waitForStaffSteps(),
+      roundsOf([row.id]),
     ]);
-    return toTaskDetail(row, { history, siblings, waitForStaffSteps });
+    return toTaskDetail(row, {
+      history,
+      siblings,
+      waitForStaffSteps,
+      round: rounds.get(row.id) ?? 0,
+    });
+  },
+
+  /**
+   * GET /admin/tasks/{id}/work: the work of the task's current submission, read only, for
+   * reviewers (tasks:view or quality:review, each within its scope). Transcript segments for
+   * transcribe and proofread tasks of transcription orders (and transcribe of subtitling);
+   * subtitle cues, with the source text when the subtitles are a translation, for subtitle
+   * timing, proofread and translate tasks of subtitling orders. Also the previous submission
+   * (from the snapshot stored at that submit), the automatic checks (limits from settings
+   * quality.checks.*), the review decisions so far and the media file to play (through
+   * GET /files/{id}/stream and /waveform, which reviewers may read while the task is
+   * submitted). 409 WORK_NOT_SUBMITTED before the first submission or while the linguist is
+   * reworking it; 409 NO_REVIEWABLE_WORK for tasks without editor content.
+   */
+  async work(user: AuthUser, taskId: string) {
+    let row: TaskDetailRow | null = null;
+    for (const permission of ['tasks:view', 'quality:review']) {
+      const scope = effectiveScope(user, permission);
+      if (scope) row = await repo.findDetail(taskId, staffTaskWhere(user, scope));
+      if (row) break;
+    }
+    if (!row) throw new NotFoundError('Task not found');
+    const kind = workKind(row.task_type, row.service_requests.services.code);
+    if (!kind) {
+      throw new AppError(
+        409,
+        'NO_REVIEWABLE_WORK',
+        'This task has no transcript or subtitles to review',
+        { task_type: row.task_type, service: row.service_requests.services.code },
+      );
+    }
+    if (!REVIEWABLE.has(row.status)) {
+      throw new AppError(
+        409,
+        'WORK_NOT_SUBMITTED',
+        row.status === 'queued' || row.status === 'cancelled'
+          ? 'The linguist has not submitted this work yet'
+          : 'The work is not submitted: the linguist is still working on it',
+        { status: row.status, reviewable_in: [...REVIEWABLE] },
+      );
+    }
+    const request = row.service_requests;
+    const [times, live, reviews, limits, task] = await Promise.all([
+      taskReviewService.submissionTimes(row.id),
+      submissionContent({ kind, requestId: request.id, fileId: request.file_id }),
+      taskReviewService.reviews(row.id),
+      settingsService.qualityCheckLimits(),
+      oneTask(row),
+    ]);
+    const round = times.length;
+    const [stored, previous] = await Promise.all([
+      // Once decided, later steps may edit the same transcript or track: show what was submitted.
+      row.status === 'submitted' ? null : readSubmissionSnapshot(row.id, round),
+      readSubmissionSnapshot(row.id, round - 1),
+    ]);
+    const current = stored ?? live;
+    if (!current) {
+      throw new AppError(
+        409,
+        'WORK_NOT_FOUND',
+        'No transcript or subtitles were saved for this task',
+      );
+    }
+    const items: CheckItem[] = current.segments ?? current.cues ?? [];
+    const file = request.files;
+    return {
+      task,
+      kind,
+      round,
+      version: current.version,
+      submitted_at: times[round - 1] ?? row.submitted_at,
+      media: file
+        ? {
+            file_id: file.id,
+            name: file.original_name,
+            mime_type: file.mime_type,
+            duration_ms:
+              file.duration_seconds === null
+                ? null
+                : Math.round(Number(file.duration_seconds) * 1000),
+            stream_path: `/files/${file.id}/stream`,
+            waveform_path: `/files/${file.id}/waveform`,
+          }
+        : null,
+      transcript: current.transcript,
+      track: current.track,
+      segments: current.segments,
+      cues: current.cues,
+      previous_submission: previous
+        ? {
+            round: previous.round,
+            submitted_at: previous.submitted_at,
+            version: previous.version,
+            segments: previous.segments,
+            cues: previous.cues,
+          }
+        : null,
+      checks: reviewChecks(kind, items, limits),
+      reviews: reviews.map((r) => ({
+        id: r.id,
+        round: r.round,
+        decision: r.decision,
+        reason: r.reason,
+        comments: r.comments,
+        reviewer: r.reviewer,
+        decided_at: r.decided_at,
+      })),
+    };
   },
 
   /**
@@ -666,26 +906,47 @@ export const adminTasksService = {
    * Staff moves: queued -> cancelled, submitted -> approved or returned (reason needed);
    * staff steps (intake_check, qa_review, deliver) are completed with "approved" from queued
    * or in progress, and intake_check or deliver can be "skipped" with a reason (recorded as
-   * approved; history and audit say skipped). Needs tasks:edit, except that the staff member
-   * a staff step is assigned to may complete it with tasks:work.
+   * approved; history and audit say skipped). Who may do it, each within the scope of the
+   * permission used:
+   *  - tasks:edit: every move;
+   *  - quality:review: only approved or returned, and only for a submitted task (a review
+   *    decision);
+   *  - tasks:work: only completing (approved) a staff step assigned to the caller.
+   * Returning may carry line comments on segments or cues of the submitted work. Decisions on
+   * submitted work are stored as review records (quality_reviews).
    */
-  async changeStatus(
-    user: AuthUser,
-    scope: Scope,
-    taskId: string,
-    body: TaskStatusBody,
-    context: AuditContext,
-  ) {
-    const row = await loadTask(user, scope, taskId);
-    if (!effectiveScope(user, 'tasks:edit')) {
-      const ownStaffStep =
-        body.to === 'approved' && isStaffTaskType(row.task_type) && row.assignee_id === user.id;
-      if (!ownStaffStep) {
+  async changeStatus(user: AuthUser, taskId: string, body: TaskStatusBody, context: AuditContext) {
+    // Each permission reaches only its own scope (the route only checks one of them is held).
+    const inScope = async (permission: string) => {
+      const scope = effectiveScope(user, permission);
+      return scope ? repo.findInScope(taskId, staffTaskWhere(user, scope)) : null;
+    };
+    const isDecision = body.to === 'approved' || body.to === 'returned';
+    let row = await inScope('tasks:edit');
+    if (!row) {
+      const reviewRow = isDecision ? await inScope('quality:review') : null;
+      const workRow = await inScope('tasks:work');
+      const seen = reviewRow ?? workRow ?? (await inScope('quality:review'));
+      if (!seen) throw new NotFoundError('Task not found');
+      if (reviewRow?.status === 'submitted') {
+        row = reviewRow;
+      } else if (
+        workRow &&
+        body.to === 'approved' &&
+        isStaffTaskType(workRow.task_type) &&
+        workRow.assignee_id === user.id
+      ) {
+        row = workRow;
+      } else {
         throw new AppError(
           403,
           'PERMISSION_DENIED',
-          'You need the "tasks:edit" permission to do this (with tasks:work you can only complete a staff step assigned to you)',
-          { permission: 'tasks:edit' },
+          'You need the "tasks:edit" permission to do this. With quality:review you can only approve or return a submitted task; with tasks:work you can only complete a staff step assigned to you.',
+          {
+            permission: 'tasks:edit',
+            any_of: ['tasks:edit', 'quality:review', 'tasks:work'],
+            status: seen.status,
+          },
         );
       }
     }
@@ -702,7 +963,9 @@ export const adminTasksService = {
       }
       return this.move(user, row, 'approved', `Skipped: ${body.reason}`, context, { skip: true });
     }
-    return this.move(user, row, body.to, body.reason ?? null, context);
+    const comments = body.to === 'returned' ? (body.comments ?? []) : [];
+    if (comments.length) await checkCommentTargets(row, comments);
+    return this.move(user, row, body.to, body.reason ?? null, context, { comments });
   },
 
   /** DELETE: cancels a task that has not started (soft; status history keeps the reason). */
@@ -736,7 +999,7 @@ export const adminTasksService = {
     to: 'approved' | 'returned' | 'cancelled',
     reason: string | null,
     context: AuditContext,
-    options: { skip?: boolean } = {},
+    options: { skip?: boolean; comments?: ReviewComment[] } = {},
   ) {
     if (!canTransitionTask(row.status, to, 'staff', row.task_type)) {
       throw new AppError(
@@ -757,6 +1020,19 @@ export const adminTasksService = {
         throw new ConflictError('The task was changed by someone else; reload and try again');
       }
       await recordStatusHistory(tx, 'task', row.id, row.status, to, user.id, reason);
+      // A decision on submitted work: the review record of this round.
+      let review: { round: number; comments: number } | null = null;
+      if (row.status === 'submitted' && (to === 'approved' || to === 'returned')) {
+        const round = (await taskReviewService.submissionCounts([row.id], tx)).get(row.id) ?? 0;
+        const comments = options.comments ?? [];
+        await taskReviewService.createReview(tx, {
+          taskId: row.id,
+          reviewerId: user.id,
+          decision: to,
+          comments: encodeReview({ round, reason, comments }),
+        });
+        review = { round, comments: comments.length };
+      }
       const changedRow = await repo.findInScope(row.id, {}, tx);
       await auditService.log({
         action: options.skip
@@ -767,7 +1043,12 @@ export const adminTasksService = {
         entityType: 'task',
         entityId: row.id,
         before: { status: row.status },
-        after: { status: to, ...(options.skip && { skipped: true }), ...(reason && { reason }) },
+        after: {
+          status: to,
+          ...(options.skip && { skipped: true }),
+          ...(reason && { reason }),
+          ...(review && { review_round: review.round, line_comments: review.comments }),
+        },
         context,
         tx,
       });
@@ -779,7 +1060,6 @@ export const adminTasksService = {
     });
     // TODO(deliver step): when a qa_review task is approved and every earlier task is
     // approved, the request is ready for delivery. The request status is left alone here.
-    // TODO: tell the assignees of `unblocked` tasks that they can start (needs a template).
     const wasBlocked = blockedIds(before, waitForStaffSteps);
     const stillBlocked = blockedIds(after, waitForStaffSteps);
     const unblocked = after
@@ -792,6 +1072,7 @@ export const adminTasksService = {
         status: t.status,
         assignee: t.users,
       }));
+    notifyAfterMove(row, to, reason, options.comments?.length ?? 0, unblocked);
     const warnings: Warning[] =
       to === 'approved' && !isStaffTaskType(row.task_type) && updated.pay_rate === null
         ? [noPayRate(row.id, updated.service_requests.services.code, 'Approved.')]

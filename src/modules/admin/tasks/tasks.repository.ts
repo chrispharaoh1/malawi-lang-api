@@ -5,6 +5,7 @@ type Tx = Prisma.TransactionClient;
 type Db = Tx | typeof prisma;
 
 const person = { select: { id: true, full_name: true, user_type: true } } as const;
+const language = { select: { code: true, name: true } } as const;
 
 export const taskSelect = {
   id: true,
@@ -31,9 +32,12 @@ export const taskSelect = {
       id: true,
       reference: true,
       status: true,
+      priority: true,
       quantity: true,
       unit: true,
       services: { select: { code: true, name: true } },
+      languages_service_requests_source_language_idTolanguages: language,
+      languages_service_requests_target_language_idTolanguages: language,
       projects: { select: { id: true, reference: true, title: true, is_confidential: true } },
     },
   },
@@ -47,11 +51,11 @@ export const taskDetailSelect = {
   service_requests: {
     select: {
       ...taskSelect.service_requests.select,
-      priority: true,
       due_at: true,
-      files: { select: { id: true, original_name: true, duration_seconds: true } },
-      languages_service_requests_source_language_idTolanguages: { select: { code: true } },
-      languages_service_requests_target_language_idTolanguages: { select: { code: true } },
+      file_id: true,
+      files: {
+        select: { id: true, original_name: true, duration_seconds: true, mime_type: true },
+      },
       projects: {
         select: {
           ...taskSelect.service_requests.select.projects.select,

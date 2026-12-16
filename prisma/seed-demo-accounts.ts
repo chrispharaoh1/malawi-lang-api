@@ -21,6 +21,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { generateToken, hashPassword } from '../src/common/crypto.js';
 import { storage, storageKeys } from '../src/lib/storage.js';
+import { seedReviewDemo } from './seed-demo-review.js';
 
 type Db = PrismaClient;
 type Result = { table: string; inserted: number | string };
@@ -267,6 +268,7 @@ async function seedVoiceArtist(db: Db, languages: Map<string, string>): Promise<
   return { table: 'voice_artists', inserted: 1 };
 }
 
+/** One project per state, alternating between the two clients (order kept: ids stay stable). */
 const PROJECT_STATES = [
   'draft',
   'quote_sent',
@@ -275,9 +277,32 @@ const PROJECT_STATES = [
   'in_progress',
   'delivered',
 ] as const;
-type DemoState = (typeof PROJECT_STATES)[number];
-const at = (s: DemoState, from: DemoState) =>
-  PROJECT_STATES.indexOf(s) >= PROJECT_STATES.indexOf(from);
+/** Every state a demo project can be seeded in, in lifecycle order. */
+const LIFECYCLE = [
+  'draft',
+  'submitted',
+  'quote_sent',
+  'awaiting_payment',
+  'queued',
+  'in_progress',
+  'delivered',
+  'completed',
+] as const;
+type DemoState = (typeof LIFECYCLE)[number];
+const at = (s: DemoState, from: DemoState) => LIFECYCLE.indexOf(s) >= LIFECYCLE.indexOf(from);
+/**
+ * The individual client has a project in each of these (Prompt B5); the ones the per-state
+ * loop or the unpaid-invoice project already made are found by title and kept.
+ */
+const CLIENT_STATES: readonly DemoState[] = [
+  'draft',
+  'submitted',
+  'quote_sent',
+  'awaiting_payment',
+  'in_progress',
+  'delivered',
+  'completed',
+];
 
 /** Request status for a project status (the draft's request is still "submitted"). */
 const requestStatus = (s: DemoState) => (s === 'draft' ? 'submitted' : s);
@@ -316,6 +341,7 @@ async function seedProject(
       currency: 'MWK',
       total_amount: state === 'draft' ? '0' : total,
       ...(state !== 'draft' && { submitted_at: new Date(now - 10 * DAY) }),
+      ...(state === 'completed' && { completed_at: new Date(now - DAY) }),
     } satisfies Prisma.projectsUncheckedCreateInput,
     select: { id: true },
   });
@@ -343,7 +369,7 @@ async function seedProject(
     } satisfies Prisma.service_requestsUncheckedCreateInput,
     select: { id: true },
   });
-  if (state === 'draft') return true;
+  if (state === 'draft' || state === 'submitted') return true;
 
   const quote = await db.quotes.create({
     data: {
@@ -423,7 +449,7 @@ async function seedProject(
   });
   if (state === 'queued') return true;
 
-  const delivered = state === 'delivered';
+  const delivered = at(state, 'delivered');
   await db.tasks.create({
     data: {
       service_request_id: request.id,
@@ -464,9 +490,10 @@ async function seedProject(
       service_request_id: request.id,
       file_id: file.id,
       format: 'txt',
-      status: 'delivered',
+      status: state === 'completed' ? 'approved' : 'delivered',
       delivered_at: new Date(now - DAY),
       auto_complete_at: new Date(now + 13 * DAY),
+      ...(state === 'completed' && { client_approved_at: new Date(now - DAY) }),
       created_by: input.staffId,
     } satisfies Prisma.deliverablesUncheckedCreateInput,
   });
@@ -571,6 +598,34 @@ export async function seedDemoAccounts(
     languageId: languages.get('ny')!,
   });
   results.push({ table: 'projects (client unpaid invoice)', inserted: unpaid ? 1 : 0 });
+
+  // The individual client's projects in every state the client portal shows.
+  let clientStates = 0;
+  for (const state of CLIENT_STATES) {
+    const created = await seedProject(db, state, {
+      clientId: ids.get('client')!,
+      organisationId: null,
+      transcriberId: ids.get('transcriber')!,
+      staffId: ids.get('officer')!,
+      serviceId: services.get('transcription')!,
+      languageId: languages.get('ny')!,
+    });
+    if (created) clientStates += 1;
+  }
+  results.push({ table: 'projects (client, every state)', inserted: clientStates });
+
+  // Quality review: work in review and returned work (prisma/seed-demo-review.ts).
+  results.push(
+    await seedReviewDemo(db, {
+      clientId: ids.get('client')!,
+      officerId: ids.get('officer')!,
+      moderatorId: ids.get('moderator')!,
+      translatorId: ids.get('translator')!,
+      transcriberId: ids.get('transcriber')!,
+      services,
+      languages,
+    }),
+  );
   results.push(await seedClientNotifications(db, ids.get('client')!));
   return results;
 }

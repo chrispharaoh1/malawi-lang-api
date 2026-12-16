@@ -33,6 +33,10 @@ export const adminTasksController = {
     res.json(await adminTasksService.get(requireUser(req), scope(req), taskId(req)));
   }) satisfies RequestHandler,
 
+  work: (async (req, res) => {
+    res.json(await adminTasksService.work(requireUser(req), taskId(req)));
+  }) satisfies RequestHandler,
+
   generate: (async (req, res) => {
     res
       .status(201)
@@ -102,7 +106,6 @@ export const adminTasksController = {
     res.json(
       await adminTasksService.changeStatus(
         requireUser(req),
-        scope(req),
         taskId(req),
         req.body as TaskStatusBody,
         auditContext(req),

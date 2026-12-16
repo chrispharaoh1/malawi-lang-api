@@ -133,7 +133,7 @@ export const filesService = {
     mode: 'download' | 'stream',
     context: AuditContext,
   ): Promise<SignedUrlResponse> {
-    const file = await loadFile(user, fileId, 'download');
+    const file = await loadFile(user, fileId, mode);
     if (file.scan_status === 'infected') {
       throw new AppError(
         409,
@@ -183,7 +183,7 @@ export const filesService = {
    * Not written to the audit log: the peaks are derived data, not the file.
    */
   async waveform(user: AuthUser, fileId: string): Promise<WaveformResponse> {
-    const file = await loadFile(user, fileId, 'download');
+    const file = await loadFile(user, fileId, 'stream');
     const answer = (
       status: WaveformResponse['status'],
       reason: string | null,

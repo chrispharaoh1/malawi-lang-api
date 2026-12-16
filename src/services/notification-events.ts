@@ -273,6 +273,32 @@ export const NOTIFICATION_EVENTS = {
       'task_link',
     ],
   },
+  /** To the linguist (assignee) when a reviewer returns their submitted work. */
+  task_returned: {
+    audience: 'any',
+    title: 'Changes requested on your task',
+    variables: [
+      'task_reference',
+      'task_type',
+      'request_reference',
+      'service_name',
+      'reason',
+      'comment_count',
+      'task_link',
+    ],
+  },
+  /** To the linguist (assignee) when a reviewer approves their submitted work. */
+  task_approved: {
+    audience: 'any',
+    title: 'Your task was approved',
+    variables: ['task_reference', 'task_type', 'request_reference', 'service_name', 'task_link'],
+  },
+  /** To the assignee of a queued task whose earlier steps are now all finished. */
+  task_unblocked: {
+    audience: 'any',
+    title: 'Your task can start',
+    variables: ['task_reference', 'task_type', 'request_reference', 'service_name', 'task_link'],
+  },
   work_started: {
     audience: 'client',
     title: 'Work has started on your order',
@@ -324,5 +350,7 @@ export const STAFF_ALERT_PERMISSIONS = {
   revision_requested: 'tasks:assign',
   ticket_created: 'support:view',
   ticket_reply: 'support:view',
+  // Sent to staff with quality:review or tasks:edit whose scope includes the task
+  // (notificationService.notifyTaskSubmitted); this entry is the first of the two.
   task_submitted: 'quality:review',
 } as const satisfies Partial<Record<EventKey, string>>;

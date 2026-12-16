@@ -192,6 +192,42 @@ const CONTENT: Record<EventKey, { subject: string; email: string; inApp: string;
     inApp:
       '{{linguist_name}} submitted {{task_reference}} ({{task_type}}, {{request_reference}}) for review.',
   },
+  task_returned: {
+    subject: 'Changes requested on task {{task_reference}}',
+    email:
+      p('Hi {{name}},') +
+      p(
+        'A reviewer returned task {{task_reference}} ({{task_type}}) for {{request_reference}}, {{service_name}}, and asked for changes.',
+      ) +
+      p('Reason: {{reason}}') +
+      p('Comments on lines: {{comment_count}}. You can see them next to the lines in the task.') +
+      button('task_link', 'Open the task') +
+      signOff,
+    inApp:
+      'Changes requested on {{task_reference}} ({{task_type}}): {{reason}} ({{comment_count}} line comments)',
+  },
+  task_approved: {
+    subject: 'Task {{task_reference}} approved',
+    email:
+      p('Hi {{name}},') +
+      p(
+        'A reviewer approved task {{task_reference}} ({{task_type}}) for {{request_reference}}, {{service_name}}. Thank you for your work.',
+      ) +
+      button('task_link', 'Open the task') +
+      signOff,
+    inApp: 'Task {{task_reference}} ({{task_type}}, {{request_reference}}) was approved.',
+  },
+  task_unblocked: {
+    subject: 'Task {{task_reference}} can start',
+    email:
+      p('Hi {{name}},') +
+      p(
+        'The earlier steps of {{request_reference}} ({{service_name}}) are finished: you can now start task {{task_reference}} ({{task_type}}).',
+      ) +
+      button('task_link', 'Open the task') +
+      signOff,
+    inApp: 'You can now start task {{task_reference}} ({{task_type}}, {{request_reference}}).',
+  },
   work_started: {
     subject: 'Work has started on {{project_reference}}',
     email:

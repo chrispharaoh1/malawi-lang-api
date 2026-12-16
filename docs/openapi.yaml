@@ -1904,6 +1904,7 @@ paths:
   /files/{fileId}/stream:
     get:
       summary: Signed URL for a compressed preview
+      description: 'Reviewers (staff with quality:review or tasks:view) may stream, not download, the source media of a request that has a submitted task in their scope; the same applies to GET /files/{fileId}/waveform.'
       tags:
       - Client Portal
       x-access: Any user (access checked)
@@ -4389,7 +4390,7 @@ paths:
   /admin/tasks:
     get:
       summary: List tasks
-      description: 'Each task has title, blocked, blocked_by [{ task_id, task_number, title, task_type, staff_step, status, assignee }] and unblock_hint (e.g. "Complete or reassign TSK-0010 (Intake check)"): the earlier steps a queued task waits for (setting tasks.wait_for_staff_steps). pay.rate_missing is true for a linguist task without a rate.'
+      description: 'Each task has title, blocked, blocked_by [{ task_id, task_number, title, task_type, staff_step, status, assignee }] and unblock_hint (e.g. "Complete or reassign TSK-0010 (Intake check)"): the earlier steps a queued task waits for (setting tasks.wait_for_staff_steps). pay.rate_missing is true for a linguist task without a rate. Each task also has round (submissions so far; 0 = never submitted), priority (the request''s: low, normal, high, urgent) and language_pair { source, target } ({ code, name } or null). Default sort -created_at, except the review queue (status=submitted alone): submitted_at, oldest first; tasks never submitted sort last.'
       tags:
       - Admin and Staff Portal
       x-access: tasks:view
@@ -4406,6 +4407,30 @@ paths:
       parameters:
       - $ref: '#/components/parameters/Page'
       - $ref: '#/components/parameters/PageSize'
+      - name: language_source
+        in: query
+        required: false
+        schema:
+          type: string
+        description: 'Source language code of the request, e.g. ny'
+      - name: language_target
+        in: query
+        required: false
+        schema:
+          type: string
+        description: 'Target language code of the request, e.g. en'
+      - name: priority
+        in: query
+        required: false
+        schema:
+          type: string
+        description: 'low, normal, high or urgent'
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+        description: 'due_at, created_at or submitted_at; prefix - for descending'
   /admin/tasks/board:
     get:
       summary: Kanban data grouped by status
@@ -4428,7 +4453,7 @@ paths:
   /admin/tasks/{taskId}:
     get:
       summary: Task detail
-      description: 'Also blocked, blocked_by and unblock_hint, as in the list.'
+      description: 'Also blocked, blocked_by and unblock_hint, as in the list, and round. history items: { id, from, to, reason, actor { id, name } or null, at }, oldest first; from_status, to_status, changed_by and changed_at repeat them for existing callers.'
       tags:
       - Admin and Staff Portal
       x-access: tasks:view
@@ -4489,6 +4514,33 @@ paths:
         '401':
           $ref: '#/components/responses/Error'
         '403':
+          $ref: '#/components/responses/Error'
+      parameters:
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+  /admin/tasks/{taskId}/work:
+    get:
+      summary: Submitted work, read only, for review
+      description: 'The work of the task''s current submission. kind transcript (transcribe and proofread tasks that use the transcript editor): transcript and segments [{ id, seq, start_ms, end_ms, speaker { id, label, name } or null, text, is_unclear, updated_at }]. kind subtitles (subtitle_timing, proofread and translate tasks of subtitling orders): track (with style) and cues [{ id, seq, start_ms, end_ms, text, char_count, reading_speed_cps, source_text, updated_at }]; source_text is the transcript text spoken during the cue when the subtitles are a translation. Also task (as in the list), round, version, submitted_at, media { file_id, name, mime_type, duration_ms, stream_path, waveform_path } (play it with GET /files/{fileId}/stream and /waveform: reviewers may stream the source media while a task of the request is submitted), previous_submission { round, submitted_at, version, segments, cues } or null (the snapshot stored at the previous submit), checks { limits { max_cps, max_chars_per_line, max_lines_per_cue, min_gap_ms }, total, empty, overlaps, over_max_cps, long_lines, small_gaps, lines_with_problems } with each check { count, ids } (null when it does not apply to transcripts; limits from settings quality.checks.*, defaults 25, 42, 2 and 80), and reviews [{ id, round, decision, reason, comments, reviewer { id, full_name }, decided_at }]. Readable while the task is submitted, returned or approved: otherwise 409 WORK_NOT_SUBMITTED. 409 NO_REVIEWABLE_WORK for tasks without a transcript or subtitles. Not another task''s work: tasks out of the caller''s scope answer 404.'
+      tags:
+      - Admin and Staff Portal
+      x-access: tasks:view or quality:review (each within its scope)
+      x-phase: 1
+      responses:
+        '200':
+          description: Success
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
           $ref: '#/components/responses/Error'
       parameters:
       - name: taskId
@@ -4586,10 +4638,10 @@ paths:
   /admin/tasks/{taskId}/status:
     post:
       summary: Change status
-      description: 'to: approved, returned, cancelled or skipped. Staff steps are completed with approved from queued or in progress; skipped (reason required) is for intake_check and deliver only, recorded as approved with "Skipped: <reason>" and audit task.skip (409 SKIP_NOT_ALLOWED otherwise). Answers the task with unblocked [{ task_id, task_number, title, task_type, status, assignee }] and warnings (NO_PAY_RATE when a linguist task without a rate is approved). With tasks:work only, the assignee of a staff step may complete it (approved); anything else is 403.'
+      description: 'to: approved, returned, cancelled or skipped. Staff steps are completed with approved from queued or in progress; skipped (reason required) is for intake_check and deliver only, recorded as approved with "Skipped: <reason>" and audit task.skip (409 SKIP_NOT_ALLOWED otherwise). Answers the task with unblocked [{ task_id, task_number, title, task_type, status, assignee }] and warnings (NO_PAY_RATE when a linguist task without a rate is approved). With quality:review (without tasks:edit) only approved or returned on a submitted task; with tasks:work only, the assignee of a staff step may complete it (approved); anything else is 403. Returning takes optional comments [{ target_type: segment or cue, target_id, text }] (at most 50, text up to 1000 characters, only with to returned; 422 INVALID_COMMENT_TARGET for lines that are not in the task''s work); a reason is still required. Each decision on a submitted task is stored as a review record (quality_reviews: round, decision, reason, comments, reviewer, time); the linguist is notified (task_returned, task_approved), and the assignees of unblocked tasks get task_unblocked.'
       tags:
       - Admin and Staff Portal
-      x-access: tasks:edit, or tasks:work for the staff member a staff step is assigned to (complete only)
+      x-access: tasks:edit; quality:review for approved or returned on a submitted task only; or tasks:work for the staff member a staff step is assigned to (complete only)
       x-phase: 1
       responses:
         '200':
@@ -12911,7 +12963,7 @@ paths:
         - "Linguist Workspace"
       x-access: "Linguist"
       x-phase: 1
-      description: "Tasks assigned to me (staff-only steps and cancelled tasks are never shown). Filters: status (comma list), service (code), due (today, overdue, week), q (task or request reference, project title). Sort: due_at (default, empty last) or created_at, prefix - for descending. Each task has blocked, blocked_by and unblock_hint (e.g. \"Waiting for: Intake check (staff)\"); assignee is null for linguists."
+      description: "Tasks assigned to me (staff-only steps and cancelled tasks are never shown). Filters: status (comma list), service (code), due (today, overdue, week), q (task or request reference, project title). Sort: due_at (default, empty last) or created_at, prefix - for descending. Each task has blocked, blocked_by and unblock_hint (e.g. \"Waiting for: Intake check (staff)\"); assignee is null for linguists. Each task has review { round, status (not_submitted, in_review, changes_requested, approved), last_decision (returned, approved or null), decision_round, reason, comments [{ target_type, target_id, text }], decided_at, decided_by } where decided_by is \"Reviewer\" or null: the reviewer is never named."
       parameters:
         - name: "status"
           in: "query"
@@ -12966,7 +13018,7 @@ paths:
         - "Linguist Workspace"
       x-access: "Linguist"
       x-phase: 1
-      description: "Task with brief (instructions, client notes, order options), files (metadata; links from /files), deadline, readiness { ready, waiting_for: earlier steps not yet approved } and has_transcript. Also blocked, blocked_by and unblock_hint, as in the list."
+      description: "Task with brief (instructions, client notes, order options), files (metadata; links from /files), deadline, readiness { ready, waiting_for: earlier steps not yet approved } and has_transcript. Also blocked, blocked_by and unblock_hint, and review, as in the list: a returned task keeps its reason and line comments through the next round."
       parameters:
         - name: "taskId"
           in: "path"

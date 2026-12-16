@@ -1,4 +1,5 @@
 import { pipelineSchema, type PipelineStep, toPipeline } from '../config/pipelines.js';
+import { QUALITY_CHECK_DEFAULTS } from '../config/subtitle-rules.js';
 import { logger } from '../lib/logger.js';
 import { settingsRepository } from './settings.repository.js';
 
@@ -19,6 +20,13 @@ function rateOf(value: unknown): string | null {
   if (typeof value !== 'number' && typeof value !== 'string') return null;
   const text = String(value).trim();
   return /^\d{1,10}(\.\d{1,4})?$/.test(text) ? text : null;
+}
+
+export interface QualityCheckLimits {
+  max_cps: number;
+  max_chars_per_line: number;
+  max_lines_per_cue: number;
+  min_gap_ms: number;
 }
 
 const GIB = 1024 ** 3;
@@ -191,6 +199,35 @@ export const settingsService = {
    */
   async waitForStaffSteps(): Promise<boolean> {
     return (await cachedValue('tasks.wait_for_staff_steps')) !== false;
+  },
+
+  /**
+   * Limits of the automatic review checks, from "quality.checks.<name>" (defaults in
+   * QUALITY_CHECK_DEFAULTS: 25 characters per second, 42 characters per line, 2 lines,
+   * 80 ms gap). A missing or invalid value uses the default.
+   */
+  async qualityCheckLimits(): Promise<QualityCheckLimits> {
+    const read = async (name: keyof QualityCheckLimits, integer: boolean) => {
+      const value = await cachedValue(`quality.checks.${name}`);
+      const ok =
+        typeof value === 'number' &&
+        Number.isFinite(value) &&
+        value >= 0 &&
+        (!integer || Number.isInteger(value));
+      return ok ? value : QUALITY_CHECK_DEFAULTS[name];
+    };
+    const [maxCps, maxChars, maxLines, minGap] = await Promise.all([
+      read('max_cps', false),
+      read('max_chars_per_line', true),
+      read('max_lines_per_cue', true),
+      read('min_gap_ms', true),
+    ]);
+    return {
+      max_cps: maxCps,
+      max_chars_per_line: maxChars,
+      max_lines_per_cue: maxLines,
+      min_gap_ms: minGap,
+    };
   },
 
   /**
