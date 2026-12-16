@@ -441,3 +441,33 @@ editors.
 | hint | Waiting for: {{steps}} | |
 | staff step marker | {{step}} (staff) | |
 | TASK_BLOCKED message | This task cannot be edited yet. Waiting for: {{steps}}. | |
+
+## Prompt B5: quality review (notifications and messages)
+
+Where: `prisma/notification-templates.ts` (in-app and email templates, seeded with
+`npm run db:seed:templates`), `src/services/notification-events.ts` (fallback in-app titles) and
+the error messages of `src/modules/admin/tasks/tasks.service.ts`. Add the Chichewa templates as
+`notification_templates` rows with language `ny` (same codes and variables).
+
+| Key | English | Chichewa |
+|---|---|---|
+| task_returned (title) | Changes requested on your task | |
+| task_returned (email subject) | Changes requested on task {{task_reference}} | |
+| task_returned (email) | A reviewer returned task {{task_reference}} ({{task_type}}) for {{request_reference}}, {{service_name}}, and asked for changes. / Reason: {{reason}} / Comments on lines: {{comment_count}}. You can see them next to the lines in the task. / Open the task | |
+| task_returned (in-app) | Changes requested on {{task_reference}} ({{task_type}}): {{reason}} ({{comment_count}} line comments) | |
+| task_approved (title) | Your task was approved | |
+| task_approved (email subject) | Task {{task_reference}} approved | |
+| task_approved (email) | A reviewer approved task {{task_reference}} ({{task_type}}) for {{request_reference}}, {{service_name}}. Thank you for your work. / Open the task | |
+| task_approved (in-app) | Task {{task_reference}} ({{task_type}}, {{request_reference}}) was approved. | |
+| task_unblocked (title) | Your task can start | |
+| task_unblocked (email subject) | Task {{task_reference}} can start | |
+| task_unblocked (email) | The earlier steps of {{request_reference}} ({{service_name}}) are finished: you can now start task {{task_reference}} ({{task_type}}). / Open the task | |
+| task_unblocked (in-app) | You can now start task {{task_reference}} ({{task_type}}, {{request_reference}}). | |
+| review block | Reviewer (decided_by: the reviewer is never named to linguists) | |
+| WORK_NOT_SUBMITTED | The linguist has not submitted this work yet / The work is not submitted: the linguist is still working on it | |
+| NO_REVIEWABLE_WORK | This task has no transcript or subtitles to review | |
+| INVALID_COMMENT_TARGET | Some comments point at lines that are not part of this task's work | |
+| comments validation | Line comments can only be sent when returning the work / Write the comment / At most 50 comments | |
+
+The demo seed's Chichewa transcript lines (`prisma/seed-demo-review.ts`, `NY_SEGMENTS`) are
+placeholders written without a Chichewa speaker: please replace them with correct text.

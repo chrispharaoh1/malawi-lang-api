@@ -1,15 +1,16 @@
 # Phase 1 backend status
 
-As of 2026-12-15 (Prompt B4, task assignment and workflow fixes; before that Prompt B1, backend
-changes requested by the frontend, and Prompt 16, webhooks, hardening and Phase 1 close-out).
+As of 2026-12-16 (Prompt B5, quality review backend; before that Prompt B4, task assignment and
+workflow fixes, Prompt B1, backend changes requested by the frontend, and Prompt 16, webhooks,
+hardening and Phase 1 close-out).
 
 ## What exists
 
-**Endpoints.** `docs/API_Endpoints.md` lists 506 endpoints:
+**Endpoints.** `docs/API_Endpoints.md` lists 507 endpoints:
 
 | Phase | Endpoints | Registered |
 |-------|-----------|------------|
-| 1 (MVP) | 307 | 307 (0 missing) |
+| 1 (MVP) | 308 | 308 (0 missing) |
 | 2 (finance and team features) | 172 | not built |
 | 3 (AI) | 12 | not built |
 | 4 (partner API) | 15 | not built |
@@ -90,6 +91,38 @@ expired with expires_at; a PayPal provider (USD only, off until configured in se
   audiowaveform JSON v2, 8-bit min/max, 100 pairs per second) and records
   `quality_flags.waveform`; GET /files/{id}/waveform answers ready (signed link), pending or
   unavailable. `npm run dev:make-waveforms` makes peaks for files stored before.
+
+**Prompt B5 (quality review).**
+
+- *Staff read of submitted work.* GET /admin/tasks/{id}/work (tasks:view or quality:review,
+  each within its scope): transcript segments or subtitle cues (with the transcript as
+  source_text when the subtitles are a translation), media file id with stream and waveform
+  paths, version, round, submitted_at, previous_submission, automatic checks and the review
+  decisions. Readable while submitted, returned or approved (409 WORK_NOT_SUBMITTED otherwise;
+  409 NO_REVIEWABLE_WORK for tasks without editor content). Reviewers (quality:review or
+  tasks:view) may stream, not download, the source media of a request with a submitted task in
+  their scope (file-access rule, action "stream").
+- *Snapshots.* Transcripts and tracks are edited in place, so each submit copies the work to
+  storage (`reviews/tasks/{taskId}/round-{n}.json`): previous_submission and, once decided,
+  the submitted version come from there. A storage error never fails the submit (logged).
+- *Decisions.* quality:review without tasks:edit may approve or return a submitted task, nothing
+  else. Returning takes line comments (segment or cue, at most 50, 1000 characters each).
+  Each decision on submitted work is a quality_reviews row; the table has no round or
+  structured comment column, so `comments` holds JSON `{ format: "review.v1", round, reason,
+  comments }`. Round n = the n-th row to "submitted" in status_history.
+- *Linguist.* /work/tasks items and detail have `review` { round, status, last_decision,
+  decision_round, reason, comments, decided_at, decided_by: "Reviewer" }.
+- *Notifications.* task_returned, task_approved (assignee) and task_unblocked (assignees of
+  tasks that no longer wait), in-app and email, English. task_submitted now goes to staff with
+  quality:review or tasks:edit whose scope includes the task, linking to /admin/quality/{id}.
+- *Review queue.* GET /admin/tasks items add round, priority and language_pair; filters
+  language_source, language_target, priority; sort submitted_at (default for status=submitted).
+  Task detail history items add from, to, actor, at.
+- *Settings.* quality.checks.max_cps (25), max_chars_per_line (42), max_lines_per_cue (2),
+  min_gap_ms (80).
+- *Demo data.* Review orders (subtitles in review, transcript in review, subtitles returned
+  with two line comments), a generated speech-like clip with its waveform, and the individual
+  client's projects in every portal state (docs/DEMO_ACCOUNTS.md).
 
 ## Deferred work: TODO(phase-N) markers by module
 

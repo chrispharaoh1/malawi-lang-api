@@ -47,6 +47,13 @@ adminTasksRouter.get(
   validate({ params: taskIdParams }),
   c.get,
 );
+// The submitted work, read only, for reviewers (Prompt B5); scopes checked in the service.
+adminTasksRouter.get(
+  '/tasks/:taskId/work',
+  requireAnyPermission('tasks:view', 'quality:review'),
+  validate({ params: taskIdParams }),
+  c.work,
+);
 adminTasksRouter.patch(
   '/tasks/:taskId',
   requirePermission('tasks:edit'),
@@ -65,11 +72,11 @@ adminTasksRouter.post(
   validate({ params: taskIdParams, body: reassignTaskBody }),
   c.reassign,
 );
-// tasks:edit; or tasks:work for the staff member completing a staff step assigned to them
-// (checked in the service).
+// tasks:edit; quality:review for approved or returned on a submitted task; or tasks:work for
+// the staff member completing a staff step assigned to them (checked in the service).
 adminTasksRouter.post(
   '/tasks/:taskId/status',
-  requireAnyPermission('tasks:edit', 'tasks:work'),
+  requireAnyPermission('tasks:edit', 'quality:review', 'tasks:work'),
   validate({ params: taskIdParams, body: taskStatusBody }),
   c.changeStatus,
 );

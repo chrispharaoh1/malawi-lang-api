@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { CURRENCIES } from '../common/money.js';
 import { DEFAULT_PIPELINES, pipelineSchema, STAFF_TASK_TYPES, TASK_TYPES } from './pipelines.js';
+import { QUALITY_CHECK_DEFAULTS } from './subtitle-rules.js';
 
 /*
  * Every setting the API knows (settings.setting_key). GET /admin/settings lists these and
@@ -391,6 +392,41 @@ const DEFINITIONS: SettingDefinition[] = [
       'true (default): a linguist task waits for every earlier step of its order, staff steps (intake check, quality review) included. false: linguist tasks wait only for earlier linguist tasks; unfinished staff steps no longer block them.',
     schema: z.boolean(),
     default: true,
+  },
+  /* Quality review: limits of the automatic checks (GET /admin/tasks/{id}/work) ------ */
+  {
+    key: 'quality.checks.max_cps',
+    group: 'quality',
+    type: 'number',
+    description:
+      'Automatic review check: the highest reading speed of a subtitle cue, in characters per second (default 25)',
+    schema: z.number().positive().max(100),
+    default: QUALITY_CHECK_DEFAULTS.max_cps,
+  },
+  {
+    key: 'quality.checks.max_chars_per_line',
+    group: 'quality',
+    type: 'integer',
+    description: 'Automatic review check: the most characters on one subtitle line (default 42)',
+    schema: z.number().int().min(10).max(200),
+    default: QUALITY_CHECK_DEFAULTS.max_chars_per_line,
+  },
+  {
+    key: 'quality.checks.max_lines_per_cue',
+    group: 'quality',
+    type: 'integer',
+    description: 'Automatic review check: the most lines in one subtitle cue (default 2)',
+    schema: z.number().int().min(1).max(10),
+    default: QUALITY_CHECK_DEFAULTS.max_lines_per_cue,
+  },
+  {
+    key: 'quality.checks.min_gap_ms',
+    group: 'quality',
+    type: 'integer',
+    description:
+      'Automatic review check: the smallest gap between two cues in milliseconds; touching cues (gap 0) are allowed (default 80)',
+    schema: z.number().int().min(0).max(10_000),
+    default: QUALITY_CHECK_DEFAULTS.min_gap_ms,
   },
   /* Per service --------------------------------------------------------------------- */
   {

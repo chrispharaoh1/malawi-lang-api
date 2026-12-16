@@ -24,6 +24,26 @@ export const fileAccessRepository = {
   },
 
   /**
+   * True if the file is the source media of a service request with a submitted task that
+   * matches the staff task scope fragment (reviewers play it while reviewing).
+   */
+  async isMediaInReview(fileId: string, scope: Prisma.tasksWhereInput): Promise<boolean> {
+    const task = await prisma.tasks.findFirst({
+      where: {
+        AND: [
+          {
+            status: 'submitted',
+            service_requests: { file_id: fileId, projects: { deleted_at: null } },
+          },
+          scope,
+        ],
+      },
+      select: { id: true },
+    });
+    return task !== null;
+  },
+
+  /**
    * True if the user is assigned to a live (not cancelled) task on a service request that
    * uses the file.
    */

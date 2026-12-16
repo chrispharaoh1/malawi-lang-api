@@ -33,6 +33,17 @@ export type WorkGetDashboardResponse = {
     started_at: null;
     submitted_at: null;
     approved_at: null;
+    review: {
+      round: number;
+      /** values seen: not_submitted */
+      status: string;
+      last_decision: null;
+      decision_round: null;
+      reason: null;
+      comments: unknown[];
+      decided_at: null;
+      decided_by: null;
+    };
     pay: {
       unit: null;
       rate: null;
@@ -497,7 +508,7 @@ export type WorkListTasksItem = {
   /** values seen: proofread, subtitle_timing, transcribe */
   task_type: string;
   sequence: number;
-  /** values seen: approved, queued, submitted */
+  /** values seen: approved, queued, returned, submitted */
   status: string;
   blocked: boolean;
   blocked_by: {
@@ -517,9 +528,26 @@ export type WorkListTasksItem = {
   is_overdue: boolean;
   /** format: date-time */
   assigned_at: string;
-  started_at: null;
+  started_at: null | string;
   submitted_at: null | string;
   approved_at: null | string;
+  review: {
+    round: number;
+    /** values seen: approved, changes_requested, in_review, not_submitted */
+    status: string;
+    last_decision: null | string;
+    decision_round: null | number;
+    reason: null | string;
+    comments: {
+      /** values seen: segment */
+      target_type: string;
+      /** format: uuid */
+      target_id: string;
+      text: string;
+    }[];
+    decided_at: null | string;
+    decided_by: null | string;
+  };
   pay: {
     unit: null | string;
     rate: null | string;
@@ -531,7 +559,7 @@ export type WorkListTasksItem = {
     /** format: uuid */
     id: string;
     reference: string;
-    /** values seen: queued */
+    /** values seen: in_progress, queued */
     status: string;
     /** values seen: normal */
     priority: string;
@@ -581,7 +609,7 @@ export type WorkGetTaskResponse = {
   /** values seen: proofread, transcribe */
   task_type: string;
   sequence: number;
-  /** values seen: queued */
+  /** values seen: approved, queued, returned, submitted */
   status: string;
   blocked: boolean;
   blocked_by: {
@@ -601,9 +629,26 @@ export type WorkGetTaskResponse = {
   is_overdue: boolean;
   /** format: date-time */
   assigned_at: string;
-  started_at: null;
-  submitted_at: null;
-  approved_at: null;
+  started_at: null | string;
+  submitted_at: null | string;
+  approved_at: null | string;
+  review: {
+    round: number;
+    /** values seen: approved, changes_requested, in_review, not_submitted */
+    status: string;
+    last_decision: null | string;
+    decision_round: null | number;
+    reason: null | string;
+    comments: {
+      /** values seen: segment */
+      target_type: string;
+      /** format: uuid */
+      target_id: string;
+      text: string;
+    }[];
+    decided_at: null | string;
+    decided_by: null | string;
+  };
   pay: {
     unit: null;
     rate: null;
@@ -615,7 +660,7 @@ export type WorkGetTaskResponse = {
     /** format: uuid */
     id: string;
     reference: string;
-    /** values seen: queued */
+    /** values seen: in_progress, queued */
     status: string;
     /** values seen: normal */
     priority: string;
@@ -775,6 +820,23 @@ export type WorkStartTaskResponse = {
   started_at: string;
   submitted_at: null | string;
   approved_at: null;
+  review: {
+    round: number;
+    /** values seen: changes_requested, not_submitted */
+    status: string;
+    last_decision: null | string;
+    decision_round: null | number;
+    reason: null | string;
+    comments: {
+      /** values seen: segment */
+      target_type: string;
+      /** format: uuid */
+      target_id: string;
+      text: string;
+    }[];
+    decided_at: null | string;
+    decided_by: null | string;
+  };
   pay: {
     unit: null;
     rate: null;
@@ -844,6 +906,23 @@ export type WorkSubmitTaskResponse = {
   /** format: date-time */
   submitted_at: string;
   approved_at: null;
+  review: {
+    round: number;
+    /** values seen: in_review */
+    status: string;
+    last_decision: null | string;
+    decision_round: null | number;
+    reason: null | string;
+    comments: {
+      /** values seen: segment */
+      target_type: string;
+      /** format: uuid */
+      target_id: string;
+      text: string;
+    }[];
+    decided_at: null | string;
+    decided_by: null | string;
+  };
   pay: {
     unit: null;
     rate: null;
@@ -1009,22 +1088,33 @@ export type WorkGetTaskTranscriptResponse = {
     updated_at: string;
   };
   editable: boolean;
-  speakers: unknown[];
-  segments: {
+  speakers: {
+    /** format: uuid */
+    id: string;
+    label: string;
+    name: null;
+    gender: null;
+    age_range: null;
+    /** format: date-time */
+    created_at: string;
+    /** format: date-time */
+    updated_at: string;
+  }[];
+  segments: Array<{
     /** format: uuid */
     id: string;
     seq: number;
     start_ms: number;
     end_ms: number;
     text: string;
-    speaker_id: null;
+    speaker_id: null | string;
     confidence: null;
     is_unclear: boolean;
     /** format: uuid */
     edited_by: string;
     /** format: date-time */
     updated_at: string;
-  }[];
+  }>;
   brief: {
     instructions: null | string;
     client_notes: null;

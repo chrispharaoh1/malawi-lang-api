@@ -95,7 +95,7 @@ Example (recorded, ids fake, personal data replaced):
     {
       "id": "00000000-0000-4000-8000-000000000002",
       "full_name": "Takondwa Mbewe",
-      "email": "translator.demo@example.com",
+      "email": "client.demo@example.com",
       "phone": null,
       "status": "active",
       "language": "en",
@@ -103,7 +103,7 @@ Example (recorded, ids fake, personal data replaced):
       "email_verified": false,
       "organisation": {
         "id": "00000000-0000-4000-8000-000000000001",
-        "name": "[DEMO] Blantyre Radio",
+        "name": "[DEMO] Lilongwe Media Ltd",
         "status": "active",
         "org_role": "member",
         "membership_status": "active",
@@ -111,8 +111,8 @@ Example (recorded, ids fake, personal data replaced):
       },
       "project_count": 0,
       "confirmed_payments": [],
-      "last_login_at": "2026-12-15T18:51:33.900Z",
-      "created_at": "2026-12-15T18:51:33.903Z"
+      "last_login_at": "2026-12-16T08:23:10.565Z",
+      "created_at": "2026-12-16T08:23:10.573Z"
     },
     {
       "id": "00000000-0000-4000-8000-000000000003",
@@ -125,7 +125,7 @@ Example (recorded, ids fake, personal data replaced):
       "email_verified": false,
       "organisation": {
         "id": "00000000-0000-4000-8000-000000000001",
-        "name": "[DEMO] Blantyre Radio",
+        "name": "[DEMO] Lilongwe Media Ltd",
         "status": "active",
         "org_role": "member",
         "membership_status": "active",
@@ -133,8 +133,8 @@ Example (recorded, ids fake, personal data replaced):
       },
       "project_count": 0,
       "confirmed_payments": [],
-      "last_login_at": "2026-12-15T18:51:33.769Z",
-      "created_at": "2026-12-15T18:51:33.772Z"
+      "last_login_at": "2026-12-16T08:23:10.404Z",
+      "created_at": "2026-12-16T08:23:10.413Z"
     }
   ]
 }
@@ -195,7 +195,7 @@ Example (recorded):
 ```json
 {
   "full_name": "Limbani Gondwe",
-  "email": "orgclient.demo@example.com",
+  "email": "officer.demo@example.com",
   "language": "ny",
   "organisation_id": "00000000-0000-4000-8000-000000000001"
 }
@@ -238,7 +238,7 @@ Example (recorded, ids fake, personal data replaced):
 {
   "id": "00000000-0000-4000-8000-000000000002",
   "full_name": "Limbani Gondwe",
-  "email": "orgclient.demo@example.com",
+  "email": "officer.demo@example.com",
   "phone": null,
   "status": "invited",
   "language": "ny",
@@ -246,7 +246,7 @@ Example (recorded, ids fake, personal data replaced):
   "email_verified": false,
   "organisation": {
     "id": "00000000-0000-4000-8000-000000000001",
-    "name": "[DEMO] Lilongwe Media Ltd",
+    "name": "[DEMO] Blantyre Radio",
     "status": "active",
     "org_role": "member",
     "membership_status": "invited",
@@ -255,10 +255,10 @@ Example (recorded, ids fake, personal data replaced):
   "project_count": 0,
   "confirmed_payments": [],
   "last_login_at": null,
-  "created_at": "2026-12-15T18:51:31.529Z",
+  "created_at": "2026-12-16T08:23:07.555Z",
   "invitation": {
     "sent_by": "email",
-    "expires_at": "2026-12-22T18:51:31.543Z"
+    "expires_at": "2026-12-23T08:23:07.573Z"
   }
 }
 ```
@@ -356,7 +356,7 @@ Example (recorded, ids fake, personal data replaced):
 {
   "id": "00000000-0000-4000-8000-000000000001",
   "full_name": "Takondwa Mbewe",
-  "email": "client.demo@example.com",
+  "email": "translator.demo@example.com",
   "phone": null,
   "status": "active",
   "language": "en",
@@ -370,22 +370,22 @@ Example (recorded, ids fake, personal data replaced):
       "amount": "500.00"
     }
   ],
-  "last_login_at": "2026-12-15T18:51:34.095Z",
-  "created_at": "2026-12-15T18:51:34.098Z",
+  "last_login_at": "2026-12-16T08:23:11.098Z",
+  "created_at": "2026-12-16T08:23:11.107Z",
   "projects_by_status": {
     "awaiting_payment": 1
   },
   "recent_projects": [
     {
       "id": "00000000-0000-4000-8000-000000000002",
-      "reference": "PRJ-1004",
+      "reference": "PRJ-1635",
       "title": "Radio interviews",
       "status": "awaiting_payment",
       "currency": "MWK",
       "total_amount": "1000.00",
-      "submitted_at": "2026-12-15T18:51:34.224Z",
-      "created_at": "2026-12-15T18:51:34.134Z",
-      "updated_at": "2026-12-15T18:51:34.335Z"
+      "submitted_at": "2026-12-16T08:23:11.275Z",
+      "created_at": "2026-12-16T08:23:11.165Z",
+      "updated_at": "2026-12-16T08:23:11.383Z"
     }
   ],
   "open_support_tickets": 1,
@@ -502,7 +502,7 @@ Example (recorded, ids fake, personal data replaced):
 {
   "id": "00000000-0000-4000-8000-000000000002",
   "full_name": "Chikondi Banda",
-  "email": "admin.demo@example.com",
+  "email": "transcriber.demo@example.com",
   "phone": "+26599*****67",
   "status": "active",
   "language": "ny",
@@ -510,16 +510,16 @@ Example (recorded, ids fake, personal data replaced):
   "email_verified": false,
   "organisation": {
     "id": "00000000-0000-4000-8000-000000000001",
-    "name": "[DEMO] Blantyre Radio",
+    "name": "[DEMO] Zomba Schools Trust",
     "status": "active",
     "org_role": "billing",
     "membership_status": "active",
-    "joined_at": "2026-12-15T18:51:34.928Z"
+    "joined_at": "2026-12-16T08:23:12.010Z"
   },
   "project_count": 0,
   "confirmed_payments": [],
-  "last_login_at": "2026-12-15T18:51:34.846Z",
-  "created_at": "2026-12-15T18:51:34.849Z",
+  "last_login_at": "2026-12-16T08:23:11.940Z",
+  "created_at": "2026-12-16T08:23:11.949Z",
   "projects_by_status": {},
   "recent_projects": [],
   "open_support_tickets": 0,
@@ -621,14 +621,14 @@ Example (recorded, ids fake, personal data replaced):
   "results": [
     {
       "id": "00000000-0000-4000-8000-000000000001",
-      "reference": "PRJ-1004",
+      "reference": "PRJ-1635",
       "title": "Radio interviews",
       "status": "awaiting_payment",
       "currency": "MWK",
       "total_amount": "1000.00",
-      "submitted_at": "2026-12-15T18:51:34.224Z",
-      "created_at": "2026-12-15T18:51:34.134Z",
-      "updated_at": "2026-12-15T18:51:34.335Z"
+      "submitted_at": "2026-12-16T08:23:11.275Z",
+      "created_at": "2026-12-16T08:23:11.165Z",
+      "updated_at": "2026-12-16T08:23:11.383Z"
     }
   ]
 }
@@ -730,17 +730,17 @@ Example (recorded, ids fake, personal data replaced):
   "results": [
     {
       "id": "00000000-0000-4000-8000-000000000001",
-      "reference": "INV-0238",
+      "reference": "INV-0395",
       "status": "issued",
       "currency": "MWK",
       "total": "1165.00",
       "amount_paid": "0.00",
-      "issued_at": "2026-12-15T18:51:34.346Z",
-      "due_at": "2026-12-22T00:00:00.000Z",
-      "created_at": "2026-12-15T18:51:34.349Z",
+      "issued_at": "2026-12-16T08:23:11.390Z",
+      "due_at": "2026-12-23T00:00:00.000Z",
+      "created_at": "2026-12-16T08:23:11.399Z",
       "project": {
         "id": "00000000-0000-4000-8000-000000000002",
-        "reference": "PRJ-1004",
+        "reference": "PRJ-1635",
         "title": "Radio interviews"
       }
     }
@@ -858,7 +858,7 @@ Query parameters:
 | `status` | "active" \| "invited" \| "suspended" | no |  |
 | `sort` | string | no | max length 200; default "full_name" |
 
-Example query: `?q=admin.demo%40example.com`
+Example query: `?q=transcriber.demo%40example.com`
 
 #### Response
 
@@ -907,7 +907,7 @@ Example (recorded, ids fake, personal data replaced):
     {
       "id": "00000000-0000-4000-8000-000000000001",
       "full_name": "Kondwani Nyirenda",
-      "email": "admin.demo@example.com",
+      "email": "transcriber.demo@example.com",
       "phone": null,
       "user_type": "linguist",
       "status": "active",
@@ -923,9 +923,9 @@ Example (recorded, ids fake, personal data replaced):
         }
       ],
       "linguist": null,
-      "last_login_at": "2026-12-15T18:52:02.407Z",
-      "created_at": "2026-12-15T18:52:02.312Z",
-      "updated_at": "2026-12-15T18:52:02.409Z"
+      "last_login_at": "2026-12-16T08:23:19.211Z",
+      "created_at": "2026-12-16T08:23:19.091Z",
+      "updated_at": "2026-12-16T08:23:19.214Z"
     }
   ]
 }
@@ -987,7 +987,7 @@ Example (recorded):
 ```json
 {
   "full_name": "Limbani Gondwe",
-  "email": "officer.demo@example.com",
+  "email": "client.demo@example.com",
   "user_type": "linguist",
   "role_ids": [
     "00000000-0000-4000-8000-000000000001"
@@ -1042,7 +1042,7 @@ Example (recorded, ids fake, personal data replaced):
 {
   "id": "00000000-0000-4000-8000-000000000002",
   "full_name": "Limbani Gondwe",
-  "email": "officer.demo@example.com",
+  "email": "client.demo@example.com",
   "phone": null,
   "user_type": "linguist",
   "status": "invited",
@@ -1066,15 +1066,15 @@ Example (recorded, ids fake, personal data replaced):
     "tasks_completed": 0,
     "nda_signed_at": null,
     "contract_ref": null,
-    "joined_at": "2026-12-15",
+    "joined_at": "2026-12-16",
     "skills": []
   },
   "last_login_at": null,
-  "created_at": "2026-12-15T18:52:01.191Z",
-  "updated_at": "2026-12-15T18:52:01.191Z",
+  "created_at": "2026-12-16T08:23:17.480Z",
+  "updated_at": "2026-12-16T08:23:17.480Z",
   "invitation": {
     "sent_by": "email",
-    "expires_at": "2026-12-22T18:52:01.203Z"
+    "expires_at": "2026-12-23T08:23:17.502Z"
   },
   "note": "New linguists start as \"away\" and cannot be assigned tasks until staff set them to \"available\" (PATCH /admin/linguists/{id})."
 }
@@ -1168,7 +1168,7 @@ Example (recorded, ids fake, personal data replaced):
 {
   "id": "00000000-0000-4000-8000-000000000001",
   "full_name": "Mphatso Chirwa",
-  "email": "officer.demo@example.com",
+  "email": "admin.demo@example.com",
   "phone": null,
   "user_type": "staff",
   "status": "active",
@@ -1184,9 +1184,9 @@ Example (recorded, ids fake, personal data replaced):
     }
   ],
   "linguist": null,
-  "last_login_at": "2026-12-15T18:52:01.019Z",
-  "created_at": "2026-12-15T18:52:00.821Z",
-  "updated_at": "2026-12-15T18:52:01.024Z",
+  "last_login_at": "2026-12-16T08:23:17.235Z",
+  "created_at": "2026-12-16T08:23:16.994Z",
+  "updated_at": "2026-12-16T08:23:17.239Z",
   "active_sessions": 1,
   "open_tasks": 0
 }
@@ -1292,7 +1292,7 @@ Example (recorded, ids fake, personal data replaced):
 {
   "id": "00000000-0000-4000-8000-000000000001",
   "full_name": "Takondwa Mbewe",
-  "email": "admin.demo@example.com",
+  "email": "officer.demo@example.com",
   "phone": "+26599*****67",
   "user_type": "staff",
   "status": "active",
@@ -1308,9 +1308,9 @@ Example (recorded, ids fake, personal data replaced):
     }
   ],
   "linguist": null,
-  "last_login_at": "2026-12-15T18:52:02.940Z",
-  "created_at": "2026-12-15T18:52:02.841Z",
-  "updated_at": "2026-12-15T18:52:02.968Z",
+  "last_login_at": "2026-12-16T08:23:19.875Z",
+  "created_at": "2026-12-16T08:23:19.750Z",
+  "updated_at": "2026-12-16T08:23:19.910Z",
   "active_sessions": 1,
   "open_tasks": 0
 }
@@ -1409,7 +1409,7 @@ Example (recorded, ids fake, personal data replaced):
       "id": "00000000-0000-4000-8000-000000000001",
       "slug": "project_coordinator",
       "name": "Demo role",
-      "assigned_at": "2026-12-15T18:53:04.093Z",
+      "assigned_at": "2026-12-16T08:24:46.004Z",
       "assigned_by": "00000000-0000-4000-8000-000000000003",
       "expires_at": null
     }
@@ -1545,22 +1545,22 @@ Example (recorded, ids fake, personal data replaced):
     }
   ],
   "linguist": null,
-  "last_login_at": "2026-12-15T18:52:04.066Z",
-  "created_at": "2026-12-15T18:52:03.972Z",
-  "updated_at": "2026-12-15T18:52:04.226Z",
+  "last_login_at": "2026-12-16T08:23:21.265Z",
+  "created_at": "2026-12-16T08:23:21.144Z",
+  "updated_at": "2026-12-16T08:23:21.469Z",
   "active_sessions": 0,
   "open_tasks": 1,
   "sessions_ended": 1,
   "open_tasks_to_reassign": [
     {
       "id": "00000000-0000-4000-8000-000000000003",
-      "reference": "TSK-1642",
+      "reference": "TSK-2308",
       "task_type": "transcribe",
       "status": "queued",
       "due_at": null,
       "request": {
         "id": "00000000-0000-4000-8000-000000000004",
-        "reference": "REQ-0968"
+        "reference": "REQ-1509"
       }
     }
   ]
@@ -1670,9 +1670,9 @@ Example (recorded, ids fake, personal data replaced):
     }
   ],
   "linguist": null,
-  "last_login_at": "2026-12-15T18:52:03.272Z",
-  "created_at": "2026-12-15T18:52:03.170Z",
-  "updated_at": "2026-12-15T18:52:03.480Z",
+  "last_login_at": "2026-12-16T08:23:20.294Z",
+  "created_at": "2026-12-16T08:23:20.168Z",
+  "updated_at": "2026-12-16T08:23:20.523Z",
   "active_sessions": 0,
   "open_tasks": 0
 }
@@ -1745,7 +1745,7 @@ Example (recorded, ids fake, personal data replaced):
 {
   "sent": "invitation",
   "sent_by": "email",
-  "expires_at": "2026-12-22T18:52:04.660Z"
+  "expires_at": "2026-12-23T08:23:22.090Z"
 }
 ```
 
@@ -1907,7 +1907,7 @@ Query parameters:
 | `suitable_for_task` | string (uuid) | no |  |
 | `sort` | string | no | max length 200; default "full_name" |
 
-Example query: `?page_size=100&suitable_for_task=00000000-0000-4000-8000-000000000001`
+Example query: `?suitable_for_task=00000000-0000-4000-8000-000000000001`
 
 #### Response
 
@@ -1958,14 +1958,14 @@ Example (recorded, ids fake, personal data replaced):
 
 ```json
 {
-  "count": 15,
-  "next": null,
+  "count": 29,
+  "next": "/api/v1/admin/linguists?suitable_for_task=-d828-4f83-a615-&page=2",
   "previous": null,
   "results": [
     {
       "id": "00000000-0000-4000-8000-000000000002",
       "full_name": "Kondwani Nyirenda",
-      "email": "admin.demo@example.com",
+      "email": "client.demo@example.com",
       "phone": null,
       "status": "active",
       "candidate_type": "linguist",
@@ -1975,23 +1975,23 @@ Example (recorded, ids fake, personal data replaced):
       "on_time_rate": "0.00",
       "tasks_completed": 0,
       "open_tasks": 0,
-      "nda_signed": true,
+      "nda_signed": false,
       "skills": [
         {
           "service": {
-            "code": "transcription",
-            "name": "Transcription"
+            "code": "subtitling",
+            "name": "Subtitling and captions"
           },
           "language": {
-            "code": "tum",
-            "name": "Tumbuka"
+            "code": "ny",
+            "name": "Chichewa"
           },
           "level": "standard",
           "rate_override": null
         }
       ],
-      "last_login_at": "2026-12-15T18:49:23.446Z",
-      "created_at": "2026-12-15T18:49:23.158Z",
+      "last_login_at": "2026-12-07T03:39:35.256Z",
+      "created_at": "2026-12-07T03:39:35.174Z",
       "suitability": {
         "rank": 1,
         "warnings": []
@@ -2009,24 +2009,24 @@ Example (recorded, ids fake, personal data replaced):
       "quality_score": "0.00",
       "on_time_rate": "0.00",
       "tasks_completed": 0,
-      "open_tasks": 1,
-      "nda_signed": true,
+      "open_tasks": 0,
+      "nda_signed": false,
       "skills": [
         {
           "service": {
-            "code": "transcription",
-            "name": "Transcription"
+            "code": "subtitling",
+            "name": "Subtitling and captions"
           },
           "language": {
-            "code": "tum",
-            "name": "Tumbuka"
+            "code": "ny",
+            "name": "Chichewa"
           },
           "level": "standard",
           "rate_override": null
         }
       ],
-      "last_login_at": "2026-12-07T03:39:26.135Z",
-      "created_at": "2026-12-07T03:39:25.914Z",
+      "last_login_at": "2026-12-07T03:44:57.133Z",
+      "created_at": "2026-12-07T03:44:57.058Z",
       "suitability": {
         "rank": 2,
         "warnings": []
@@ -2154,7 +2154,7 @@ Example (recorded, ids fake, personal data replaced):
 {
   "id": "00000000-0000-4000-8000-000000000001",
   "full_name": "Kondwani Nyirenda",
-  "email": "orgclient.demo@example.com",
+  "email": "translator.demo@example.com",
   "phone": null,
   "status": "active",
   "candidate_type": "linguist",
@@ -2179,26 +2179,26 @@ Example (recorded, ids fake, personal data replaced):
       "rate_override": null
     }
   ],
-  "last_login_at": "2026-12-15T18:49:24.581Z",
-  "created_at": "2026-12-15T18:49:24.475Z",
+  "last_login_at": "2026-12-16T08:23:57.878Z",
+  "created_at": "2026-12-16T08:23:57.766Z",
   "profile": {
     "bio": null,
     "notes": null,
     "nda_signed_at": null,
     "contract_ref": null,
-    "joined_at": "2026-12-15"
+    "joined_at": "2026-12-16"
   },
   "open_task_list": [
     {
       "id": "00000000-0000-4000-8000-000000000002",
-      "reference": "TSK-1411",
+      "reference": "TSK-2313",
       "task_type": "record",
       "status": "queued",
       "due_at": null,
       "approved_at": null,
       "request": {
         "id": "00000000-0000-4000-8000-000000000003",
-        "reference": "REQ-0797",
+        "reference": "REQ-1544",
         "service": {
           "code": "voice_over",
           "name": "Voice-over"
@@ -2207,14 +2207,14 @@ Example (recorded, ids fake, personal data replaced):
     },
     {
       "id": "00000000-0000-4000-8000-000000000004",
-      "reference": "TSK-1412",
+      "reference": "TSK-2314",
       "task_type": "edit_audio",
       "status": "queued",
       "due_at": null,
       "approved_at": null,
       "request": {
         "id": "00000000-0000-4000-8000-000000000003",
-        "reference": "REQ-0797",
+        "reference": "REQ-1544",
         "service": {
           "code": "voice_over",
           "name": "Voice-over"
@@ -2225,14 +2225,14 @@ Example (recorded, ids fake, personal data replaced):
   "recent_tasks": [
     {
       "id": "00000000-0000-4000-8000-000000000005",
-      "reference": "TSK-1413",
+      "reference": "TSK-2315",
       "task_type": "script_check",
       "status": "approved",
       "due_at": null,
       "approved_at": null,
       "request": {
         "id": "00000000-0000-4000-8000-000000000003",
-        "reference": "REQ-0797",
+        "reference": "REQ-1544",
         "service": {
           "code": "voice_over",
           "name": "Voice-over"
@@ -2357,7 +2357,7 @@ Example (recorded, ids fake, personal data replaced):
 {
   "id": "00000000-0000-4000-8000-000000000001",
   "full_name": "Limbani Gondwe",
-  "email": "officer.demo@example.com",
+  "email": "client.demo@example.com",
   "phone": null,
   "status": "active",
   "candidate_type": "linguist",
@@ -2382,14 +2382,14 @@ Example (recorded, ids fake, personal data replaced):
       "rate_override": null
     }
   ],
-  "last_login_at": "2026-12-15T18:52:01.335Z",
-  "created_at": "2026-12-15T18:52:01.191Z",
+  "last_login_at": "2026-12-16T08:23:17.699Z",
+  "created_at": "2026-12-16T08:23:17.480Z",
   "profile": {
     "bio": null,
     "notes": null,
     "nda_signed_at": null,
     "contract_ref": null,
-    "joined_at": "2026-12-15"
+    "joined_at": "2026-12-16"
   },
   "open_task_list": [],
   "recent_tasks": [],
@@ -2625,7 +2625,7 @@ Example (recorded, ids fake, personal data replaced):
 
 ```json
 {
-  "count": 351,
+  "count": 582,
   "next": "/api/v1/admin/roles?page=2",
   "previous": null,
   "results": [
@@ -2745,15 +2745,15 @@ Example (recorded, ids fake, personal data replaced):
 {
   "id": "00000000-0000-4000-8000-000000000001",
   "name": "Field Reviewers",
-  "slug": "field_reviewers_cb637894",
+  "slug": "field_reviewers_117c727f",
   "description": "Checks field recordings",
   "is_system": false,
   "applies_to": "staff",
-  "sort_order": 11,
+  "sort_order": 15,
   "user_count": 0,
   "permission_count": 0,
-  "created_at": "2026-12-15T18:53:10.293Z",
-  "updated_at": "2026-12-15T18:53:10.293Z",
+  "created_at": "2026-12-16T08:25:15.499Z",
+  "updated_at": "2026-12-16T08:25:15.499Z",
   "permissions": []
 }
 ```
@@ -2843,7 +2843,7 @@ Example (recorded, ids fake, personal data replaced):
   "is_system": true,
   "applies_to": "client",
   "sort_order": 6,
-  "user_count": 447,
+  "user_count": 738,
   "permission_count": 3,
   "created_at": "2026-12-07T03:36:30.977Z",
   "updated_at": "2026-12-07T03:36:30.977Z",
@@ -2968,10 +2968,10 @@ Example (recorded, ids fake, personal data replaced):
   "is_system": true,
   "applies_to": "staff",
   "sort_order": 4,
-  "user_count": 45,
+  "user_count": 72,
   "permission_count": 25,
   "created_at": "2026-12-07T03:36:30.977Z",
-  "updated_at": "2026-12-15T18:53:10.446Z",
+  "updated_at": "2026-12-16T08:25:15.647Z",
   "permissions": [
     {
       "code": "requests:view",
@@ -3159,8 +3159,8 @@ Example (recorded, ids fake, personal data replaced):
   "sort_order": 0,
   "user_count": 0,
   "permission_count": 2,
-  "created_at": "2026-12-15T18:53:10.888Z",
-  "updated_at": "2026-12-15T18:53:10.888Z",
+  "created_at": "2026-12-16T08:25:16.076Z",
+  "updated_at": "2026-12-16T08:25:16.076Z",
   "permissions": [
     {
       "code": "requests:view",
@@ -3281,15 +3281,15 @@ Example (recorded, ids fake, personal data replaced):
 {
   "id": "00000000-0000-4000-8000-000000000001",
   "name": "Admin copy",
-  "slug": "admin_copy_426aacce",
+  "slug": "admin_copy_557e6cda",
   "description": "Runs daily operations: users, requests, assignments, finance and content.",
   "is_system": false,
   "applies_to": "staff",
-  "sort_order": 12,
+  "sort_order": 16,
   "user_count": 0,
   "permission_count": 46,
-  "created_at": "2026-12-15T18:53:10.848Z",
-  "updated_at": "2026-12-15T18:53:10.848Z",
+  "created_at": "2026-12-16T08:25:16.036Z",
+  "updated_at": "2026-12-16T08:25:16.036Z",
   "permissions": [
     {
       "code": "requests:view",
@@ -3398,17 +3398,17 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "count": 2,
-  "next": "/api/v1/admin/roles/-737d-4a19-9554-/users?page_size=1&page=2",
+  "next": "/api/v1/admin/roles/-88bc-4f87-8710-/users?page_size=1&page=2",
   "previous": null,
   "results": [
     {
       "id": "00000000-0000-4000-8000-000000000001",
       "full_name": "Mphatso Chirwa",
-      "email": "officer.demo@example.com",
+      "email": "orgclient.demo@example.com",
       "phone": null,
       "user_type": "staff",
       "status": "active",
-      "assigned_at": "2026-12-15T18:53:10.117Z",
+      "assigned_at": "2026-12-16T08:25:15.327Z",
       "assigned_by": null,
       "expires_at": null
     }
@@ -3629,7 +3629,7 @@ Example (recorded, ids fake, personal data replaced):
       "id": "00000000-0000-4000-8000-000000000001",
       "name": "Tag",
       "colour": "#AA00FF",
-      "created_at": "2026-12-15T18:52:41.036Z"
+      "created_at": "2026-12-16T08:24:18.467Z"
     }
   ]
 }
@@ -3710,7 +3710,7 @@ Example (recorded, ids fake, personal data replaced):
   "id": "00000000-0000-4000-8000-000000000001",
   "name": "Tag",
   "colour": "#AA00FF",
-  "created_at": "2026-12-15T18:52:41.036Z"
+  "created_at": "2026-12-16T08:24:18.467Z"
 }
 ```
 
@@ -3722,7 +3722,7 @@ Example (recorded, ids fake, personal data replaced):
 | 401 | `TOKEN_EXPIRED` | The access token has expired: refresh it | middleware |
 | 401 | `UNAUTHORIZED` | No or invalid access token | middleware |
 | 403 | `PERMISSION_DENIED` | You need the "requests:edit" permission to do this | seen in tests |
-| 409 | `TAG_EXISTS` | A tag named "TAG 1E02999E" already exists | seen in tests |
+| 409 | `TAG_EXISTS` | A tag named "TAG 8A971E33" already exists | seen in tests |
 
 Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLOAD_TOO_LARGE or 400 JSON_TOO_DEEP for a bad JSON body. See [README](README.md#errors).
 
@@ -3798,7 +3798,7 @@ Example (recorded, ids fake, personal data replaced):
       "id": "00000000-0000-4000-8000-000000000001",
       "name": "Tag",
       "colour": "#1E6B45",
-      "created_at": "2026-12-15T18:52:41.646Z"
+      "created_at": "2026-12-16T08:24:19.130Z"
     }
   ]
 }
@@ -3947,8 +3947,8 @@ Example (recorded, ids fake, personal data replaced):
         "id": "00000000-0000-4000-8000-000000000002",
         "full_name": "Mphatso Chirwa"
       },
-      "created_at": "2026-12-15T18:52:42.092Z",
-      "updated_at": "2026-12-15T18:52:42.092Z"
+      "created_at": "2026-12-16T08:24:19.621Z",
+      "updated_at": "2026-12-16T08:24:19.621Z"
     },
     {
       "id": "00000000-0000-4000-8000-000000000003",
@@ -3957,8 +3957,8 @@ Example (recorded, ids fake, personal data replaced):
         "id": "00000000-0000-4000-8000-000000000002",
         "full_name": "Mphatso Chirwa"
       },
-      "created_at": "2026-12-15T18:52:42.062Z",
-      "updated_at": "2026-12-15T18:52:42.062Z"
+      "created_at": "2026-12-16T08:24:19.580Z",
+      "updated_at": "2026-12-16T08:24:19.580Z"
     }
   ]
 }
@@ -4051,8 +4051,8 @@ Example (recorded, ids fake, personal data replaced):
     "id": "00000000-0000-4000-8000-000000000002",
     "full_name": "Mphatso Chirwa"
   },
-  "created_at": "2026-12-15T18:51:34.588Z",
-  "updated_at": "2026-12-15T18:51:34.588Z"
+  "created_at": "2026-12-16T08:23:11.672Z",
+  "updated_at": "2026-12-16T08:23:11.672Z"
 }
 ```
 

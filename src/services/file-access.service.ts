@@ -1,10 +1,13 @@
 import type { AuthUser } from '../common/types.js';
-import { staffProjectWhere } from './admin-scope.js';
+import { staffProjectWhere, staffTaskWhere } from './admin-scope.js';
 import { fileAccessRepository } from './file-access.repository.js';
 import { canAccess, effectiveScope } from './permission.service.js';
 
-/** What the caller wants to do with the file. */
-export type FileAction = 'view' | 'download' | 'edit' | 'delete';
+/**
+ * What the caller wants to do with the file. "stream" is playing it in the browser
+ * (GET /files/{id}/stream, and its waveform); every rule that allows download allows it too.
+ */
+export type FileAction = 'view' | 'download' | 'stream' | 'edit' | 'delete';
 
 /** The fields of a file (and its project) the rules need. */
 export interface FileForAccess {
@@ -33,6 +36,9 @@ function isFileStaff(user: AuthUser): boolean {
  *      staff with files:download scope all;
  *      staff with files:download scope own (or team): files of projects in their scope
  *        (assigned to them, see services/admin-scope.ts);
+ *  - view / stream only (not download): reviewers, i.e. staff with quality:review or
+ *    tasks:view, for the source media of a service request that has a submitted task within
+ *    that permission's scope (so the work can be checked against it during review);
  *  - deliverable files (kind "deliverable") reach a client only through a deliverable the
  *    client may see (status delivered, approved or superseded): drafts and files waiting for
  *    review stay hidden;
@@ -45,7 +51,7 @@ export async function canAccessFile(
   file: FileForAccess,
   action: FileAction,
 ): Promise<boolean> {
-  if (file.deleted_at) return (action === 'view' || action === 'download') && isFileStaff(user);
+  if (file.deleted_at) return action !== 'edit' && action !== 'delete' && isFileStaff(user);
 
   const isUploader = file.uploaded_by !== null && file.uploaded_by === user.id;
   if (action === 'edit' || action === 'delete') return isUploader;
@@ -72,8 +78,22 @@ export async function canAccessFile(
   }
   if (user.userType === 'staff' && file.project_id) {
     const scope = effectiveScope(user, 'files:download');
-    if (scope) {
-      return fileAccessRepository.isProjectInScope(file.project_id, staffProjectWhere(user, scope));
+    if (
+      scope &&
+      (await fileAccessRepository.isProjectInScope(file.project_id, staffProjectWhere(user, scope)))
+    ) {
+      return true;
+    }
+  }
+  if (user.userType === 'staff' && (action === 'view' || action === 'stream')) {
+    for (const permission of ['quality:review', 'tasks:view']) {
+      const scope = effectiveScope(user, permission);
+      if (
+        scope &&
+        (await fileAccessRepository.isMediaInReview(file.id, staffTaskWhere(user, scope)))
+      ) {
+        return true;
+      }
     }
   }
   return false;

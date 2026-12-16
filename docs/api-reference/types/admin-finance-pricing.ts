@@ -164,11 +164,10 @@ export type AdminListInvoicesItem = {
     reference: string;
     title: string;
   };
-  /** format: uuid */
-  quote_id: string;
-  /** values seen: issued, overdue, paid */
+  quote_id: null | string;
+  /** values seen: issued, overdue, paid, partially_paid */
   status: string;
-  /** values seen: MWK, USD */
+  /** values seen: MWK */
   currency: string;
   /** format: decimal */
   subtotal: string;
@@ -183,15 +182,12 @@ export type AdminListInvoicesItem = {
   /** format: decimal */
   balance: string;
   promo_code: null;
-  /** format: date-time */
-  issued_at: string;
-  /** format: date */
-  due_at: string;
+  issued_at: null | string;
+  due_at: null | string;
   paid_at: null | string;
   /** format: date-time */
   created_at: string;
-  /** format: decimal */
-  tax_rate_percent: string;
+  tax_rate_percent: null | string;
   promo: null;
   /** Free-form JSON */
   bill_to: unknown;
@@ -211,13 +207,13 @@ export type AdminListInvoicesItem = {
     /** format: uuid */
     id: string;
     reference: string;
-    /** values seen: airtel_money, paypal */
+    /** values seen: airtel_money, cash */
     method: string;
     /** format: decimal */
     amount: string;
     /** values seen: MWK, USD */
     currency: string;
-    /** values seen: cancelled, confirmed, failed */
+    /** values seen: confirmed, failed, pending */
     status: string;
     /** format: date-time */
     initiated_at: string;
@@ -231,15 +227,14 @@ export type AdminListInvoicesItem = {
     /** format: email */
     email: string;
   };
-  quote: {
+  quote: null | {
     /** format: uuid */
     id: string;
     reference: string;
     /** values seen: accepted */
     status: string;
   };
-  /** format: uuid */
-  pdf_file_id: string;
+  pdf_file_id: null | string;
 };
 
 /**

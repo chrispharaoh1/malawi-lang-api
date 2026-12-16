@@ -275,6 +275,12 @@ const taskMessageData = (task: TaskForMessage) => ({
   service_name: task.service_requests.services.name,
 });
 
+/** The task page of the person: /work/tasks/{id} for linguists, /admin/tasks/{id} for staff. */
+async function taskLinkFor(userId: string, taskId: string): Promise<string> {
+  const type = await notificationRepository.userType(userId);
+  return appLink(type === 'linguist' ? `/work/tasks/${taskId}` : `/admin/tasks/${taskId}`);
+}
+
 /** "2026-12-31 17:00" in Malawi time (UTC+2). */
 const formatDateTime = (date: Date) =>
   new Date(date.getTime() + 2 * 3_600_000).toISOString().slice(0, 16).replace('T', ' ');
@@ -813,20 +819,81 @@ export const notificationService = {
     });
   },
 
-  /** Tells staff who review quality that a linguist submitted a task. */
+  /**
+   * Tells the people who can review that a linguist submitted a task: active staff with
+   * quality:review or tasks:edit whose scope of that permission includes the task. Links to
+   * the review page.
+   */
   notifyTaskSubmitted(input: { taskId: string; linguistId: string }) {
     inBackground('task_submitted', async () => {
       const task = await notificationRepository.findTaskForMessage(input.taskId);
       if (!task) return;
-      const linguistName = await notificationRepository.userName(input.linguistId);
-      await notifyStaff({
-        permission: staffAlert('task_submitted'),
-        eventKey: 'task_submitted',
+      const [linguistName, reviewers] = await Promise.all([
+        notificationRepository.userName(input.linguistId),
+        notificationRepository.taskReviewers(task.id, [staffAlert('task_submitted'), 'tasks:edit']),
+      ]);
+      for (const userId of reviewers) {
+        await notify({
+          userId,
+          eventKey: 'task_submitted',
+          data: {
+            ...taskMessageData(task),
+            linguist_name: linguistName ?? 'A linguist',
+            task_link: appLink(`/admin/quality/${task.id}`),
+          },
+          entity: { type: 'task', id: task.id },
+        });
+      }
+    });
+  },
+
+  /** Tells the linguist a reviewer returned their work (reason and number of line comments). */
+  notifyTaskReturned(input: {
+    taskId: string;
+    assigneeId: string;
+    reason: string;
+    commentCount: number;
+  }) {
+    inBackground('task_returned', async () => {
+      const task = await notificationRepository.findTaskForMessage(input.taskId);
+      if (!task) return;
+      await notify({
+        userId: input.assigneeId,
+        eventKey: 'task_returned',
         data: {
           ...taskMessageData(task),
-          linguist_name: linguistName ?? 'A linguist',
-          task_link: appLink(`/admin/tasks/${task.id}`),
+          reason: input.reason,
+          comment_count: input.commentCount,
+          task_link: await taskLinkFor(input.assigneeId, task.id),
         },
+        entity: { type: 'task', id: task.id },
+      });
+    });
+  },
+
+  /** Tells the linguist a reviewer approved their work. */
+  notifyTaskApproved(input: { taskId: string; assigneeId: string }) {
+    inBackground('task_approved', async () => {
+      const task = await notificationRepository.findTaskForMessage(input.taskId);
+      if (!task) return;
+      await notify({
+        userId: input.assigneeId,
+        eventKey: 'task_approved',
+        data: { ...taskMessageData(task), task_link: await taskLinkFor(input.assigneeId, task.id) },
+        entity: { type: 'task', id: task.id },
+      });
+    });
+  },
+
+  /** Tells the assignee of a queued task that the steps it waited for are finished. */
+  notifyTaskUnblocked(input: { taskId: string; assigneeId: string }) {
+    inBackground('task_unblocked', async () => {
+      const task = await notificationRepository.findTaskForMessage(input.taskId);
+      if (!task) return;
+      await notify({
+        userId: input.assigneeId,
+        eventKey: 'task_unblocked',
+        data: { ...taskMessageData(task), task_link: await taskLinkFor(input.assigneeId, task.id) },
         entity: { type: 'task', id: task.id },
       });
     });

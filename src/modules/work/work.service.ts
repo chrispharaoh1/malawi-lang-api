@@ -9,6 +9,12 @@ import { auditService, type AuditContext } from '../../services/audit.service.js
 import { notificationService } from '../../services/notification.service.js';
 import { settingsService } from '../../services/settings.service.js';
 import {
+  linguistReviews,
+  saveSubmissionSnapshot,
+  workKind,
+  type LinguistReview,
+} from '../../services/task-review.service.js';
+import {
   canTransitionTask,
   changeStatus,
   isTaskReady,
@@ -47,7 +53,19 @@ function malawiToday(now = new Date()): { start: Date; end: Date } {
 
 const languageOf = (l: { code: string; name: string } | null) => l;
 
-function toWorkTask(row: WorkTaskRow, block: BlockState) {
+/** No submission and no decision yet (tasks whose review block was not loaded). */
+const NO_REVIEW: LinguistReview = {
+  round: 0,
+  status: 'not_submitted',
+  last_decision: null,
+  decision_round: null,
+  reason: null,
+  comments: [],
+  decided_at: null,
+  decided_by: null,
+};
+
+function toWorkTask(row: WorkTaskRow, block: BlockState, review: LinguistReview = NO_REVIEW) {
   const request = row.service_requests;
   return {
     id: row.id,
@@ -65,6 +83,11 @@ function toWorkTask(row: WorkTaskRow, block: BlockState) {
     started_at: row.started_at,
     submitted_at: row.submitted_at,
     approved_at: row.approved_at,
+    /**
+     * The review of the work: the round (submissions so far), its state, and the last
+     * decision with its reason and line comments. The reviewer is never named.
+     */
+    review,
     pay: {
       unit: row.pay_unit,
       rate: row.pay_rate === null ? null : formatUnitPrice(row.pay_rate),
@@ -100,9 +123,10 @@ type Sibling = Awaited<ReturnType<typeof repo.siblings>>[number];
  * Intake check (staff)"), following the setting tasks.wait_for_staff_steps.
  */
 async function withBlocks(rows: readonly WorkTaskRow[], language: Language = 'en') {
-  const [siblings, waitForStaffSteps] = await Promise.all([
+  const [siblings, waitForStaffSteps, reviews] = await Promise.all([
     repo.siblingsOf(rows.map((r) => r.service_requests.id)),
     settingsService.waitForStaffSteps(),
+    linguistReviews(rows),
   ]);
   const grouped = byRequest(siblings);
   return rows.map((row) =>
@@ -113,6 +137,7 @@ async function withBlocks(rows: readonly WorkTaskRow[], language: Language = 'en
         audience: 'linguist',
         language,
       }),
+      reviews.get(row.id),
     ),
   );
 }
@@ -271,15 +296,17 @@ export const workService = {
 
   async get(user: AuthUser, taskId: string, language: Language = 'en') {
     const row = await loadOwn(user, taskId);
-    const [siblings, waitForStaffSteps] = await Promise.all([
+    const [siblings, waitForStaffSteps, reviews] = await Promise.all([
       repo.siblings(row.service_requests.id),
       settingsService.waitForStaffSteps(),
+      linguistReviews([row]),
     ]);
     const request = row.service_requests;
     return {
       ...toWorkTask(
         row,
         blockState(row, siblings, { waitForStaffSteps, audience: 'linguist', language }),
+        reviews.get(row.id),
       ),
       instructions: row.instructions,
       brief: {
@@ -443,6 +470,16 @@ export const workService = {
       });
       return (await repo.findOwn(user.id, row.id, tx))!;
     });
+    // A copy of what was submitted, so the reviewer can compare it with the next round.
+    const kind = workKind(row.task_type, row.service_requests.services.code);
+    if (kind) {
+      await saveSubmissionSnapshot({
+        taskId: row.id,
+        kind,
+        requestId: row.service_requests.id,
+        fileId: row.service_requests.file_id,
+      });
+    }
     notificationService.notifyTaskSubmitted({ taskId: row.id, linguistId: user.id });
     return { ...(await oneTask(updated)), warnings };
   },

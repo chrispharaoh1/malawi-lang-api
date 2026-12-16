@@ -17,6 +17,18 @@ export const MAX_CUE_DURATION_MS = 7000;
 /** Smallest gap between two cues (ms). Touching cues (gap 0) are allowed. */
 export const MIN_GAP_MS = 80;
 
+/**
+ * Defaults of the automatic checks shown to reviewers (GET /admin/tasks/{id}/work); each can be
+ * changed with the setting quality.checks.<name>. The editor's own checks use the constants
+ * above.
+ */
+export const QUALITY_CHECK_DEFAULTS = {
+  max_cps: READING_SPEED_MAX_CPS,
+  max_chars_per_line: MAX_CHARS_PER_LINE,
+  max_lines_per_cue: MAX_LINES_PER_CUE,
+  min_gap_ms: MIN_GAP_MS,
+} as const;
+
 /** Editor limits. */
 export const MAX_CUE_TEXT = 500;
 export const MAX_CUES_PER_SAVE = 3000;

@@ -6,7 +6,7 @@ This folder is the reference for building the website, client portal, admin port
 
 ## How to use this reference
 
-- [INDEX.md](INDEX.md): every endpoint (511: 312 implemented, 199 planned) with its access, phase, status and a link to its chapter.
+- [INDEX.md](INDEX.md): every endpoint (512: 313 implemented, 199 planned) with its access, phase, status and a link to its chapter.
 - One chapter per area, each endpoint in the same block: purpose, who can call it, phase and status, request (headers, path and query parameters, body with an example), response (fields with types and nullability, a recorded example), errors, side effects and UI notes:
   - [auth.md](auth.md): Authentication and account
   - [public.md](public.md): Public website
@@ -51,10 +51,10 @@ Example `POST /auth/login` response (recorded):
   "access_token": "eyJhbGciOi…(shortened)",
   "expires_in": 900,
   "refresh_token": "eyJhbGciOi…(shortened)",
-  "refresh_token_expires_at": "2027-01-14T18:51:24.524Z",
+  "refresh_token_expires_at": "2027-01-15T08:22:38.437Z",
   "user": {
     "id": "00000000-0000-4000-8000-000000000001",
-    "email": "client.demo@example.com",
+    "email": "officer.demo@example.com",
     "phone": "+26599*****67",
     "full_name": "Takondwa Mbewe",
     "display_name": null,
@@ -67,8 +67,8 @@ Example `POST /auth/login` response (recorded):
     "two_factor_enabled": false,
     "marketing_opt_in": false,
     "avatar_file_id": null,
-    "last_login_at": "2026-12-15T18:51:24.398Z",
-    "created_at": "2026-12-15T18:51:24.400Z"
+    "last_login_at": "2026-12-16T08:22:38.267Z",
+    "created_at": "2026-12-16T08:22:38.278Z"
   }
 }
 ```
@@ -165,7 +165,7 @@ Every error has the same shape and an HTTP status that matches it:
 - `request_id` identifies the request in the server logs: show it on unexpected errors.
 - **413** comes as `PAYLOAD_TOO_LARGE` (JSON body) or `FILE_TOO_LARGE` (file; `details` gives the limit). **429** comes as `RATE_LIMITED` with the headers below.
 
-### All error codes (178), by HTTP status
+### All error codes (182), by HTTP status
 
 Found in the code. "Where" is the module or middleware that raises it; each endpoint lists the codes it was seen returning in the tests plus those its middleware can return.
 
@@ -234,6 +234,7 @@ Found in the code. "Where" is the module or middleware that raises it; each endp
 | 409 | `NO_EMAIL` | Your account has no email address to test with | admin/settings | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `NO_LANGUAGE` | This order has no language set | work | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `NO_PHONE` | Your account has no phone number to test with | admin/settings | Reload the record and show the message; the action does not fit the current state. |
+| 409 | `NO_REVIEWABLE_WORK` | This task has no transcript or subtitles to review | admin/tasks | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `NO_SOURCE_FILE` | This order has no media file yet | work | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `NO_SOURCE_LANGUAGE` | This order has no source language | work | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `NOT_A_CLIENT` | This email or phone belongs to a staff or linguist account | admin/support | Reload the record and show the message; the action does not fit the current state. |
@@ -292,6 +293,8 @@ Found in the code. "Where" is the module or middleware that raises it; each endp
 | 409 | `USER_SUSPENDED` | Activate the account first | admin/users | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `VERSION_CONFLICT` | The subtitles were saved from somewhere else; reload them and apply your changes again | work | Someone else saved first: reload, show the differences, let the user save again. |
 | 409 | `VERSION_NOT_OPEN` | Version … in … is already past draft | admin/deliverables | Reload the record and show the message; the action does not fit the current state. |
+| 409 | `WORK_NOT_FOUND` | No transcript or subtitles were saved for this task | admin/tasks | Reload the record and show the message; the action does not fit the current state. |
+| 409 | `WORK_NOT_SUBMITTED` | - | admin/tasks | Reload the record and show the message; the action does not fit the current state. |
 | 413 | `CONTENT_TOO_LARGE_FOR_PREVIEW` | This file is too large to preview; download it instead | deliverables | Tell the user the content is too large. |
 | 413 | `FILE_TOO_LARGE` | The file is too large | dev-storage, middleware, services/file-rules.service | Tell the user the file is too large (details carry the limit). |
 | 413 | `PAYLOAD_TOO_LARGE` | The request body is too large | middleware | Tell the user the content is too large. |
@@ -308,6 +311,7 @@ Found in the code. "Where" is the module or middleware that raises it; each endp
 | 422 | `FILES_PENDING_SCAN` | Some files are still being checked for viruses. Please try again in a few minutes. | projects | Show the message; the request is understood but cannot be applied. |
 | 422 | `IDEMPOTENCY_KEY_REUSED` | This Idempotency-Key was already used for a different payment; use a new key | admin/finance, payments, services/idempotency.service | The key was used for a different request: make a new key for a new attempt. |
 | 422 | `INVALID_ASSIGNEE` | Assign the ticket to active staff with support:view | admin/support | Show the message; the request is understood but cannot be applied. |
+| 422 | `INVALID_COMMENT_TARGET` | Some comments point at lines that are not part of this task's work | admin/tasks | Show the message; the request is understood but cannot be applied. |
 | 422 | `INVALID_CONSENT_RECORD` | Use a granted, not withdrawn portfolio_use or marketing consent record | admin/cms | Show the message; the request is understood but cannot be applied. |
 | 422 | `INVALID_CONSENT_USER` | Consent can be recorded for a client account only | admin/cms | Show the message; the request is understood but cannot be applied. |
 | 422 | `INVALID_CUES` | Some cues are not valid | work | Show the message; the request is understood but cannot be applied. |

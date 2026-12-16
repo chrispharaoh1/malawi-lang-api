@@ -12,12 +12,12 @@ remove the demo users or seed a fresh database.
 |------|-------|-------|
 | Super admin | superadmin.demo@example.com | All permissions |
 | Admin | admin.demo@example.com | |
-| Moderator | moderator.demo@example.com | |
-| Officer | officer.demo@example.com | Prepared the demo quotes, confirmed the demo payments |
+| Moderator (demo reviewer) | moderator.demo@example.com | quality:view, quality:review and quality:approve without tasks:edit: opens GET /admin/tasks/{id}/work and approves or returns submitted tasks only; returned the demo "changes requested" task |
+| Officer | officer.demo@example.com | Prepared the demo quotes, confirmed the demo payments; assigned officer of the review demo orders; tasks:edit (every task move) |
 | Client (organisation) | orgclient.demo@example.com | Owner of "[DEMO] Lilongwe Media Ltd" |
 | Client (individual) | client.demo@example.com | |
 | Linguist (transcriber) | transcriber.demo@example.com | Transcription, Chichewa and English; available |
-| Linguist (translator, subtitler) | translator.demo@example.com | Translation and subtitling, Chichewa and English; available |
+| Linguist (translator, subtitler) | translator.demo@example.com | Translation and subtitling, Chichewa and English; available. The demo linguist of the quality review data: one subtitle task in review, one returned with comments |
 
 Also seeded:
 
@@ -27,6 +27,25 @@ Also seeded:
   quote sent, awaiting payment, queued, in progress (transcription task with the
   transcriber), delivered (deliverable waiting for the client's answer). They alternate
   between the organisation client and the individual client.
+- **Individual client project states**: the individual client (client.demo) has a project in
+  each of draft, submitted, quote_sent, awaiting_payment, in_progress, delivered and completed
+  (the ones made before are kept with their ids; only missing states are added).
+- **Quality review** (`prisma/seed-demo-review.ts`), three orders of the individual client,
+  titled "[DEMO] Review: ...", each with a generated 20-second speech-like clip (8 kHz WAV,
+  320 KB: synthetic vowel sounds in phrases that follow the lines, not real speech, no licence)
+  and its waveform peaks (ready without ffmpeg):
+  - *subtitled interview (in review)*: subtitling, Chichewa to English, priority high; the
+    subtitle_timing task (translator.demo) is **submitted** with 10 cues: cues 2, 6 and 9 read
+    faster than 25 characters per second, cue 5 overlaps cue 4. The Chichewa transcript gives
+    the cues their source text. Review it at /admin/quality/{taskId}.
+  - *interview transcript (in review)*: transcription, English; the transcribe task
+    (transcriber.demo) is **submitted** with 6 segments and 2 speakers.
+  - *subtitled interview (changes requested)*: like the first, but the task is **returned** by
+    moderator.demo with a reason and two line comments (cues 2 and 5), round 1. The translator
+    sees them in GET /work/tasks/{id} (review block, reviewer not named).
+
+  Each submitted round also has its snapshot in storage (`reviews/tasks/{taskId}/round-1.json`).
+  The Chichewa transcript text is a placeholder (see docs/translations-todo.md).
 - **Individual client billing**: a sent quote (the "quote sent" project), a paid invoice
   with a confirmed payment whose receipt can be downloaded (the "queued" project), and an
   extra "awaiting payment" project with an unpaid invoice.
@@ -53,7 +72,11 @@ Also seeded:
   linguist tasks wait for unfinished staff steps such as the intake check.
 - **Waveforms:** the demo source files are short silent WAVs. To make their waveform peaks
   (GET /files/{id}/waveform) run `npm run dev:make-waveforms` (needs ffmpeg).
-- No second set of demo accounts for the test database: the seed has no target option (it
-  always uses `DATABASE_URL`), and tests create their own users.
+- **Notification templates** for task_returned, task_approved and task_unblocked are added by
+  `npm run db:seed:templates` (run it once on an existing database).
+- The seed has no target option (it always uses `DATABASE_URL`), and tests create their own
+  users. The idempotency test (`tests/integration/seed-demo.test.ts`) runs the account and
+  project part against transcript_test, so the demo accounts exist there too, with a random
+  password nobody knows.
 
 All emails use the reserved `example.com` domain, so no real mail is ever delivered.
