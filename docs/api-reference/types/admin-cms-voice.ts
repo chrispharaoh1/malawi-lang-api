@@ -24,7 +24,27 @@ export type AdminListCmFaqsQuery = {
  * One item of GET /api/v1/admin/cms/faqs.
  * @remarks Inferred from recorded responses.
  */
-export type AdminListCmFaqsItem = unknown;
+export type AdminListCmFaqsItem = {
+  /** format: uuid */
+  id: string;
+  /** values seen: c6d453e3a, c75b95d67, c85e0f75c, cat9cc1ad4bad, catfd2d491376, general */
+  category: string;
+  question: {
+    en: string;
+    ny?: string;
+  };
+  answer: {
+    en: string;
+    ny?: string;
+  };
+  is_published: boolean;
+  sort_order: number;
+  /** format: date-time */
+  created_at: string;
+  /** format: date-time */
+  updated_at: string;
+  missing_translations: string[];
+};
 
 /**
  * Response of GET /api/v1/admin/cms/faqs.
@@ -58,13 +78,15 @@ export type AdminCreateCmFaqRequest = {
 export type AdminCreateCmFaqResponse = {
   /** format: uuid */
   id: string;
-  /** values seen: cb076da69 */
+  /** values seen: cad2ff9da, general */
   category: string;
   question: {
     en: string;
+    ny?: string;
   };
   answer: {
     en: string;
+    ny?: string;
   };
   is_published: boolean;
   sort_order: number;
@@ -101,7 +123,7 @@ export type AdminUpdateCmFaqRequest = {
 export type AdminUpdateCmFaqResponse = {
   /** format: uuid */
   id: string;
-  /** values seen: cb076da69 */
+  /** values seen: cad2ff9da */
   category: string;
   question: {
     en: string;
@@ -146,7 +168,7 @@ export type AdminSetCmFaqOrderResponse = {
   results: {
     /** format: uuid */
     id: string;
-    /** values seen: cb076da69 */
+    /** values seen: cad2ff9da */
     category: string;
     question: {
       en: string;
@@ -205,7 +227,31 @@ export type AdminListCmPagesQuery = {
  * One item of GET /api/v1/admin/cms/pages.
  * @remarks Inferred from recorded responses.
  */
-export type AdminListCmPagesItem = unknown;
+export type AdminListCmPagesItem = {
+  /** format: uuid */
+  id: string;
+  slug: string;
+  /** values seen: custom, landing */
+  page_type: string;
+  title: {
+    en: string;
+    ny?: string;
+  };
+  /** values seen: archived, draft, published */
+  status: string;
+  published_at: null | string;
+  has_unpublished_changes: boolean;
+  section_count: number;
+  /** format: date-time */
+  created_at: string;
+  /** format: date-time */
+  updated_at: string;
+  updated_by: null | {
+    /** format: uuid */
+    id: string;
+    full_name: string;
+  };
+};
 
 /**
  * Response of GET /api/v1/admin/cms/pages.
@@ -820,7 +866,23 @@ export type AdminListCmPartnersQuery = {
  * One item of GET /api/v1/admin/cms/partners.
  * @remarks Inferred from recorded responses.
  */
-export type AdminListCmPartnersItem = unknown;
+export type AdminListCmPartnersItem = {
+  /** format: uuid */
+  id: string;
+  name: string;
+  logo_file_id: null;
+  website_url: null | string;
+  /** values seen: client */
+  partner_type: string;
+  consent_at: null | string;
+  is_visible: boolean;
+  sort_order: number;
+  /** format: date-time */
+  created_at: string;
+  /** format: date-time */
+  updated_at: string;
+  logo_url: null;
+};
 
 /**
  * Response of GET /api/v1/admin/cms/partners.
@@ -937,7 +999,55 @@ export type AdminGetCmPortfolioQuery = {
  * One item of GET /api/v1/admin/cms/portfolio.
  * @remarks Inferred from recorded responses.
  */
-export type AdminGetCmPortfolioItem = unknown;
+export type AdminGetCmPortfolioItem = {
+  /** format: uuid */
+  id: string;
+  slug: string;
+  title: {
+    en: string;
+    ny?: string;
+  };
+  summary: {
+    en?: string;
+    ny?: string;
+  };
+  /** Free-form JSON */
+  body: unknown;
+  service: null | {
+    code: string;
+    name: string;
+  };
+  sector: null | string;
+  languages: string[];
+  client_name: null | string;
+  year: null | number;
+  cover_file_id: null | string;
+  cover_url: null | string;
+  project_id: null;
+  /** values seen: anonymised, approved, pending */
+  consent_status: string;
+  consent_record_id: null;
+  is_featured: boolean;
+  /** values seen: archived, draft, published */
+  status: string;
+  sort_order: number;
+  has_unpublished_changes: boolean;
+  published_version: null | {
+    version_no: number;
+    /** format: date-time */
+    published_at: string;
+    published_by: {
+      /** format: uuid */
+      id: string;
+      full_name: string;
+    };
+  };
+  missing_translations: string[];
+  /** format: date-time */
+  created_at: string;
+  /** format: date-time */
+  updated_at: string;
+};
 
 /**
  * Response of GET /api/v1/admin/cms/portfolio.
@@ -1049,8 +1159,10 @@ export type AdminPortfolioCmResponse = {
   };
   summary: {
     en: string;
+    ny?: string;
   };
-  body: Record<string, unknown>;
+  /** Free-form JSON */
+  body: unknown;
   service: null;
   sector: null;
   languages: unknown[];
@@ -1181,12 +1293,8 @@ export type AdminUpdateCmPortfolioResponse = {
   summary: {
     en: string;
   };
-  body: {
-    blocks?: unknown[];
-    cover_alt?: {
-      en: string;
-    };
-  };
+  /** Free-form JSON */
+  body: unknown;
   service: null;
   sector: null;
   languages: unknown[];
@@ -1253,7 +1361,8 @@ export type AdminPublishCmPortfolioResponse = {
     summary: {
       en: string;
     };
-    body: Record<string, unknown>;
+    /** Free-form JSON */
+    body: unknown;
     service: null;
     sector: null;
     languages: unknown[];
@@ -1461,7 +1570,7 @@ export type AdminSetCmStatsResponse = {
     key: string;
     label: {
       en: string;
-      ny: string;
+      ny?: string;
     };
     /** format: decimal */
     value: string;
@@ -1490,7 +1599,29 @@ export type AdminGetCmTeamQuery = {
  * One item of GET /api/v1/admin/cms/team.
  * @remarks Inferred from recorded responses.
  */
-export type AdminGetCmTeamItem = unknown;
+export type AdminGetCmTeamItem = {
+  /** format: uuid */
+  id: string;
+  user_id: null;
+  name: string;
+  role_title: {
+    en: string;
+    ny: string;
+  };
+  bio: {
+    en?: string;
+    ny?: string;
+  };
+  photo_file_id: null;
+  is_public: boolean;
+  sort_order: number;
+  /** format: date-time */
+  created_at: string;
+  /** format: date-time */
+  updated_at: string;
+  photo_url: null;
+  missing_translations: unknown[];
+};
 
 /**
  * Response of GET /api/v1/admin/cms/team.
@@ -1531,7 +1662,10 @@ export type AdminTeamCmResponse = {
     en: string;
     ny: string;
   };
-  bio: Record<string, unknown>;
+  bio: {
+    en?: string;
+    ny?: string;
+  };
   photo_file_id: null;
   is_public: boolean;
   sort_order: number;
@@ -1621,15 +1755,21 @@ export type AdminListCmTestimonialsItem = {
   id: string;
   author_name: string;
   author_role: null | string;
-  organisation_name: null;
+  organisation_name: null | string;
   quote: {
     en: string;
     ny: string;
   };
-  rating: null;
+  rating: null | number;
   avatar_file_id: null;
   avatar_url: null;
-  portfolio_item: null;
+  portfolio_item: null | {
+    /** format: uuid */
+    id: string;
+    slug: string;
+    /** values seen: approved */
+    consent_status: string;
+  };
   consent_record_id: null | string;
   has_consent: boolean;
   is_visible: boolean;
@@ -1791,24 +1931,55 @@ export type AdminListVoiceArtistsItem = {
   /** format: uuid */
   id: string;
   display_name: string;
-  gender: string;
-  age_range: null;
-  accent: string;
+  gender: null | string;
+  age_range: null | string;
+  accent: null | string;
   languages: string[];
   tone_tags: string[];
-  bio: null;
+  bio: null | string;
   photo_file_id: null;
   photo_url: null;
-  user: null;
+  user: null | {
+    /** format: uuid */
+    id: string;
+    full_name: string;
+    /** format: email */
+    email: string;
+  };
   is_public: boolean;
-  public_consent_at: null;
+  public_consent_at: null | string;
   active: boolean;
-  /** format: date-time */
-  deactivated_at: string;
+  deactivated_at: null | string;
   listed_publicly: boolean;
   voice_line_count: number;
   sort_order: number;
-  samples: unknown[];
+  samples: Array<{
+    /** format: uuid */
+    id: string;
+    title: string;
+    language: null | {
+      code: string;
+      name: string;
+    };
+    tone: null | string;
+    use_case: null | string;
+    duration_seconds: null | number;
+    is_public: boolean;
+    sort_order: number;
+    file: {
+      /** format: uuid */
+      id: string;
+      original_name: string;
+      /** values seen: audio/mpeg, audio/wav */
+      mime_type: string;
+      size_bytes: number;
+      /** values seen: clean, pending */
+      scan_status: string;
+    };
+    url: null | string;
+    /** format: date-time */
+    created_at: string;
+  }>;
   /** format: date-time */
   created_at: string;
   /** format: date-time */

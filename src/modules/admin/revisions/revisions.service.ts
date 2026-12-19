@@ -120,6 +120,25 @@ async function present(rows: readonly StaffRevisionRow[], withComments: boolean)
         ? new Date(deliverable.delivered_at.getTime() + freeDays * DAY_MS)
         : null;
       const declineUntil = new Date(row.created_at.getTime() + windowHours * HOUR_MS);
+      // Why decline is refused now, with the code POST .../decision would answer (Prompt B7).
+      const othersOpen = (openCounts.get(deliverable.id) ?? 0) > 1;
+      const workStarted = (reopened.get(row.id) ?? []).some((t) => {
+        const task = tasks.get(t.id);
+        if (!task) return false;
+        return STAFF_STEPS.has(task.task_type)
+          ? task.status !== 'queued'
+          : task.status !== 'returned';
+      });
+      const declineBlocked =
+        row.status !== 'open'
+          ? 'REVISION_ALREADY_DECIDED'
+          : now > declineUntil.getTime()
+            ? 'DECLINE_WINDOW_PASSED'
+            : !othersOpen && (request.status !== 'revision_requested' || workStarted)
+              ? 'REVISION_WORK_STARTED'
+              : !othersOpen && deliverable.status !== 'delivered'
+                ? 'DELIVERABLE_NOT_CURRENT'
+                : null;
       return {
         id: row.id,
         round: roundOf.get(row.id) ?? null,
@@ -188,10 +207,10 @@ async function present(rows: readonly StaffRevisionRow[], withComments: boolean)
           within_free_window: freeEnds ? row.created_at <= freeEnds : null,
           decline_window_hours: windowHours,
           decline_until: declineUntil,
-          can_decline:
-            row.status === 'open' &&
-            request.status === 'revision_requested' &&
-            now <= declineUntil.getTime(),
+          can_decline: declineBlocked === null,
+          // null when can_decline; else the error code a decline would get: DECLINE_WINDOW_PASSED,
+          // REVISION_WORK_STARTED, DELIVERABLE_NOT_CURRENT or REVISION_ALREADY_DECIDED.
+          decline_blocked_reason: declineBlocked,
         },
         ...(withComments && { comments: (await repo.comments(row.id)).map(toComment) }),
       };
@@ -242,7 +261,7 @@ export const adminRevisionsService = {
           409,
           'REVISION_ALREADY_DECIDED',
           'This revision request was already answered',
-          { status },
+          { status, reason: 'REVISION_ALREADY_DECIDED' },
         );
       }
       const now = new Date();
@@ -274,7 +293,11 @@ export const adminRevisionsService = {
           409,
           'DECLINE_WINDOW_PASSED',
           `A revision request can be declined within ${windowHours} hours`,
-          { decline_until: declineUntil.toISOString(), setting: 'revisions.decline_window_hours' },
+          {
+            reason: 'DECLINE_WINDOW_PASSED',
+            decline_until: declineUntil.toISOString(),
+            setting: 'revisions.decline_window_hours',
+          },
         );
       }
       const requestStatus = await repo.lockRequest(tx, request.id);
@@ -295,7 +318,7 @@ export const adminRevisionsService = {
             409,
             'REVISION_WORK_STARTED',
             'The work on this revision has started; it can no longer be declined',
-            { request_status: requestStatus, tasks: started },
+            { reason: 'REVISION_WORK_STARTED', request_status: requestStatus, tasks: started },
           );
         }
         if (deliverable.status !== 'delivered') {
@@ -303,7 +326,7 @@ export const adminRevisionsService = {
             409,
             'DELIVERABLE_NOT_CURRENT',
             'The deliverable of this revision is no longer the delivered version',
-            { status: deliverable.status },
+            { reason: 'DELIVERABLE_NOT_CURRENT', status: deliverable.status },
           );
         }
         const note = `Revision declined: ${body.reason}`;

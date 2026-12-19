@@ -255,6 +255,13 @@ describe('turnaround options and modifiers', () => {
     const before = await estimate(body);
     const created = await make({ value: '20' });
     expect(created.status, JSON.stringify(created.body)).toBe(201);
+    // Listed with its service (records the field's shape for the API reference).
+    const listed = await adminGet(editor, '/price-modifiers');
+    expect(
+      (listed.body.results as { id: string; service: unknown }[]).find(
+        (m) => m.id === created.body.id,
+      )?.service,
+    ).toMatchObject({ code: service.code });
     const after = await estimate(body);
     expect(after.status, JSON.stringify(after.body)).toBe(200);
     expect(JSON.stringify(after.body.modifiers)).toContain(created.body.code as string);

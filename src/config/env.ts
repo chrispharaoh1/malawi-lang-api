@@ -147,6 +147,20 @@ export const envSchema = z
     /** Full path to ffprobe. Unset: next to FFMPEG_PATH, else "ffprobe" on the PATH. */
     FFPROBE_PATH: optionalString,
 
+    // Virus scanning (setting files.scan_mode "clamav"): the clamd daemon, reached over TCP.
+    // Unset CLAMAV_HOST: no scanner; with scan_mode "clamav" every scan ends in "failed"
+    // (reason scanner_not_configured) instead of staying pending.
+    CLAMAV_HOST: optionalString,
+    CLAMAV_PORT: z.preprocess(
+      emptyToUndefined,
+      z.coerce.number().int().min(1).max(65535).default(3310),
+    ),
+    /** Longest one scan may take before it fails with reason "timeout" (seconds). */
+    SCAN_TIMEOUT_SECONDS: z.preprocess(
+      emptyToUndefined,
+      z.coerce.number().int().min(5).max(3600).default(120),
+    ),
+
     // Build information for GET /version (set at build or deploy time; never read from git).
     APP_VERSION: optionalString,
     GIT_COMMIT: optionalString,

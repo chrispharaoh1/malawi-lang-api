@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { staffWith } from '../../../tests/helpers/admin.js';
+import { adminGet, staffWith } from '../../../tests/helpers/admin.js';
 import { binaryParser } from '../../../tests/helpers/billing.js';
 import { expectError } from '../../../tests/helpers/auth.js';
 import { clearSetting, linguistWith, setSetting } from '../../../tests/helpers/linguists.js';
@@ -349,11 +349,13 @@ describe('checks and export', () => {
     expect(saved.status).toBe(200);
     const res = await workPost(linguist, `/subtitle-tracks/${trackId}/check`);
     expect(res.status, JSON.stringify(res.body)).toBe(200);
-    expect(res.body).toMatchObject({ cue_count: 10, passed: false });
+    // Since B7 every problem is a warning by default: passed, nothing blocks.
+    expect(res.body).toMatchObject({ cue_count: 10, passed: true, errors: [], block_submit: [] });
     const bySeq = (list: { seq: number; code: string }[]) =>
       list.map((i) => `${i.seq}:${i.code}`).sort();
-    expect(bySeq(res.body.errors)).toEqual(
+    expect(bySeq(res.body.warnings)).toEqual(
       [
+        '2:READING_SPEED_HIGH',
         '10:OVERLAP',
         '3:READING_SPEED_TOO_HIGH',
         '4:EMPTY_TEXT',
@@ -364,10 +366,29 @@ describe('checks and export', () => {
         '9:GAP_TOO_SMALL',
       ].sort(),
     );
-    expect(bySeq(res.body.warnings)).toEqual(['2:READING_SPEED_HIGH']);
-    expect(res.body.errors[0]).toEqual(
-      expect.objectContaining({ cue_id: expect.any(String), message: expect.any(String) }),
+    const long = (res.body.warnings as { code: string }[]).find((w) => w.code === 'LINE_TOO_LONG');
+    expect(long).toEqual(
+      expect.objectContaining({
+        cue_id: expect.any(String),
+        message: expect.any(String),
+        limit: 42,
+        value: 43,
+      }),
     );
+    // block_submit true: the rules that blocked before B7 are errors again.
+    try {
+      await setSetting('quality.checks.block_submit', true);
+      const strict = await workPost(linguist, `/subtitle-tracks/${trackId}/check`);
+      expect(strict.body.passed).toBe(false);
+      expect(bySeq(strict.body.errors)).toHaveLength(8);
+      expect(bySeq(strict.body.warnings)).toEqual(['2:READING_SPEED_HIGH']);
+      // A list blocks only the rules it names.
+      await setSetting('quality.checks.block_submit', ['OVERLAP']);
+      const one = await workPost(linguist, `/subtitle-tracks/${trackId}/check`);
+      expect(bySeq(one.body.errors)).toEqual(['10:OVERLAP']);
+    } finally {
+      await clearSetting('quality.checks.block_submit');
+    }
     // Read-only: nothing changed.
     expect(await trackBase(trackId)).toBe(saved.body.track.base_version);
     expectError(
@@ -388,19 +409,30 @@ describe('checks and export', () => {
       const res = await workPost(linguist, `/subtitle-tracks/${trackId}/check`);
       expect(res.status, JSON.stringify(res.body)).toBe(200);
       expect(res.body.limits).toMatchObject({ max_cps: 15, max_chars_per_line: 12 });
-      const errors = res.body.errors as { code: string }[];
-      expect(errors.map((e) => e.code).sort()).toEqual(['LINE_TOO_LONG', 'READING_SPEED_TOO_HIGH']);
-      // Saving stores the warnings with the same limits; submit refuses the cue.
+      const warnings = res.body.warnings as { code: string }[];
+      expect(warnings.map((e) => e.code).sort()).toEqual([
+        'LINE_TOO_LONG',
+        'READING_SPEED_TOO_HIGH',
+      ]);
+      // Saving stores the warnings with the same limits; submit refuses the cue only while
+      // block_submit lists the rule.
       const again = await save(trackId, fine.body.track.base_version as string, [
         cue(1000, 2000, 'Moni, muli bwanji?', { id: fine.body.cues[0].id }),
       ]);
       expect(again.body.cues[0].warnings).toEqual(['LINE_TOO_LONG', 'READING_SPEED_TOO_HIGH']);
-      expectError(
+      await setSetting('quality.checks.block_submit', ['READING_SPEED_TOO_HIGH']);
+      const refused = expectError(
         await workPost(linguist, `/tasks/${timingId}/submit`),
         422,
         'SUBMIT_CHECKS_FAILED',
       );
+      expect(refused.details).toMatchObject({
+        errors: [{ code: 'READING_SPEED_TOO_HIGH', limit: 15 }],
+        warnings: [{ code: 'LINE_TOO_LONG', limit: 12 }],
+        block_submit: ['READING_SPEED_TOO_HIGH'],
+      });
     } finally {
+      await clearSetting('quality.checks.block_submit');
       await clearSetting('quality.checks.max_cps');
       await clearSetting('quality.checks.max_chars_per_line');
     }
@@ -440,7 +472,7 @@ describe('checks and export', () => {
 });
 
 describe('submitting subtitle timing', () => {
-  it('runs the subtitle checks: 422 on blocking errors, warnings pass', async () => {
+  it('runs the subtitle checks: warnings never block; empty work and block_submit do', async () => {
     const order = await subtitleOrder(client.id, linguist.id);
     await setTaskStatus(order.timingId, 'in_progress');
     const none = expectError(
@@ -455,12 +487,17 @@ describe('submitting subtitle timing', () => {
       cue(0, 2000, 'Fine'),
       cue(1500, 3000, 'Overlaps'),
     ]);
-    const failed = expectError(
-      await workPost(linguist, `/tasks/${order.timingId}/submit`),
-      422,
-      'SUBMIT_CHECKS_FAILED',
-    );
-    expect(failed.details).toMatchObject({ errors: [{ code: 'OVERLAP', seq: 2 }] });
+    try {
+      await setSetting('quality.checks.block_submit', true);
+      const failed = expectError(
+        await workPost(linguist, `/tasks/${order.timingId}/submit`),
+        422,
+        'SUBMIT_CHECKS_FAILED',
+      );
+      expect(failed.details).toMatchObject({ errors: [{ code: 'OVERLAP', seq: 2 }] });
+    } finally {
+      await clearSetting('quality.checks.block_submit');
+    }
 
     await save(s.track.id, saved.body.track.base_version as string, [
       cue(0, 2000, 'Fine'),
@@ -478,6 +515,29 @@ describe('submitting subtitle timing', () => {
       409,
       'TASK_NOT_EDITABLE',
     );
+  });
+});
+
+describe('submitting with warnings (B7)', () => {
+  it('submits overlapping, too fast cues and the reviewer sees the same warnings', async () => {
+    const reviewer = await staffWith(['quality:review']);
+    const order = await subtitleOrder(client.id, linguist.id);
+    await setTaskStatus(order.timingId, 'in_progress');
+    const s = await openSubtitles(linguist, order.timingId);
+    await save(s.track.id, s.track.base_version, [
+      cue(0, 2000, 'Fine'),
+      cue(1500, 3000, 'Overlaps and is far too fast to read: '.repeat(2).trim()),
+    ]);
+    const ok = await workPost(linguist, `/tasks/${order.timingId}/submit`);
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+    const codes = (ok.body.warnings as { code: string }[]).map((w) => w.code).sort();
+    expect(codes).toEqual(expect.arrayContaining(['OVERLAP', 'READING_SPEED_TOO_HIGH']));
+    const work = await adminGet(reviewer, `/tasks/${order.timingId}/work`);
+    expect(work.status, JSON.stringify(work.body)).toBe(200);
+    expect(work.body.warnings_source).toBe('submission');
+    expect(work.body.warnings).toEqual(ok.body.warnings);
+    expect(work.body.checks.overlaps.count).toBe(1);
+    expect(work.body.checks.over_max_cps.count).toBe(1);
   });
 });
 

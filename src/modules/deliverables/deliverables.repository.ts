@@ -36,6 +36,8 @@ export const deliverableSelect = {
       scan_status: true,
       uploaded_by: true,
       deleted_at: true,
+      // Read for delivery_message only; never returned as it is.
+      quality_flags: true,
     },
   },
   service_requests: {

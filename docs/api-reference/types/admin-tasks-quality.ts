@@ -951,13 +951,13 @@ export type AdminGetTaskWorkResponse = {
     };
     style: Record<string, unknown>;
   };
-  segments: {
+  segments: Array<{
     /** format: uuid */
     id: string;
     seq: number;
     start_ms: number;
     end_ms: number;
-    speaker: {
+    speaker: null | {
       /** format: uuid */
       id: string;
       label: string;
@@ -967,7 +967,7 @@ export type AdminGetTaskWorkResponse = {
     is_unclear: boolean;
     /** format: date-time */
     updated_at: string;
-  }[] | null;
+  }> | null;
   cues: Array<{
     /** format: uuid */
     id: string;
@@ -976,7 +976,7 @@ export type AdminGetTaskWorkResponse = {
     end_ms: number;
     text: string;
     char_count: number;
-    reading_speed_cps: null;
+    reading_speed_cps: null | string;
     source_text: null | string;
     /** format: date-time */
     updated_at: string;
@@ -1035,6 +1035,19 @@ export type AdminGetTaskWorkResponse = {
     };
     lines_with_problems: number;
   };
+  warnings: Array<{
+    code: string;
+    message: string;
+    seq?: number;
+    /** format: uuid */
+    cue_id?: string;
+    limit: null | number;
+    value: null | number;
+    /** format: uuid */
+    segment_id?: string;
+  }>;
+  /** values seen: computed, submission */
+  warnings_source: string;
   reviews: {
     /** format: uuid */
     id: string;

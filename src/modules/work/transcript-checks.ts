@@ -20,6 +20,9 @@ export interface CheckIssue {
   message: string;
   seq?: number;
   segment_id?: string | null;
+  /** What was measured (see the code); null when the rule has no number. */
+  limit?: number | null;
+  value?: number | null;
 }
 
 /** Pairs of neighbouring segments (in seq order) that overlap by more than the tolerance. */
@@ -34,6 +37,8 @@ export function overlaps(segments: readonly SegmentForCheck[]): CheckIssue[] {
         message: `Segment ${current.seq} starts before segment ${previous.seq} ends (more than ${OVERLAP_TOLERANCE_MS} ms)`,
         seq: current.seq,
         segment_id: current.id ?? null,
+        limit: OVERLAP_TOLERANCE_MS,
+        value: previous.end_ms - current.start_ms,
       });
     }
   }
@@ -54,57 +59,83 @@ export function coveredMs(segments: readonly SegmentForCheck[]): number {
 }
 
 /**
- * Automatic checks before a transcribe task is submitted. `errors` block the submission;
- * `warnings` are shown but do not.
+ * Automatic checks before a transcribe task is submitted. Since Prompt B7 every problem is a
+ * warning (shown, stored with the submission for the reviewer) unless its code is in
+ * `blocking` (setting quality.checks.block_submit). Only NO_SEGMENTS always blocks: there is
+ * nothing to review.
  */
-export function submitChecks(input: {
-  segments: readonly SegmentForCheck[];
-  speakerCount: number;
-  durationMs: number | null;
-}): { errors: CheckIssue[]; warnings: CheckIssue[] } {
+export function submitChecks(
+  input: {
+    segments: readonly SegmentForCheck[];
+    speakerCount: number;
+    durationMs: number | null;
+  },
+  blocking: ReadonlySet<string> = new Set(),
+): { errors: CheckIssue[]; warnings: CheckIssue[] } {
   const { segments, speakerCount, durationMs } = input;
   const errors: CheckIssue[] = [];
   const warnings: CheckIssue[] = [];
   if (!segments.length) {
-    errors.push({ code: 'NO_SEGMENTS', message: 'The transcript has no segments' });
+    errors.push({
+      code: 'NO_SEGMENTS',
+      message: 'The transcript has no segments',
+      limit: null,
+      value: null,
+    });
     return { errors, warnings };
   }
+  const issues: CheckIssue[] = [];
   const at = (s: SegmentForCheck) => ({ seq: s.seq, segment_id: s.id ?? null });
   for (const s of segments) {
     if (!s.text.trim()) {
-      errors.push({ code: 'EMPTY_TEXT', message: `Segment ${s.seq} has no text`, ...at(s) });
+      issues.push({
+        code: 'EMPTY_TEXT',
+        message: `Segment ${s.seq} has no text`,
+        ...at(s),
+        limit: null,
+        value: null,
+      });
     }
     if (durationMs !== null && s.end_ms > durationMs + OVERLAP_TOLERANCE_MS) {
-      errors.push({
+      issues.push({
         code: 'BEYOND_MEDIA_END',
         message: `Segment ${s.seq} ends after the end of the media`,
         ...at(s),
+        limit: durationMs,
+        value: s.end_ms,
       });
     }
     if (s.is_unclear && !s.text.toLowerCase().includes(UNCLEAR_MARKER)) {
-      errors.push({
+      issues.push({
         code: 'UNCLEAR_WITHOUT_MARKER',
         message: `Segment ${s.seq} is flagged unclear: resolve it or mark the words with ${UNCLEAR_MARKER}`,
         ...at(s),
+        limit: null,
+        value: null,
       });
     }
     if (speakerCount > 1 && !s.speaker_id) {
-      errors.push({
+      issues.push({
         code: 'MISSING_SPEAKER',
         message: `Segment ${s.seq} has no speaker`,
         ...at(s),
+        limit: null,
+        value: null,
       });
     }
   }
-  errors.push(...overlaps(segments));
+  issues.push(...overlaps(segments));
   if (durationMs) {
     const coverage = coveredMs(segments) / durationMs;
     if (coverage < MIN_COVERAGE) {
-      warnings.push({
+      issues.push({
         code: 'LOW_COVERAGE',
         message: `Segments cover ${Math.floor(coverage * 100)}% of the media (expected at least ${MIN_COVERAGE * 100}%)`,
+        limit: MIN_COVERAGE * 100,
+        value: Math.floor(coverage * 100),
       });
     }
   }
+  for (const issue of issues) (blocking.has(issue.code) ? errors : warnings).push(issue);
   return { errors, warnings };
 }

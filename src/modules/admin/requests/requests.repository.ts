@@ -101,6 +101,7 @@ export const adminRequestDetailSelect = {
           billing_phone: true,
           billing_address: true,
           country: true,
+          payment_terms_days: true,
         },
       },
       users_projects_assigned_officer_idTousers: { select: { id: true, full_name: true } },

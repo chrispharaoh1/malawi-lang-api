@@ -101,7 +101,7 @@ export type PublicGetConfigResponse = {
   };
   tax_name: null;
   tax_rate_percent: null;
-  terms_version: null | string;
+  terms_version: string;
   auth_methods: {
     password: boolean;
     google: boolean;
@@ -272,7 +272,7 @@ export type PublicListFaqsQuery = {
 export type PublicListFaqsItem = {
   /** format: uuid */
   id: string;
-  /** values seen: cat4ded72eab6 */
+  /** values seen: catce0a554c6f */
   category: string;
   question: string;
   answer: string;
@@ -479,9 +479,8 @@ export type PublicGetPortfolioResponse2 = {
   year: null | number;
   is_featured: boolean;
   cover_url: null;
-  body: {
-    intro?: string;
-  };
+  /** Free-form JSON */
+  body: unknown;
   media: {
     /** format: uuid */
     id: string;
@@ -491,7 +490,7 @@ export type PublicGetPortfolioResponse2 = {
     sort_order: number;
     url: null;
   }[];
-  related: {
+  related: Array<{
     slug: string;
     title: string;
     summary: null;
@@ -501,11 +500,11 @@ export type PublicGetPortfolioResponse2 = {
     };
     sector: string;
     languages: string[];
-    client_name: null;
+    client_name: null | string;
     year: null;
     is_featured: boolean;
     cover_url: null;
-  }[];
+  }>;
 };
 
 /**

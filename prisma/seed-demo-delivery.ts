@@ -620,3 +620,81 @@ export async function seedDeliveryDemo(db: Db, input: DeliveryDemoInput): Promis
   }
   return { table: 'projects (delivery demo)', inserted: created };
 }
+
+/**
+ * Prompt B7: the client's "deliverable ready" notification (in-app) for every delivered demo
+ * deliverable that has none, as POST /admin/deliverables/{id}/publish sends it (event
+ * deliverable_ready, entity deliverable, data with delivery_message), so the client page can
+ * show the staff message. Idempotent: one per deliverable and client.
+ */
+export async function backfillDeliverableReadyNotifications(
+  db: Db,
+  clientIds: readonly string[],
+): Promise<Result> {
+  const rows = await db.deliverables.findMany({
+    where: {
+      delivered_at: { not: null },
+      status: { in: ['delivered', 'approved', 'superseded'] },
+      service_requests: {
+        projects: { client_user_id: { in: [...clientIds] }, deleted_at: null },
+      },
+    },
+    orderBy: { delivered_at: 'asc' },
+    select: {
+      id: true,
+      version: true,
+      status: true,
+      delivered_at: true,
+      files: { select: { quality_flags: true } },
+      service_requests: {
+        select: {
+          reference: true,
+          projects: { select: { reference: true, title: true, client_user_id: true } },
+        },
+      },
+    },
+  });
+  const appUrl = (process.env.APP_URL ?? 'http://localhost:3000').replace(/\/$/, '');
+  let inserted = 0;
+  for (const row of rows) {
+    const project = row.service_requests.projects;
+    const exists = await db.notifications.findFirst({
+      where: {
+        user_id: project.client_user_id,
+        event_type: 'deliverable_ready',
+        entity_id: row.id,
+      },
+      select: { id: true },
+    });
+    if (exists) continue;
+    const flags = row.files.quality_flags as { delivery_message?: { text?: unknown } } | null;
+    const message =
+      typeof flags?.delivery_message?.text === 'string' ? flags.delivery_message.text : '';
+    const read = row.status !== 'delivered';
+    await db.notifications.create({
+      data: {
+        user_id: project.client_user_id,
+        event_type: 'deliverable_ready',
+        title: `Your files are ready: ${project.reference}`,
+        body: `Version ${row.version} of ${row.service_requests.reference} (${project.reference}) is ready to review. ${message}`.trim(),
+        entity_type: 'deliverable',
+        entity_id: row.id,
+        data: {
+          project_reference: project.reference,
+          project_title: project.title,
+          request_reference: row.service_requests.reference,
+          version: row.version,
+          deliverable_link: `${appUrl}/deliverables/${row.id}`,
+          delivery_message: message,
+          file_count: 1,
+          demo: true,
+        },
+        is_read: read,
+        read_at: read ? row.delivered_at : null,
+        created_at: row.delivered_at!,
+      } satisfies Prisma.notificationsUncheckedCreateInput,
+    });
+    inserted += 1;
+  }
+  return { table: 'notifications (deliverable ready, demo clients)', inserted };
+}

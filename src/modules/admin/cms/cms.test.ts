@@ -722,3 +722,46 @@ describe('faqs and stats', () => {
     ).toBe('Maola');
   });
 });
+
+describe('lists after content exists', () => {
+  // The access test lists before anything is created; these record the item fields for the
+  // API reference (docs/api-reference) whatever the test database held before.
+  it('lists pages, portfolio, partners, FAQs and team members with their fields', async () => {
+    // One item of each with every translated field in both languages, so the recorded shape
+    // never depends on rows left by earlier runs.
+    await newPage();
+    const made = await Promise.all([
+      adminPost(editor, '/cms/portfolio', {
+        slug: `study-${randomUUID().slice(0, 8)}`,
+        title: tr('Radio drama subtitles', 'Mawu a pa wailesi'),
+        summary: tr('Subtitles for 12 episodes', 'Mawu a magawo 12'),
+        body: { blocks: [], cover_alt: tr('Studio', 'Situdiyo') },
+        client_name: 'Example Radio',
+        year: 2026,
+      }),
+      adminPost(editor, '/cms/partners', { name: `Partner ${randomUUID().slice(0, 6)}` }),
+      adminPost(editor, '/cms/faqs', {
+        category: 'general',
+        question: tr('How long?', 'Zitenga nthawi yayitali bwanji?'),
+        answer: tr('Two days.', 'Masiku awiri.'),
+      }),
+      adminPost(editor, '/cms/team', {
+        name: 'Chisomo',
+        role_title: tr('Editor', 'Mkonzi'),
+        bio: tr('Edits subtitles.', 'Amakonza mawu.'),
+      }),
+    ]);
+    for (const res of made) expect(res.status, JSON.stringify(res.body)).toBe(201);
+    for (const path of [
+      '/cms/pages',
+      '/cms/portfolio',
+      '/cms/partners',
+      '/cms/faqs',
+      '/cms/team',
+    ]) {
+      const res = await adminGet(viewer, `${path}?page_size=5`);
+      expect(res.status, path).toBe(200);
+      expect((res.body.results as unknown[]).length, path).toBeGreaterThan(0);
+    }
+  });
+});

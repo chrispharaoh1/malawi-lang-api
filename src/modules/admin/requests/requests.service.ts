@@ -6,6 +6,7 @@ import type { AuthUser } from '../../../common/types.js';
 import type { Scope } from '../../../config/permissions.js';
 import { logger } from '../../../lib/logger.js';
 import { staffRequestWhere } from '../../../services/admin-scope.js';
+import { settingsService } from '../../../services/settings.service.js';
 import { auditService, type AuditContext } from '../../../services/audit.service.js';
 import { notificationService } from '../../../services/notification.service.js';
 import { effectiveScope, getUserPermissions } from '../../../services/permission.service.js';
@@ -249,16 +250,19 @@ export const adminRequestsService = {
   async get(user: AuthUser, scope: Scope, requestId: string) {
     const row = await repo.findDetail(requestId, staffRequestWhere(user, scope));
     if (!row) throw new NotFoundError('Service request not found');
-    const [quotes, invoices, history, tags, notesCount, transcripts, tracks] = await Promise.all([
-      repo.projectQuotes(row.project_id),
-      repo.projectInvoices(row.project_id),
-      repo.statusHistory(ENTITY.request, row.id),
-      repo.tagsFor(ENTITY.request, [row.id]),
-      repo.notesCount(ENTITY.request, row.id),
-      repo.transcripts(row.id),
-      repo.subtitleTracks(row.id),
-    ]);
+    const [quotes, invoices, history, tags, notesCount, transcripts, tracks, requirePayment] =
+      await Promise.all([
+        repo.projectQuotes(row.project_id),
+        repo.projectInvoices(row.project_id),
+        repo.statusHistory(ENTITY.request, row.id),
+        repo.tagsFor(ENTITY.request, [row.id]),
+        repo.notesCount(ENTITY.request, row.id),
+        repo.transcripts(row.id),
+        repo.subtitleTracks(row.id),
+        settingsService.deliveryRequiresPayment(),
+      ]);
     return toAdminRequestDetail(row, {
+      requirePayment,
       quotes,
       invoices,
       history,

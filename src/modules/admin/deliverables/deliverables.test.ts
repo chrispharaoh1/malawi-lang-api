@@ -596,6 +596,19 @@ describe('publish: Idempotency-Key and message (Prompt B6)', () => {
     });
     expect(told).toHaveLength(1);
     expect(told[0].data).toMatchObject({ delivery_message: 'Here are your subtitles. Thank you!' });
+    // The client's deliverable read (detail and list) carries the message (B7).
+    const mine = await clientGet(client, `/deliverables/${o.draftId}`);
+    expect(mine.status, JSON.stringify(mine.body)).toBe(200);
+    expect(mine.body).toMatchObject({
+      delivery_message: 'Here are your subtitles. Thank you!',
+      delivered_at: expect.any(String),
+    });
+    const listed = await clientGet(client, `/service-requests/${o.requestId}/deliverables`);
+    expect(
+      (listed.body.results as { id: string; delivery_message: string | null }[]).find(
+        (d) => d.id === o.draftId,
+      )?.delivery_message,
+    ).toBe('Here are your subtitles. Thank you!');
     expectError(await publish(o.draftId, { message: '' }), 400, 'VALIDATION_ERROR');
   });
 });
@@ -739,6 +752,15 @@ describe('payment gate (setting delivery.require_payment)', () => {
   it('refuses while an issued invoice is unpaid, and publishes once it is paid', async () => {
     const o = await readyDraft();
     const invoice = await unpaidInvoice(o.projectId);
+    // The request detail says the same before publishing (B7).
+    const detail = await adminGet(staff, `/requests/${o.requestId}`);
+    expect(detail.body.delivery_checks).toMatchObject({
+      require_payment: true,
+      payment_terms_days: 0,
+      payment_checked: true,
+      payment_required: true,
+      unpaid_invoices: [{ id: invoice.id, balance_due: '5000.00' }],
+    });
     const err = expectError(await publish(o.draftId), 409, 'PAYMENT_REQUIRED');
     expect(err.details).toMatchObject({
       invoices: [{ id: invoice.id, reference: invoice.reference, balance_due: '5000.00' }],
@@ -784,12 +806,24 @@ describe('payment gate (setting delivery.require_payment)', () => {
       where: { id: terms.projectId },
       data: { organisation_id: org.id },
     });
+    const termsDetail = await adminGet(staff, `/requests/${terms.requestId}`);
+    expect(termsDetail.body.organisation).toMatchObject({ payment_terms_days: 30 });
+    expect(termsDetail.body.delivery_checks).toMatchObject({
+      payment_terms_days: 30,
+      payment_checked: false,
+      payment_required: false,
+    });
     expect((await publish(terms.draftId)).status).toBe(200);
 
     const off = await readyDraft();
     await unpaidInvoice(off.projectId);
     try {
       await setSetting('delivery.require_payment', false);
+      const offDetail = await adminGet(staff, `/requests/${off.requestId}`);
+      expect(offDetail.body.delivery_checks).toMatchObject({
+        require_payment: false,
+        payment_required: false,
+      });
       expect((await publish(off.draftId)).status).toBe(200);
     } finally {
       await clearSetting('delivery.require_payment');

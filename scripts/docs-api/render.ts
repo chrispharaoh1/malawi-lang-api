@@ -510,6 +510,7 @@ export function renderJson(endpoints: Endpoint[]): string {
         headers: e.headers,
         rate_limits: e.rate_limits,
         idempotency_key: e.idempotency_key,
+        idempotency_key_required: e.idempotency_key_required,
         reauth: e.reauth,
         upload_field: e.upload_field,
         paginated: e.paginated,

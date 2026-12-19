@@ -44,6 +44,16 @@ const SUBTITLE_FORMATS = new Set(['srt', 'vtt']);
 
 /* Responses ---------------------------------------------------------------- */
 
+/**
+ * The staff member's message sent with the delivery (POST /admin/deliverables/{id}/publish
+ * message, stored in the file's quality_flags.delivery_message), or null. Only the text: who
+ * wrote it is not shown to the client.
+ */
+function deliveryMessage(flags: unknown): string | null {
+  const text = (flags as { delivery_message?: { text?: unknown } } | null)?.delivery_message?.text;
+  return typeof text === 'string' && text.trim() ? text : null;
+}
+
 function toDeliverableResponse(row: DeliverableRow, latestVersion?: number) {
   const request = row.service_requests;
   return {
@@ -60,6 +70,7 @@ function toDeliverableResponse(row: DeliverableRow, latestVersion?: number) {
       size_bytes: Number(row.files.size_bytes),
       mime_type: row.files.mime_type,
     },
+    delivery_message: deliveryMessage(row.files.quality_flags),
     delivered_at: row.delivered_at,
     approved_at: row.client_approved_at,
     auto_complete_at: row.status === 'delivered' ? row.auto_complete_at : null,

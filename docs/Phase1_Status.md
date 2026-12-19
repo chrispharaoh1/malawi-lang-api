@@ -1,16 +1,16 @@
 # Phase 1 backend status
 
-As of 2026-12-16 (Prompt B5, quality review backend; before that Prompt B4, task assignment and
+As of 2026-12-19 (Prompt B7, file scanning and non-blocking checks; Prompt B5, quality review backend; before that Prompt B4, task assignment and
 workflow fixes, Prompt B1, backend changes requested by the frontend, and Prompt 16, webhooks,
 hardening and Phase 1 close-out).
 
 ## What exists
 
-**Endpoints.** `docs/API_Endpoints.md` lists 507 endpoints:
+**Endpoints.** `docs/API_Endpoints.md` lists 508 endpoints:
 
 | Phase | Endpoints | Registered |
 |-------|-----------|------------|
-| 1 (MVP) | 308 | 308 (0 missing) |
+| 1 (MVP) | 309 | 309 (0 missing) |
 | 2 (finance and team features) | 172 | not built |
 | 3 (AI) | 12 | not built |
 | 4 (partner API) | 15 | not built |
@@ -32,6 +32,7 @@ finance, pricing, support, tags and notes, audit, settings, integrations, CMS, v
 | Job | When | What |
 |-----|------|------|
 | send-email, send-sms, send-whatsapp | per notification | Deliveries, 5 retries with backoff |
+| scan-file | right after each upload, and on rescan | Virus scan (own queue, polled every second, 2 at a time; 3 retries, then failed with a reason). See "Virus scanning" |
 | analyse-media | after each upload | Checksum, duration, sample rate (ffprobe); waveform peaks of audio and video (ffmpeg), served by GET /files/{id}/waveform |
 | invoice-pdf | when an invoice PDF could not be stored at issue | Renders and stores it; 5 retries with backoff |
 | payment-poll | every 30 seconds | Asks providers about pending payments; expires payments past expires_at (asks the provider first, so a late success still confirms) |
@@ -157,6 +158,48 @@ expired with expires_at; a PayPal provider (USD only, off until configured in se
   approved) and a delivered file for every delivered demo request.
 - Planned GET /admin/quality/tasks/{taskId} (Phase 2) is replaced by GET /admin/tasks/{id}/work.
 
+### Prompt B7: file scanning, non-blocking checks, small gaps
+
+- *Why files stayed pending for hours.* There was no scanner and no scan job: nothing ever
+  changed scan_status after an upload (the development database had 17 files pending since
+  2026-12-06), and the admin page disables download until a file is clean.
+- *Virus scanning.* A scan-file job, queued before analyse-media on its own queue, ends every
+  file in clean, infected or failed (the table only allows these values, so "scan failed" is
+  stored as failed). Details in files.quality_flags.scan; file responses add scanned_at,
+  scan_error and scan_skipped. Setting files.scan_mode: "off" (development and test default:
+  clean with scan_skipped true; refused in production with 422 SETTING_NOT_ALLOWED, and a stored
+  "off" there fails every scan) or "clamav" (production default; clamd over TCP via
+  CLAMAV_HOST, CLAMAV_PORT, SCAN_TIMEOUT_SECONDS 120; without CLAMAV_HOST scans fail with
+  scanner_not_configured). analyse-media now merges its flags so it never erases the scan
+  result.
+- *Access.* Infected: never served. Pending or failed: staff only (files.staff_access_while_scanning,
+  default true; audited with the scan status); clients and linguists get 409 FILE_NOT_SCANNED.
+  Before B7 clients and linguists could download pending files. Project submit is unchanged:
+  files.allow_unscanned_submit decides whether pending or failed files may be submitted (default
+  allowed in development and test, refused in production); with scan_mode off files are clean
+  seconds after upload.
+- *POST /admin/files/{fileId}/rescan* (files:download, the file in scope): back to pending and
+  queued; 202 with the file; audited file.rescan.
+- *Check warnings.* The subtitle and transcript checks no longer block a submit: they are
+  warnings with code, message, seq, cue_id or segment_id, limit and value, stored with the
+  submission snapshot; GET /admin/tasks/{id}/work answers the same warnings (warnings_source)
+  and counts its checks with the editor's rules. Setting quality.checks.block_submit (default
+  false; true for the rules that blocked before; or a list of rule codes). Empty work
+  (NO_SUBTITLES, NO_TRANSCRIPT, NO_SEGMENTS) and corrupt data (unknown ids, end before start)
+  are still refused. Saving a transcript still refuses overlapping segments (INVALID_SEGMENTS).
+- *Small gaps.* Client deliverables carry delivery_message; the demo seed adds the
+  deliverable_ready notification for delivered demo deliverables. POST
+  /admin/revisions/{id}/decision honours an optional Idempotency-Key; the API reference marks
+  optional keys (idempotency_key true, idempotency_key_required false). Decline refusals carry
+  details.reason and the revision read limits.decline_blocked_reason. GET /admin/requests/{id}
+  adds delivery_checks and organisation.payment_terms_days. Invitation emails link to
+  /accept-invite (the frontend's route); payment receipts to /invoices/{id}/pay/return?payment=
+  and rejected proofs to /invoices/{id}/pay?payment=. Still no frontend page: /invoices/{id}/pdf
+  and /admin/enquiries/{id}.
+- *API reference recording.* CMS lists, voice artists and price modifiers were recorded only
+  before their tests created rows, so a fresh test database recorded empty lists; the tests now
+  list them again after creating content.
+
 ## Deferred work: TODO(phase-N) markers by module
 
 | Module | Phase 2 | Phase 3 | Phase 4 |
@@ -195,9 +238,10 @@ markers above are only where a Phase 1 module will connect to them.
 
 ## Known limitations
 
-- **Virus scanner:** none yet. Uploaded files stay `scan_status = pending`; staff-generated
-  files (deliverables, invoice PDFs) are marked clean. `TODO(launch)` in
-  `src/modules/admin/cms/cms.service.ts`.
+- **Virus scanner:** the scan-file job and a clamd (ClamAV) adapter exist (Prompt B7); production
+  needs a clamd server and CLAMAV_HOST. Without it every scan ends in failed
+  (scanner_not_configured): staff can still open such files, clients and linguists cannot.
+  Staff-generated files (deliverables, invoice PDFs) are marked clean when stored.
 - **Real payment providers:** only the simulator is complete (sandbox only). The Airtel Money,
   TNM Mpamba and card gateway adapters (polling and webhooks) are placeholders with
   `TODO(launch)` notes describing what their documentation must give.
@@ -245,7 +289,8 @@ What the code now does:
 2. Payment providers: build the Airtel Money, TNM Mpamba and card adapters (status polling and
    webhook signature) from their documentation; test in their sandboxes.
 3. SMS and WhatsApp: choose providers and build the live adapters.
-4. Virus scanning of uploads before staff or clients can open them.
+4. Virus scanning: run clamd, set CLAMAV_HOST (and CLAMAV_PORT), leave files.scan_mode unset
+   or "clamav"; rescan files left pending from before (POST /admin/files/{id}/rescan).
 5. Real prices, tax rate, exchange rate and website texts (replace the demo seed's
    placeholders); do not run `db:seed:demo` on the live database.
 6. Chichewa translations from `docs/translations-todo.md`.

@@ -30,6 +30,44 @@ export const QUALITY_CHECK_DEFAULTS = {
   min_gap_ms: MIN_GAP_MS,
 } as const;
 
+/**
+ * Codes of the editor's automatic checks (subtitle cues and transcript segments). Since
+ * Prompt B7 they are warnings: a submit goes ahead with them and stores them for the reviewer.
+ * Setting quality.checks.block_submit brings back blocking: true for BLOCKING_BEFORE_B7, or a
+ * list of these codes.
+ */
+export const CHECK_CODES = [
+  'EMPTY_TEXT',
+  'TOO_MANY_LINES',
+  'LINE_TOO_LONG',
+  'READING_SPEED_TOO_HIGH',
+  'READING_SPEED_HIGH',
+  'TOO_SHORT',
+  'TOO_LONG',
+  'OVERLAP',
+  'GAP_TOO_SMALL',
+  'BEYOND_MEDIA_END',
+  'UNCLEAR_WITHOUT_MARKER',
+  'MISSING_SPEAKER',
+  'LOW_COVERAGE',
+] as const;
+export type CheckCode = (typeof CHECK_CODES)[number];
+
+/** The checks that refused a submit before Prompt B7 (quality.checks.block_submit true). */
+export const BLOCKING_BEFORE_B7: readonly CheckCode[] = [
+  'EMPTY_TEXT',
+  'TOO_MANY_LINES',
+  'LINE_TOO_LONG',
+  'READING_SPEED_TOO_HIGH',
+  'TOO_SHORT',
+  'TOO_LONG',
+  'OVERLAP',
+  'GAP_TOO_SMALL',
+  'BEYOND_MEDIA_END',
+  'UNCLEAR_WITHOUT_MARKER',
+  'MISSING_SPEAKER',
+];
+
 /** Editor limits. */
 export const MAX_CUE_TEXT = 500;
 export const MAX_CUES_PER_SAVE = 3000;

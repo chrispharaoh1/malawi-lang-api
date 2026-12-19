@@ -2,6 +2,7 @@ import type { Prisma } from '@prisma/client';
 import type { Request } from 'express';
 import { AppError, ValidationError } from '../../../common/errors.js';
 import type { AuthUser } from '../../../common/types.js';
+import { env } from '../../../config/env.js';
 import {
   MASK,
   SETTINGS_REGISTRY,
@@ -111,6 +112,13 @@ export const adminSettingsService = {
           code: issue.code,
           message: issue.message,
         })),
+      });
+    }
+    const refused = definition.refuse?.(parsed.data, env.NODE_ENV) ?? null;
+    if (refused) {
+      throw new AppError(422, 'SETTING_NOT_ALLOWED', refused, {
+        key,
+        node_env: env.NODE_ENV,
       });
     }
     if (serviceCode && !(await repo.serviceExists(serviceCode))) {

@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { optionalIdempotency } from '../../../middleware/idempotency.js';
 import { requirePermission } from '../../../middleware/require-permission.js';
 import { validate } from '../../../middleware/validate.js';
 import { requestIdParams } from '../requests/requests.schema.js';
@@ -27,5 +28,8 @@ adminRevisionsRouter.post(
   '/revisions/:revisionId/decision',
   requirePermission('requests:edit'),
   validate({ params: revisionIdParams, body: decisionBody }),
+  // A retry with the same key after a lost answer gets the first result, not
+  // 409 REVISION_ALREADY_DECIDED (Prompt B7).
+  optionalIdempotency('POST /admin/revisions/{revisionId}/decision'),
   c.decide,
 );

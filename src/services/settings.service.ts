@@ -1,5 +1,5 @@
 import { pipelineSchema, type PipelineStep, toPipeline } from '../config/pipelines.js';
-import { QUALITY_CHECK_DEFAULTS } from '../config/subtitle-rules.js';
+import { BLOCKING_BEFORE_B7, QUALITY_CHECK_DEFAULTS } from '../config/subtitle-rules.js';
 import { logger } from '../lib/logger.js';
 import { settingsRepository } from './settings.repository.js';
 
@@ -97,6 +97,36 @@ export const settingsService = {
   async allowUnscannedSubmit(nodeEnv: string): Promise<boolean> {
     const value = await cachedValue('files.allow_unscanned_submit');
     return typeof value === 'boolean' ? value : nodeEnv !== 'production';
+  },
+
+  /**
+   * files.scan_mode: "off" (development and test default) or "clamav" (production default).
+   * "off" is never used in production: a stored "off" there reads as "off_refused", which the
+   * scan job records as a failed scan.
+   */
+  async scanMode(nodeEnv: string): Promise<'off' | 'clamav' | 'off_refused'> {
+    const value = await cachedValue('files.scan_mode');
+    const production = nodeEnv === 'production';
+    if (value === 'clamav') return 'clamav';
+    if (value === 'off') return production ? 'off_refused' : 'off';
+    return production ? 'clamav' : 'off';
+  },
+
+  /** files.staff_access_while_scanning: staff may open pending or failed files (default true). */
+  async staffAccessWhileScanning(): Promise<boolean> {
+    return (await cachedValue('files.staff_access_while_scanning')) !== false;
+  },
+
+  /**
+   * quality.checks.block_submit: which editor checks stop a submit. false or unset (default):
+   * none, every check is a warning. true: the rules that blocked before Prompt B7
+   * (BLOCKING_BEFORE_B7). A list of codes: only those.
+   */
+  async blockingCheckCodes(): Promise<ReadonlySet<string>> {
+    const value = await cachedValue('quality.checks.block_submit');
+    if (value === true) return new Set(BLOCKING_BEFORE_B7);
+    if (Array.isArray(value)) return new Set(value.filter((v) => typeof v === 'string'));
+    return new Set();
   },
 
   /**

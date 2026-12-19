@@ -200,20 +200,25 @@ export type WorkCheckSubtitleTrackResponse = {
     max_lines_per_cue: number;
     min_gap_ms: number;
   };
-  errors: {
+  block_submit: string[];
+  errors: Array<{
     code: string;
     message: string;
     seq: number;
     /** format: uuid */
     cue_id: string;
-  }[];
-  warnings: {
+    limit: null | number;
+    value: null | number;
+  }>;
+  warnings: Array<{
     code: string;
     message: string;
     seq: number;
     /** format: uuid */
     cue_id: string;
-  }[];
+    limit: null | number;
+    value: null | number;
+  }>;
 };
 
 /**
@@ -801,6 +806,8 @@ export type WorkListTaskFilesResponse = {
       /** format: date-time */
       expires_at: string;
       file_name: string;
+      /** values seen: clean */
+      scan_status: string;
     };
   }[];
 };
@@ -973,13 +980,17 @@ export type WorkSubmitTaskResponse = {
   created_at: string;
   /** format: date-time */
   updated_at: string;
-  warnings: {
+  warnings: Array<{
     code: string;
     message: string;
     seq?: number;
     /** format: uuid */
     cue_id?: string;
-  }[];
+    limit: null | number;
+    value: null | number;
+    /** format: uuid */
+    segment_id?: string;
+  }>;
 };
 
 /**

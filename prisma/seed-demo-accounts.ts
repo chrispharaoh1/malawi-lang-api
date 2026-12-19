@@ -21,7 +21,11 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { generateToken, hashPassword } from '../src/common/crypto.js';
 import { storage, storageKeys } from '../src/lib/storage.js';
-import { backfillDeliveredFiles, seedDeliveryDemo } from './seed-demo-delivery.js';
+import {
+  backfillDeliverableReadyNotifications,
+  backfillDeliveredFiles,
+  seedDeliveryDemo,
+} from './seed-demo-delivery.js';
 import { seedReviewDemo } from './seed-demo-review.js';
 
 type Db = PrismaClient;
@@ -639,6 +643,9 @@ export async function seedDemoAccounts(
   );
   // Every delivered request of a demo client has a delivered file (REQ-0021 and the like).
   results.push(await backfillDeliveredFiles(db, [ids.get('client')!, ids.get('orgclient')!]));
+  results.push(
+    await backfillDeliverableReadyNotifications(db, [ids.get('client')!, ids.get('orgclient')!]),
+  );
   results.push(await seedClientNotifications(db, ids.get('client')!));
   return results;
 }

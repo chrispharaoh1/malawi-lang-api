@@ -226,7 +226,11 @@ describe('POST /admin/revisions/{id}/decision', () => {
         reason: 'The timing follows the speech; the line is correct.',
       },
       service_request: { status: 'delivered' },
-      limits: { open_revisions: 0, can_decline: false },
+      limits: {
+        open_revisions: 0,
+        can_decline: false,
+        decline_blocked_reason: 'REVISION_ALREADY_DECIDED',
+      },
     });
     expect(await statuses(o.requestId)).toEqual({ request: 'delivered', project: 'delivered' });
     const tasks = await prisma.tasks.findMany({
@@ -267,7 +271,13 @@ describe('POST /admin/revisions/{id}/decision', () => {
       'REVISION_WORK_STARTED',
     );
     expect(err.details).toMatchObject({
+      reason: 'REVISION_WORK_STARTED',
       tasks: [expect.objectContaining({ id: o.timingId, status: 'in_progress' })],
+    });
+    const started = await adminGet(staff, `/revisions/${o.revisionId}`);
+    expect(started.body.limits).toMatchObject({
+      can_decline: false,
+      decline_blocked_reason: 'REVISION_WORK_STARTED',
     });
 
     const late = await revisedOrder();
@@ -275,13 +285,42 @@ describe('POST /admin/revisions/{id}/decision', () => {
       where: { id: late.revisionId },
       data: { created_at: new Date(Date.now() - 73 * 3_600_000) },
     });
-    expectError(
+    const lateErr = expectError(
       await adminPost(staff, `/revisions/${late.revisionId}/decision`, {
         decision: 'decline',
         reason: 'Too late',
       }),
       409,
       'DECLINE_WINDOW_PASSED',
+    );
+    expect(lateErr.details).toMatchObject({ reason: 'DECLINE_WINDOW_PASSED' });
+    const lateRead = await adminGet(staff, `/revisions/${late.revisionId}`);
+    expect(lateRead.body.limits).toMatchObject({
+      can_decline: false,
+      decline_blocked_reason: 'DECLINE_WINDOW_PASSED',
+    });
+  });
+
+  it('honours an Idempotency-Key: a retry gets the first answer, not REVISION_ALREADY_DECIDED', async () => {
+    const o = await revisedOrder();
+    const key = `decide-${randomUUID()}`;
+    const send = (body: object) =>
+      adminPost(staff, `/revisions/${o.revisionId}/decision`, body).set('Idempotency-Key', key);
+    const first = await send({ decision: 'accept' });
+    expect(first.status, JSON.stringify(first.body)).toBe(200);
+    const retry = await send({ decision: 'accept' });
+    expect(retry.status).toBe(200);
+    expect(retry.headers['idempotent-replayed']).toBe('true');
+    expect(retry.body).toEqual(first.body);
+    expect(await auditCount(o.revisionId, 'revision.accept')).toBe(1);
+    expectError(await send({ decision: 'decline', reason: 'x' }), 422, 'IDEMPOTENCY_KEY_REUSED');
+    expectError(
+      await adminPost(staff, `/revisions/${o.revisionId}/decision`, { decision: 'accept' }).set(
+        'Idempotency-Key',
+        'short',
+      ),
+      400,
+      'IDEMPOTENCY_KEY_INVALID',
     );
   });
 

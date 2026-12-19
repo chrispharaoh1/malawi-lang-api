@@ -237,6 +237,8 @@ export const subtitlesService = {
             message: `Cue ${index + 1} is not part of this track`,
             seq: index + 1,
             cue_id: c.id,
+            limit: null,
+            value: null,
           });
         }
         return {
@@ -347,16 +349,27 @@ export const subtitlesService = {
     });
   },
 
-  /** POST .../check: the quality checks, nothing is changed. */
+  /**
+   * POST .../check: the quality checks, nothing is changed. warnings never stop a submit;
+   * errors are the problems whose rule the setting quality.checks.block_submit lists (none by
+   * default), the same split submit uses. passed: no errors.
+   */
   async check(user: AuthUser, trackId: string) {
     await loadVisible(user, trackId);
-    const [rows, limits] = await Promise.all([
+    const [rows, limits, blocking] = await Promise.all([
       repo.cues(trackId),
       settingsService.qualityCheckLimits(),
+      settingsService.blockingCheckCodes(),
     ]);
     const cues = rows.map(forCheck);
-    const result = checkTrack(cues, limits);
-    return { cue_count: cues.length, passed: result.errors.length === 0, limits, ...result };
+    const result = checkTrack(cues, limits, blocking);
+    return {
+      cue_count: cues.length,
+      passed: result.errors.length === 0,
+      limits,
+      block_submit: [...blocking].sort(),
+      ...result,
+    };
   },
 
   /** SRT or WebVTT download. Audited. */

@@ -1,8 +1,8 @@
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { adminPost, idsOf, rowsOf, staffWith } from '../../../tests/helpers/admin.js';
+import { adminGet, adminPost, idsOf, rowsOf, staffWith } from '../../../tests/helpers/admin.js';
 import { expectError } from '../../../tests/helpers/auth.js';
-import { linguistWith } from '../../../tests/helpers/linguists.js';
+import { clearSetting, linguistWith, setSetting } from '../../../tests/helpers/linguists.js';
 import { newClient, type Client } from '../../../tests/helpers/projects.js';
 import {
   auditCount,
@@ -232,7 +232,7 @@ describe('starting work', () => {
 });
 
 describe('submitting', () => {
-  it('runs the automatic checks: errors block, warnings do not', async () => {
+  it('runs the automatic checks: blocking only for rules in quality.checks.block_submit', async () => {
     const reviewer = await staffWith(['quality:review']);
     const order = await workOrder(client.id, linguist.id);
     await workPost(linguist, `/tasks/${order.taskId}/start`);
@@ -260,11 +260,13 @@ describe('submitting', () => {
       ],
     });
     expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+    await setSetting('quality.checks.block_submit', true);
     const failed = expectError(
       await workPost(linguist, `/tasks/${order.taskId}/submit`),
       422,
       'SUBMIT_CHECKS_FAILED',
     );
+    await clearSetting('quality.checks.block_submit');
     const codes = rowsOf<{ code: string; seq?: number }>(
       (failed.details as { errors: unknown }).errors,
     ).map((e) => `${e.code}:${e.seq ?? ''}`);
@@ -314,6 +316,34 @@ describe('submitting', () => {
       409,
       'TASK_NOT_EDITABLE',
     );
+  });
+
+  it('submits empty segments and missing speakers as warnings; the reviewer sees the same list', async () => {
+    const reviewer = await staffWith(['quality:review']);
+    const order = await workOrder(client.id, linguist.id);
+    await workPost(linguist, `/tasks/${order.taskId}/start`);
+    const t = await openTranscript(linguist, order.taskId);
+    const tid = t.transcript.id;
+    const a = (await workPost(linguist, `/transcripts/${tid}/speakers`, { label: 'S1' })).body as {
+      id: string;
+    };
+    await workPost(linguist, `/transcripts/${tid}/speakers`, { label: 'S2' });
+    const saved = await workPut(linguist, `/transcripts/${tid}/segments`, {
+      base_version: t.transcript.base_version,
+      segments: [seg(0, 1000, '  ', { speaker_id: a.id }), seg(1000, 2000, 'Zikomo')],
+    });
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+    const res = await workPost(linguist, `/tasks/${order.taskId}/submit`);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const codes = rowsOf<{ code: string; seq?: number }>(res.body.warnings).map(
+      (w) => `${w.code}:${w.seq ?? ''}`,
+    );
+    expect(codes).toEqual(expect.arrayContaining(['EMPTY_TEXT:1', 'MISSING_SPEAKER:2']));
+    const work = await adminGet(reviewer, `/tasks/${order.taskId}/work`);
+    expect(work.status, JSON.stringify(work.body)).toBe(200);
+    expect(work.body.warnings_source).toBe('submission');
+    expect(work.body.warnings).toEqual(res.body.warnings);
+    expect(work.body.checks.empty.count).toBe(1);
   });
 
   it('submits tasks without a transcript (translation) with no checks', async () => {

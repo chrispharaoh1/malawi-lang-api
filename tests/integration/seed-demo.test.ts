@@ -165,6 +165,29 @@ describe('demo seed', () => {
       },
     });
     expect(missing).toBe(0);
+
+    // B7: the client has the "deliverable ready" notification of the waiting delivery, with
+    // the staff message the client page shows.
+    const waiting = await prisma.deliverables.findFirstOrThrow({
+      where: { service_requests: { projects: { title: DELIVERY_TITLES.delivered } } },
+      select: {
+        id: true,
+        service_requests: { select: { projects: { select: { client_user_id: true } } } },
+      },
+    });
+    const readyNotes = await prisma.notifications.findMany({
+      where: {
+        user_id: waiting.service_requests.projects.client_user_id,
+        event_type: 'deliverable_ready',
+        entity_id: waiting.id,
+      },
+      select: { entity_type: true, data: true },
+    });
+    expect(readyNotes).toHaveLength(1);
+    expect(readyNotes[0].entity_type).toBe('deliverable');
+    expect(readyNotes[0].data).toMatchObject({
+      delivery_message: expect.stringContaining('transcript'),
+    });
   });
 
   it('makes the same clip on every run', () => {

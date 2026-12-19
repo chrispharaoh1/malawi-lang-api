@@ -13,7 +13,8 @@ import { displayFileName, storage } from '../../lib/storage.js';
 import { auditService, type AuditContext } from '../../services/audit.service.js';
 import { canAccessFile, type FileAction } from '../../services/file-access.service.js';
 import { scopeWhere } from '../../services/permission.service.js';
-import { toFileResponse } from './files.mapper.js';
+import { settingsService } from '../../services/settings.service.js';
+import { scanDetails, toFileResponse } from './files.mapper.js';
 import { filesRepository, type FileRow } from './files.repository.js';
 import type {
   FileResponse,
@@ -125,7 +126,9 @@ export const filesService = {
 
   /**
    * Short-lived signed URL. "download" saves the file; "stream" plays it in the browser.
-   * Every call writes one audit_logs row (file.download).
+   * Every call writes one audit_logs row (file.download, with the scan status). Infected
+   * files: 409 FILE_INFECTED for everyone. Not yet clean (pending, failed): staff only
+   * (files.staff_access_while_scanning), else 409 FILE_NOT_SCANNED.
    */
   async signedUrl(
     user: AuthUser,
@@ -146,6 +149,27 @@ export const filesService = {
         upload_status: file.upload_status,
       });
     }
+    // Not clean yet (scan pending or failed): staff may open it (setting
+    // files.staff_access_while_scanning, default true; audited with the scan status); clients
+    // and linguists only ever get clean files.
+    if (file.scan_status !== 'clean') {
+      const staff = user.userType === 'staff';
+      if (!staff || !(await settingsService.staffAccessWhileScanning())) {
+        const { scan_error } = scanDetails(file);
+        throw new AppError(
+          409,
+          'FILE_NOT_SCANNED',
+          file.scan_status === 'failed'
+            ? 'This file could not be checked for viruses yet, so it cannot be opened'
+            : 'This file is still being checked for viruses; try again in a moment',
+          {
+            scan_status: file.scan_status,
+            scan_error,
+            ...(staff && { setting: 'files.staff_access_while_scanning' }),
+          },
+        );
+      }
+    }
 
     // TODO: "stream" should point at a compressed preview once previews are generated
     // (file-processing jobs); until then it streams the original inline.
@@ -162,7 +186,12 @@ export const filesService = {
       entityType: 'file',
       entityId: file.id,
       before: null,
-      after: { mode, file_name: file.original_name, project_id: file.project_id },
+      after: {
+        mode,
+        file_name: file.original_name,
+        project_id: file.project_id,
+        scan_status: file.scan_status,
+      },
       context,
     });
 
@@ -171,6 +200,7 @@ export const filesService = {
       expires_in: expiresIn,
       expires_at: new Date(Date.now() + expiresIn * 1000).toISOString(),
       file_name: file.original_name,
+      scan_status: file.scan_status,
     };
   },
 

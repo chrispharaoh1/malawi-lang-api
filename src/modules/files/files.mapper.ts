@@ -1,3 +1,4 @@
+import { scanFlagOf } from '../../services/file-scan.service.js';
 import type { FileResponse } from './files.schema.js';
 
 interface FileRowForResponse {
@@ -25,6 +26,21 @@ function qualityNotes(flags: unknown): string[] {
   return Array.isArray(notes) ? notes.filter((n): n is string => typeof n === 'string') : [];
 }
 
+/**
+ * Details of the virus scan from quality_flags.scan (services/file-scan.service.ts): when it
+ * ended, why it failed, and whether it was skipped (files.scan_mode "off"). null for files
+ * scanned before Prompt B7 or made by staff (marked clean when stored).
+ */
+export function scanDetails(file: { scan_status: string; quality_flags: unknown }) {
+  const flag = scanFlagOf(file.quality_flags);
+  return {
+    scanned_at: typeof flag?.scanned_at === 'string' ? flag.scanned_at : null,
+    scan_error:
+      file.scan_status === 'failed' && typeof flag?.error === 'string' ? flag.error : null,
+    scan_skipped: flag?.skipped === true,
+  };
+}
+
 export function toFileResponse(file: FileRowForResponse): FileResponse {
   return {
     id: file.id,
@@ -36,6 +52,7 @@ export function toFileResponse(file: FileRowForResponse): FileResponse {
     duration_seconds: file.duration_seconds?.toNumber() ?? null,
     upload_status: file.upload_status,
     scan_status: file.scan_status,
+    ...scanDetails(file),
     quality_notes: qualityNotes(file.quality_flags),
     created_at: file.created_at.toISOString(),
     updated_at: file.updated_at.toISOString(),

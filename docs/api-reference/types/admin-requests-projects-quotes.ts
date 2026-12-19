@@ -11,8 +11,8 @@ export type AdminGetDashboardResponse = {
   /** values seen: all, own */
   scope: string;
   projects_by_status: {
-    submitted: number;
     quote_sent: number;
+    submitted: number;
     draft?: number;
     cancelled?: number;
     queued?: number;
@@ -119,9 +119,9 @@ export type AdminListDashboardAlertsResponse = {
       /** format: uuid */
       id: string;
       reference: string;
-      /** values seen: awaiting_payment, in_progress, queued, quote_sent, submitted */
+      /** values seen: awaiting_payment, queued, quote_sent, revision_requested, submitted */
       status: string;
-      /** values seen: normal, urgent */
+      /** values seen: normal */
       priority: string;
       due_at: null | string;
       project: {
@@ -1414,7 +1414,7 @@ export type AdminListRequestsItem = {
   /** format: uuid */
   id: string;
   reference: string;
-  /** values seen: awaiting_payment, delivered, in_progress, queued, quote_sent, submitted */
+  /** values seen: awaiting_payment, delivered, queued, quote_sent, submitted */
   status: string;
   /** values seen: normal, urgent */
   priority: string;
@@ -1426,7 +1426,7 @@ export type AdminListRequestsItem = {
   source_language: null | string;
   target_language: null | string;
   quantity: string;
-  /** values seen: audio_minute, video_minute, word */
+  /** values seen: audio_minute, word */
   unit: string;
   /** format: decimal */
   unit_price: string;
@@ -1442,7 +1442,7 @@ export type AdminListRequestsItem = {
     id: string;
     reference: string;
     title: string;
-    /** values seen: awaiting_payment, draft, in_progress, queued, quote_sent, submitted */
+    /** values seen: completed, draft, in_progress, queued, quote_sent, submitted */
     status: string;
   };
   client: {
@@ -1493,7 +1493,7 @@ export type AdminGetRequestResponse = {
   /** format: uuid */
   id: string;
   reference: string;
-  /** values seen: completed, delivered, submitted */
+  /** values seen: completed, delivered, in_progress, submitted */
   status: string;
   /** values seen: normal */
   priority: string;
@@ -1523,7 +1523,7 @@ export type AdminGetRequestResponse = {
     title: string;
     description: null;
     purpose: null;
-    /** values seen: completed, delivered, submitted */
+    /** values seen: completed, delivered, in_progress, submitted */
     status: string;
     deadline_at: null;
     is_confidential: boolean;
@@ -1544,7 +1544,16 @@ export type AdminGetRequestResponse = {
     email: string;
     phone: null;
   };
-  organisation: null;
+  organisation: null | {
+    /** format: uuid */
+    id: string;
+    name: string;
+    billing_email: null;
+    billing_phone: null;
+    billing_address: null;
+    country: string;
+    payment_terms_days: number;
+  };
   file: {
     /** format: uuid */
     id: string;
@@ -1584,7 +1593,7 @@ export type AdminGetRequestResponse = {
     /** values seen: deliver, intake_check, proofread, qa_review, subtitle_timing, transcribe */
     task_type: string;
     sequence: number;
-    /** values seen: approved, queued */
+    /** values seen: approved, queued, submitted */
     status: string;
     due_at: null;
     assignee: null | {
@@ -1594,7 +1603,24 @@ export type AdminGetRequestResponse = {
     };
   }>;
   quotes: unknown[];
-  invoices: unknown[];
+  invoices: {
+    /** format: uuid */
+    id: string;
+    reference: string;
+    /** values seen: issued */
+    status: string;
+    /** values seen: MWK */
+    currency: string;
+    /** format: decimal */
+    total: string;
+    /** format: decimal */
+    amount_paid: string;
+    /** format: decimal */
+    balance_due: string;
+    /** format: date-time */
+    issued_at: string;
+    due_at: null;
+  }[];
   history: {
     id: number;
     /** values seen: delivered, in_progress, quality_review, queued, revision_requested */
@@ -1616,7 +1642,7 @@ export type AdminGetRequestResponse = {
     /** format: uuid */
     id: string;
     version: number;
-    /** values seen: final */
+    /** values seen: draft, final */
     status: string;
     /** values seen: subtitles */
     track_type: string;
@@ -1639,6 +1665,31 @@ export type AdminGetRequestResponse = {
       id: string;
       full_name: string;
     };
+  };
+  delivery_checks: {
+    require_payment: boolean;
+    setting: string;
+    payment_terms_days: number;
+    payment_checked: boolean;
+    payment_required: boolean;
+    unpaid_invoices: {
+      /** format: uuid */
+      id: string;
+      reference: string;
+      /** values seen: issued */
+      status: string;
+      /** values seen: MWK */
+      currency: string;
+      /** format: decimal */
+      total: string;
+      /** format: decimal */
+      amount_paid: string;
+      /** format: decimal */
+      balance_due: string;
+      /** format: date-time */
+      issued_at: string;
+      due_at: null;
+    }[];
   };
 };
 
@@ -2312,6 +2363,7 @@ export type AdminListRequestRevisionsResponse = {
       /** format: date-time */
       decline_until: string;
       can_decline: boolean;
+      decline_blocked_reason: null;
     };
   }>;
 };

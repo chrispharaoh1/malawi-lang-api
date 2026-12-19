@@ -71,8 +71,8 @@ function mediaProblem(file: FileRow | undefined, rule: MediaRule): string | null
 /**
  * Every file must be website media uploaded through POST /admin/cms/media (or a voice
  * sample), not deleted and not refused by the virus check. Otherwise 422 MEDIA_NOT_USABLE.
- * TODO(launch): there is no virus scanner yet; files stay scan_status "pending". Require
- * "clean" here once one is added.
+ * TODO(launch): the scan-file job now ends every upload in clean, infected or failed (Prompt
+ * B7); consider requiring "clean" here (a pending file is still accepted).
  */
 export async function assertWebsiteMedia(
   ids: readonly (string | null | undefined)[],

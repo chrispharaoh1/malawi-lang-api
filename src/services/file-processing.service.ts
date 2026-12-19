@@ -6,6 +6,7 @@ import { mediaProbe, type MediaInfo } from '../lib/media-probe.js';
 import { waveformGenerator, waveformKey } from '../lib/media-waveform.js';
 import { storage } from '../lib/storage.js';
 import { fileProcessingRepository } from './file-processing.repository.js';
+import { queueFileScan } from './file-scan.service.js';
 
 /**
  * Work that runs after a file is stored, in the analyse-media background job:
@@ -19,12 +20,13 @@ import { fileProcessingRepository } from './file-processing.repository.js';
  *    ({ status: "ready", length, duration_ms, samples_per_second, generated_at } or
  *    { status: "unavailable", reason: "ffmpeg_missing" | "no_audio" | "decode_failed" }).
  *
- * TODO: virus scan (e.g. ClamAV) setting files.scan_status to clean / infected / failed.
- * Until a scanner exists scan_status stays "pending": files are never marked clean without
- * being scanned (downloads are allowed; only "infected" is blocked).
+ * The virus scan runs in its own job (scan-file, src/services/file-scan.service.ts), queued
+ * here first so it never waits for this one. analyse-media merges its flags into
+ * quality_flags (it never removes the scan's "scan" key).
  * TODO: compressed preview for GET /files/{id}/stream.
  */
 export function queueFileProcessing(fileId: string): void {
+  queueFileScan(fileId);
   enqueue(QUEUES.analyseMedia, { fileId }).catch((err: unknown) => {
     logger.error(
       { event: 'file.processing_queue_error', file_id: fileId, error: (err as Error).message },
@@ -102,11 +104,14 @@ export async function makeWaveform(
   }
 }
 
-/** quality_flags as an object (a copy), whatever is stored. */
+/**
+ * quality_flags as an object (a copy), whatever is stored, without the virus scan's "scan"
+ * key: that one belongs to the scan-file job, and the flags written here are merged.
+ */
 function flagsOf(value: unknown): Record<string, Prisma.InputJsonValue> {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? { ...(value as Record<string, Prisma.InputJsonValue>) }
-    : {};
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  const { scan: _scan, ...rest } = value as Record<string, Prisma.InputJsonValue>;
+  return rest;
 }
 
 /**

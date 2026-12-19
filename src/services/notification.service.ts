@@ -338,7 +338,7 @@ export const notificationService = {
         },
         eventKey: 'invitation',
         data: {
-          invitation_link: tokenLink('/accept-invitation', input.token),
+          invitation_link: tokenLink('/accept-invite', input.token),
           invited_by: input.invitedBy ?? 'Our team',
         },
       }),
@@ -472,7 +472,12 @@ export const notificationService = {
       await notify({
         userId: input.userId,
         eventKey: 'payment_confirmed',
-        data: { ...data, receipt_link: appLink(`/payments/${payment.id}`) },
+        data: {
+          ...data,
+          receipt_link: appLink(
+            `/invoices/${payment.invoices.id}/pay/return?payment=${payment.id}`,
+          ),
+        },
         entity,
       });
       await notifyStaff({
@@ -591,7 +596,7 @@ export const notificationService = {
           amount: formatMoney(payment.amount),
           currency: payment.currency,
           reason: input.reason,
-          payment_link: appLink(`/payments/${payment.id}`),
+          payment_link: appLink(`/invoices/${payment.invoices.id}/pay?payment=${payment.id}`),
         },
         entity: { type: 'payment', id: payment.id },
       });

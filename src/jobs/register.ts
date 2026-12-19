@@ -5,6 +5,7 @@ import { fileRetention } from './processors/file-retention.js';
 import { housekeeping } from './processors/housekeeping.js';
 import { storeInvoicePdf } from '../modules/invoices/invoices.service.js';
 import { paymentPoll } from './processors/payment-poll.js';
+import { scanFileJob } from './processors/scan-file.js';
 import { sendEmail } from './processors/send-email.js';
 import { sendSms } from './processors/send-sms.js';
 import { sendWhatsapp } from './processors/send-whatsapp.js';
@@ -12,6 +13,7 @@ import {
   QUEUE_OPTIONS,
   QUEUES,
   SCHEDULES,
+  WORK_OPTIONS,
   type DeliveryJobData,
   type JobDataMap,
   type QueueName,
@@ -27,6 +29,8 @@ const PROCESSORS: { [N in QueueName]: Processor<N> } = {
   'send-sms': (data: DeliveryJobData, attempt) => sendSms(data, attempt),
   'send-whatsapp': (data: DeliveryJobData, attempt) => sendWhatsapp(data, attempt),
   'analyse-media': (data) => analyseMedia(data),
+  // Throws on a transient scanner error (retried); records "failed" on the last attempt.
+  'scan-file': (data, attempt) => scanFileJob(data, attempt),
   // Throws on failure, so pg-boss retries with backoff.
   'invoice-pdf': (data) => storeInvoicePdf(data.invoiceId),
   'payment-poll': () => paymentPoll(),
@@ -59,7 +63,7 @@ async function runJob<N extends QueueName>(name: N, job: Job<JobDataMap[N]>): Pr
 /** Registers a worker for every queue and the timed schedules. */
 export async function registerProcessors(boss: PgBoss): Promise<void> {
   for (const name of Object.values(QUEUES)) {
-    await boss.work<JobDataMap[typeof name]>(name, async ([job]) => {
+    await boss.work<JobDataMap[typeof name]>(name, WORK_OPTIONS[name] ?? {}, async ([job]) => {
       if (job) await runJob(name, job);
     });
   }

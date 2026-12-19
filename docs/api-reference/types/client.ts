@@ -343,7 +343,7 @@ export type GetDeliverableResponse = {
     reference: string;
   };
   version: number;
-  /** values seen: txt */
+  /** values seen: srt, txt */
   format: string;
   /** values seen: delivered, superseded */
   status: string;
@@ -353,9 +353,10 @@ export type GetDeliverableResponse = {
     id: string;
     name: string;
     size_bytes: number;
-    /** values seen: text/plain */
+    /** values seen: application/x-subrip, text/plain */
     mime_type: string;
   };
+  delivery_message: null | string;
   /** format: date-time */
   delivered_at: string;
   approved_at: null;
@@ -421,6 +422,7 @@ export type ApproveDeliverableResponse = {
     /** values seen: application/x-subrip, text/plain */
     mime_type: string;
   };
+  delivery_message: null;
   /** format: date-time */
   delivered_at: string;
   /** format: date-time */
@@ -611,6 +613,7 @@ export type CreateDeliverableRevisionResponse = {
       /** values seen: application/x-subrip, text/plain */
       mime_type: string;
     };
+    delivery_message: null;
     /** format: date-time */
     delivered_at: string;
     approved_at: null;
@@ -662,8 +665,11 @@ export type GetFileResponse = {
   duration_seconds: null;
   /** values seen: complete */
   upload_status: string;
-  /** values seen: clean, pending */
+  /** values seen: clean, failed, pending */
   scan_status: string;
+  scanned_at: null | string;
+  scan_error: null | string;
+  scan_skipped: boolean;
   quality_notes: unknown[];
   /** format: date-time */
   created_at: string;
@@ -699,6 +705,9 @@ export type UpdateFileResponse = {
   upload_status: string;
   /** values seen: pending */
   scan_status: string;
+  scanned_at: null;
+  scan_error: null;
+  scan_skipped: boolean;
   quality_notes: unknown[];
   /** format: date-time */
   created_at: string;
@@ -717,6 +726,8 @@ export type GetFileDownloadResponse = {
   /** format: date-time */
   expires_at: string;
   file_name: string;
+  /** values seen: clean, failed, pending */
+  scan_status: string;
 };
 
 /**
@@ -730,6 +741,8 @@ export type GetFileStreamResponse = {
   /** format: date-time */
   expires_at: string;
   file_name: string;
+  /** values seen: clean, failed, pending */
+  scan_status: string;
 };
 
 /**
@@ -1283,7 +1296,7 @@ export type ListMeConsentsItem = {
   consent_type: string;
   granted: boolean;
   version: null | string;
-  document_id: null;
+  document_id: null | string;
   project_id: null;
   withdraws: null | string;
   /** format: date-time */
@@ -2184,6 +2197,9 @@ export type ListProjectFilesItem = {
   upload_status: string;
   /** values seen: clean, pending */
   scan_status: string;
+  scanned_at: null;
+  scan_error: null;
+  scan_skipped: boolean;
   quality_notes: unknown[];
   /** format: date-time */
   created_at: string;
@@ -2945,6 +2961,7 @@ export type GetRevisionResponse = {
       /** values seen: text/plain */
       mime_type: string;
     };
+    delivery_message: null;
     /** format: date-time */
     delivered_at: string;
     approved_at: null;
@@ -3231,6 +3248,7 @@ export type ListServiceRequestDeliverablesItem = {
     /** values seen: application/x-subrip, text/plain */
     mime_type: string;
   };
+  delivery_message: null | string;
   /** format: date-time */
   delivered_at: string;
   approved_at: null;
@@ -3750,6 +3768,9 @@ export type CompleteUploadResponse = {
   upload_status: string;
   /** values seen: pending */
   scan_status: string;
+  scanned_at: null;
+  scan_error: null;
+  scan_skipped: boolean;
   quality_notes: unknown[];
   /** format: date-time */
   created_at: string;

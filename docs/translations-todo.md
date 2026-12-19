@@ -507,3 +507,26 @@ Chichewa rows of an updated template need the same version number as the English
 | decision labels | Accept / Decline | |
 
 The delivery demo data (`prisma/seed-demo-delivery.ts`) is in English and needs no translation.
+
+## Prompt B7: virus scanning, check warnings
+
+API error and check messages (English; Chichewa to be written by the owner).
+
+| Key | English | Chichewa |
+|---|---|---|
+| FILE_NOT_SCANNED (pending) | This file is still being checked for viruses; try again in a moment | |
+| FILE_NOT_SCANNED (failed) | This file could not be checked for viruses yet, so it cannot be opened | |
+| FILE_NOT_READY (rescan) | Only a stored, complete file can be scanned | |
+| SETTING_NOT_ALLOWED (files.scan_mode) | Virus scanning cannot be turned off in production | |
+| scan_error scanner_not_configured | No virus scanner is set up | |
+| scan_error timeout | The virus check took too long | |
+| scan_error scanner_unreachable | The virus scanner could not be reached | |
+| scan_error scanner_error | The virus scanner reported an error | |
+| scan_error file_missing | The stored file was not found | |
+| scan_error scan_mode_off_not_allowed | Virus scanning is off, which is not allowed on the live site | |
+| SUBMIT_CHECKS_FAILED (setting) | The automatic checks found problems | |
+| check NO_SUBTITLES | Open the subtitles and add cues first | |
+| check NO_TRANSCRIPT | Open the transcript and add segments first | |
+
+The scan_error rows are codes in the API; the frontend shows its own text for them. The demo
+deliverable_ready notifications (`prisma/seed-demo-delivery.ts`) are English demo data.

@@ -39,7 +39,9 @@ beforeAll(async () => {
   submittedProject = (
     await createProject(owner.id, { organisationId: org.id, status: 'submitted' })
   ).id;
-  fileId = (await createStoredFile({ projectId: draftProject, uploadedBy: owner.id })).id;
+  fileId = (
+    await createStoredFile({ projectId: draftProject, uploadedBy: owner.id, scanStatus: 'clean' })
+  ).id;
 
   // Sign in again so the organisation membership is part of the session's user.
   const relogin = async (who: Who) => {
@@ -93,7 +95,10 @@ describe('GET /files/{fileId}', () => {
       id: fileId,
       name: 'interview.mp3',
       upload_status: 'complete',
-      scan_status: 'pending',
+      scan_status: 'clean',
+      scanned_at: null,
+      scan_error: null,
+      scan_skipped: false,
     });
     expect(res.body).toHaveProperty('duration_seconds');
     expect(res.body).toHaveProperty('size_bytes');

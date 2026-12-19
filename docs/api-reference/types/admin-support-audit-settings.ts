@@ -31,7 +31,7 @@ export type AdminListAuditLogsQuery = {
  */
 export type AdminListAuditLogsItem = {
   id: string;
-  /** values seen: setting.update, t6787e174.create, t6787e174.secret, t6787e174.update */
+  /** values seen: setting.update, t3e075969.create, t3e075969.secret, t3e075969.update */
   action: string;
   /** values seen: fixture, setting */
   entity_type: string;
@@ -64,7 +64,7 @@ export type AdminListAuditLogsResponse = Page<AdminListAuditLogsItem>;
  */
 export type AdminGetAuditLogResponse = {
   id: string;
-  /** values seen: t6787e174.secret */
+  /** values seen: t3e075969.secret */
   action: string;
   /** values seen: fixture */
   entity_type: string;
@@ -121,7 +121,11 @@ export type AdminListConversationsItem = {
     /** values seen: closed, in_progress, open */
     status: string;
   };
-  assignee: null;
+  assignee: null | {
+    /** format: uuid */
+    id: string;
+    full_name: string;
+  };
   last_message: {
     /** format: uuid */
     id: string;
@@ -132,7 +136,7 @@ export type AdminListConversationsItem = {
       /** values seen: client, linguist, staff */
       user_type: string;
     };
-    /** values seen: deleted, sent */
+    /** values seen: sent */
     status: string;
     body: string;
     /** format: date-time */
@@ -225,7 +229,7 @@ export type AdminListEnquiriesQuery = {
 export type AdminListEnquiriesItem = {
   /** format: uuid */
   id: string;
-  /** values seen: contact, join_team, quote */
+  /** values seen: casting, contact, join_team, quote, voice_audition */
   enquiry_type: string;
   /** values seen: contacted, converted, new */
   status: string;
@@ -236,23 +240,23 @@ export type AdminListEnquiriesItem = {
   message: null | string;
   /** values seen: text */
   message_format: string;
-  service_interest: null;
+  service_interest: null | string;
   attachments: {
     /** format: uuid */
     file_id: string;
     name: string;
     size_bytes: number;
-    /** values seen: audio/mpeg */
+    /** values seen: audio/mpeg, image/jpeg */
     mime_type: string;
   }[];
   source: null | string;
   utm: {
-    utm_term?: string;
-    utm_medium?: string;
     /** values seen: facebook */
     utm_source?: string;
-    utm_content?: string;
     utm_campaign?: string;
+    utm_term?: string;
+    utm_medium?: string;
+    utm_content?: string;
   };
   consent_privacy: boolean;
   assignee: null | {
@@ -413,6 +417,36 @@ export type AdminConvertEnquiryResponse = {
 };
 
 /**
+ * Response of POST /api/v1/admin/files/{fileId}/rescan.
+ * @remarks Inferred from recorded responses (fields seen in tests).
+ */
+export type AdminRescanFileResponse = {
+  /** format: uuid */
+  id: string;
+  /** format: uuid */
+  project_id: string;
+  /** values seen: source */
+  kind: string;
+  name: string;
+  /** values seen: audio/mpeg */
+  mime_type: string;
+  size_bytes: number;
+  duration_seconds: null;
+  /** values seen: complete */
+  upload_status: string;
+  /** values seen: pending */
+  scan_status: string;
+  scanned_at: null;
+  scan_error: null;
+  scan_skipped: boolean;
+  quality_notes: unknown[];
+  /** format: date-time */
+  created_at: string;
+  /** format: date-time */
+  updated_at: string;
+};
+
+/**
  * Response of GET /api/v1/admin/integrations.
  * @remarks Inferred from recorded responses (fields seen in tests).
  */
@@ -506,7 +540,14 @@ export type AdminReplaceIntegrationResponse = {
     };
   };
   matches_environment: boolean;
-  last_test: null;
+  last_test: {
+    ok: boolean;
+    message: string;
+    /** format: date-time */
+    tested_at: string;
+    /** format: uuid */
+    tested_by: string;
+  };
   /** format: date-time */
   updated_at: string;
   updated_by: {
@@ -599,7 +640,7 @@ export type AdminGetRevisionResponse = {
     reference: string;
     /** values seen: deliver, qa_review, subtitle_timing */
     task_type: string;
-    /** values seen: queued, returned */
+    /** values seen: in_progress, queued, returned */
     status: string;
     assignee: null | {
       /** format: uuid */
@@ -620,6 +661,7 @@ export type AdminGetRevisionResponse = {
     /** format: date-time */
     decline_until: string;
     can_decline: boolean;
+    decline_blocked_reason: null | string;
   };
   comments: {
     /** format: uuid */
@@ -759,6 +801,7 @@ export type AdminDecisionRevisionResponse = {
     /** format: date-time */
     decline_until: string;
     can_decline: boolean;
+    decline_blocked_reason: string;
   };
   comments: {
     /** format: uuid */
@@ -836,7 +879,7 @@ export type AdminReplaceSettingRequest = {
 export type AdminReplaceSettingResponse = {
   key: string;
   group: string;
-  /** values seen: integer, object */
+  /** values seen: integer, object, string */
   type: string;
   description: string;
   /** Free-form JSON */

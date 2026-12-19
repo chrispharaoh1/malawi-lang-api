@@ -6,7 +6,7 @@ This folder is the reference for building the website, client portal, admin port
 
 ## How to use this reference
 
-- [INDEX.md](INDEX.md): every endpoint (518: 319 implemented, 199 planned) with its access, phase, status and a link to its chapter.
+- [INDEX.md](INDEX.md): every endpoint (519: 320 implemented, 199 planned) with its access, phase, status and a link to its chapter.
 - One chapter per area, each endpoint in the same block: purpose, who can call it, phase and status, request (headers, path and query parameters, body with an example), response (fields with types and nullability, a recorded example), errors, side effects and UI notes:
   - [auth.md](auth.md): Authentication and account
   - [public.md](public.md): Public website
@@ -51,10 +51,10 @@ Example `POST /auth/login` response (recorded):
   "access_token": "eyJhbGciOi…(shortened)",
   "expires_in": 900,
   "refresh_token": "eyJhbGciOi…(shortened)",
-  "refresh_token_expires_at": "2027-01-18T09:44:57.452Z",
+  "refresh_token_expires_at": "2027-01-18T14:17:14.165Z",
   "user": {
     "id": "00000000-0000-4000-8000-000000000001",
-    "email": "client.demo@example.com",
+    "email": "translator.demo@example.com",
     "phone": "+26599*****67",
     "full_name": "Takondwa Mbewe",
     "display_name": null,
@@ -67,8 +67,8 @@ Example `POST /auth/login` response (recorded):
     "two_factor_enabled": false,
     "marketing_opt_in": false,
     "avatar_file_id": null,
-    "last_login_at": "2026-12-19T09:44:57.280Z",
-    "created_at": "2026-12-19T09:44:57.285Z"
+    "last_login_at": "2026-12-19T14:17:14.036Z",
+    "created_at": "2026-12-19T14:17:14.038Z"
   }
 }
 ```
@@ -100,6 +100,17 @@ Money endpoints need an `Idempotency-Key` header (8 to 64 characters; use a new 
 
 - [POST /invoices/{invoiceId}/payments](client.md#post-invoices-invoiceid-payments)
 - [POST /admin/invoices/{invoiceId}/record-payment](admin-finance-pricing.md#post-admin-invoices-invoiceid-record-payment)
+
+Other actions that must not happen twice honour an **optional** `Idempotency-Key` (same rules: 8 to 64 characters, a new value per action, the same value when retrying after a lost answer). With a key, a retry gets the first answer again (header `Idempotent-Replayed: true`) instead of doing the action twice or failing because it was already done; without one, the endpoint works as usual. An invalid key gives **400 `IDEMPOTENCY_KEY_INVALID`**, the same key with a different body **422 `IDEMPOTENCY_KEY_REUSED`**, and a retry while the first request is still running **409 `IDEMPOTENCY_REQUEST_IN_PROGRESS`**. In api-reference.json these endpoints have `idempotency_key: true` and `idempotency_key_required: false`. Endpoints:
+
+- [POST /projects](client.md#post-projects)
+- [POST /projects/{projectId}/service-requests](client.md#post-projects-projectid-service-requests)
+- [POST /projects/{projectId}/submit](client.md#post-projects-projectid-submit)
+- [POST /quotes/{quoteId}/accept](client.md#post-quotes-quoteid-accept)
+- [POST /quotes/{quoteId}/decline](client.md#post-quotes-quoteid-decline)
+- [POST /admin/deliverables/{deliverableId}/publish](admin-requests-projects-quotes.md#post-admin-deliverables-deliverableid-publish)
+- [POST /admin/requests/{requestId}/deliverables/publish-all](admin-requests-projects-quotes.md#post-admin-requests-requestid-deliverables-publish-all)
+- [POST /admin/revisions/{revisionId}/decision](admin-support-audit-settings.md#post-admin-revisions-revisionid-decision)
 
 ## Requests and responses
 
@@ -165,7 +176,7 @@ Every error has the same shape and an HTTP status that matches it:
 - `request_id` identifies the request in the server logs: show it on unexpected errors.
 - **413** comes as `PAYLOAD_TOO_LARGE` (JSON body) or `FILE_TOO_LARGE` (file; `details` gives the limit). **429** comes as `RATE_LIMITED` with the headers below.
 
-### All error codes (187), by HTTP status
+### All error codes (189), by HTTP status
 
 Found in the code. "Where" is the module or middleware that raises it; each endpoint lists the codes it was seen returning in the tests plus those its middleware can return.
 
@@ -203,7 +214,7 @@ Found in the code. "Where" is the module or middleware that raises it; each endp
 | 403 | `REAUTH_REQUIRED` | Your current password is incorrect | me, middleware | Ask for the current password and repeat the request with current_password in the body. |
 | 403 | `ROLE_LOCKED` | The Super Admin role's permissions cannot be changed | admin/roles | Hide or disable the action and show the message. |
 | 403 | `SUPER_ADMIN_REQUIRED` | Only a Super Admin can assign the Super Admin or Admin role | admin/users | Hide or disable the action and show the message. |
-| 404 | `NOT_FOUND` | Route … … not found | admin/audit, admin/clients, admin/cms, admin/deliverables and 32 more | Show a not-found state; the record does not exist or is not visible to this user. |
+| 404 | `NOT_FOUND` | Route … … not found | admin/audit, admin/clients, admin/cms, admin/deliverables and 33 more | Show a not-found state; the record does not exist or is not visible to this user. |
 | 409 | `ACCOUNT_EXISTS` | An account with this email address or phone number already exists | admin/clients, admin/users | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `ARTIST_INACTIVE` | This voice artist is deactivated; reactivate them first | admin/voice-artists | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `ASSIGNEE_NOT_ELIGIBLE` | - | admin/tasks | Reload the record and show the message; the action does not fit the current state. |
@@ -223,7 +234,8 @@ Found in the code. "Where" is the module or middleware that raises it; each endp
 | 409 | `FIELD_LOCKED` | Only the description and contact preference can change after submission | projects | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `FILE_INFECTED` | This file failed the virus check and cannot be downloaded | deliverables, files | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `FILE_LOCKED` | Files can only be removed while the project is a draft | files | Reload the record and show the message; the action does not fit the current state. |
-| 409 | `FILE_NOT_READY` | The deliverable file is not available | admin/deliverables, deliverables, files, work | Reload the record and show the message; the action does not fit the current state. |
+| 409 | `FILE_NOT_READY` | The deliverable file is not available | admin/deliverables, admin/files, deliverables, files and 1 more | Reload the record and show the message; the action does not fit the current state. |
+| 409 | `FILE_NOT_SCANNED` | - | files | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `IDEMPOTENCY_REQUEST_IN_PROGRESS` | A request with this Idempotency-Key is still being processed; try again shortly | services/idempotency.service | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `INVALID_STATUS_TRANSITION` | Only a draft or approved deliverable can be published (this one is …) | admin/deliverables, admin/projects, admin/requests, admin/tasks and 4 more | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `INVOICE_NOT_PAYABLE` | A … invoice cannot take payments | admin/finance, payments | Reload the record and show the message; the action does not fit the current state. |
@@ -341,6 +353,7 @@ Found in the code. "Where" is the module or middleware that raises it; each endp
 | 422 | `REQUEST_NOT_IN_PROJECT` | A line refers to a request of another project | admin/finance | Show the message; the request is understood but cannot be applied. |
 | 422 | `SAMPLE_TOO_LONG` | A sample may be at most 3 minutes long | admin/voice-artists | Show the message; the request is understood but cannot be applied. |
 | 422 | `SERVICE_NOT_AVAILABLE` | The service "…" is not available | service-requests | Show the message; the request is understood but cannot be applied. |
+| 422 | `SETTING_NOT_ALLOWED` | - | admin/settings | Show the message; the request is understood but cannot be applied. |
 | 422 | `SOURCE_NOT_IN_REQUEST` | The … does not belong to this request | admin/deliverables | Show the message; the request is understood but cannot be applied. |
 | 422 | `SUBMIT_CHECKS_FAILED` | The automatic checks found problems | work | Show the message; the request is understood but cannot be applied. |
 | 422 | `UNKNOWN_LANGUAGE` | Unknown language codes | admin/cms, admin/pricing, admin/voice-artists | Show the message; the request is understood but cannot be applied. |
