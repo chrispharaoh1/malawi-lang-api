@@ -6,7 +6,7 @@ This folder is the reference for building the website, client portal, admin port
 
 ## How to use this reference
 
-- [INDEX.md](INDEX.md): every endpoint (512: 313 implemented, 199 planned) with its access, phase, status and a link to its chapter.
+- [INDEX.md](INDEX.md): every endpoint (518: 319 implemented, 199 planned) with its access, phase, status and a link to its chapter.
 - One chapter per area, each endpoint in the same block: purpose, who can call it, phase and status, request (headers, path and query parameters, body with an example), response (fields with types and nullability, a recorded example), errors, side effects and UI notes:
   - [auth.md](auth.md): Authentication and account
   - [public.md](public.md): Public website
@@ -51,10 +51,10 @@ Example `POST /auth/login` response (recorded):
   "access_token": "eyJhbGciOi…(shortened)",
   "expires_in": 900,
   "refresh_token": "eyJhbGciOi…(shortened)",
-  "refresh_token_expires_at": "2027-01-15T08:22:38.437Z",
+  "refresh_token_expires_at": "2027-01-18T09:44:57.452Z",
   "user": {
     "id": "00000000-0000-4000-8000-000000000001",
-    "email": "officer.demo@example.com",
+    "email": "client.demo@example.com",
     "phone": "+26599*****67",
     "full_name": "Takondwa Mbewe",
     "display_name": null,
@@ -67,8 +67,8 @@ Example `POST /auth/login` response (recorded):
     "two_factor_enabled": false,
     "marketing_opt_in": false,
     "avatar_file_id": null,
-    "last_login_at": "2026-12-16T08:22:38.267Z",
-    "created_at": "2026-12-16T08:22:38.278Z"
+    "last_login_at": "2026-12-19T09:44:57.280Z",
+    "created_at": "2026-12-19T09:44:57.285Z"
   }
 }
 ```
@@ -131,7 +131,7 @@ Every list returns:
 }
 ```
 
-**Lookup lists, unpaginated.** A few short lists return every item at once as `{ "results": [...] }`, with no page, page_size, count, next or previous (`paginated: false` in api-reference.json): [GET /public/payment-methods](public.md#get-public-payment-methods), [GET /public/pricing](public.md#get-public-pricing), [GET /public/stats](public.md#get-public-stats), [GET /public/status-labels](public.md#get-public-status-labels), [GET /projects/{projectId}/quotes](client.md#get-projects-projectid-quotes), [GET /projects/{projectId}/timeline](client.md#get-projects-projectid-timeline), [GET /admin/requests/{requestId}/deliverables](admin-requests-projects-quotes.md#get-admin-requests-requestid-deliverables), [GET /admin/requests/{requestId}/history](admin-requests-projects-quotes.md#get-admin-requests-requestid-history), [GET /admin/permissions](admin-clients-users-linguists.md#get-admin-permissions), [GET /admin/languages](admin-finance-pricing.md#get-admin-languages), [GET /admin/price-modifiers](admin-finance-pricing.md#get-admin-price-modifiers), [GET /admin/services](admin-finance-pricing.md#get-admin-services), [GET /admin/turnaround-options](admin-finance-pricing.md#get-admin-turnaround-options), [GET /admin/integrations](admin-support-audit-settings.md#get-admin-integrations), [GET /work/tasks/{taskId}/files](work.md#get-work-tasks-taskid-files), [GET /work/transcripts/{transcriptId}/speakers](work.md#get-work-transcripts-transcriptid-speakers).
+**Lookup lists, unpaginated.** A few short lists return every item at once as `{ "results": [...] }`, with no page, page_size, count, next or previous (`paginated: false` in api-reference.json): [GET /public/payment-methods](public.md#get-public-payment-methods), [GET /public/pricing](public.md#get-public-pricing), [GET /public/stats](public.md#get-public-stats), [GET /public/status-labels](public.md#get-public-status-labels), [GET /projects/{projectId}/quotes](client.md#get-projects-projectid-quotes), [GET /projects/{projectId}/timeline](client.md#get-projects-projectid-timeline), [GET /admin/requests/{requestId}/deliverables](admin-requests-projects-quotes.md#get-admin-requests-requestid-deliverables), [GET /admin/requests/{requestId}/history](admin-requests-projects-quotes.md#get-admin-requests-requestid-history), [GET /admin/requests/{requestId}/revisions](admin-requests-projects-quotes.md#get-admin-requests-requestid-revisions), [GET /admin/permissions](admin-clients-users-linguists.md#get-admin-permissions), [GET /admin/languages](admin-finance-pricing.md#get-admin-languages), [GET /admin/price-modifiers](admin-finance-pricing.md#get-admin-price-modifiers), [GET /admin/services](admin-finance-pricing.md#get-admin-services), [GET /admin/turnaround-options](admin-finance-pricing.md#get-admin-turnaround-options), [GET /admin/integrations](admin-support-audit-settings.md#get-admin-integrations), [GET /work/tasks/{taskId}/files](work.md#get-work-tasks-taskid-files), [GET /work/transcripts/{transcriptId}/speakers](work.md#get-work-transcripts-transcriptid-speakers).
 
 Messages use a cursor instead: `GET /conversations/{conversationId}/messages?limit=30` returns `{ "next_cursor": "…" | null, "results": [...] }` with the newest page first (oldest to newest inside the page). Pass `before=<next_cursor>` to load older messages; `null` means there are no more.
 
@@ -165,7 +165,7 @@ Every error has the same shape and an HTTP status that matches it:
 - `request_id` identifies the request in the server logs: show it on unexpected errors.
 - **413** comes as `PAYLOAD_TOO_LARGE` (JSON body) or `FILE_TOO_LARGE` (file; `details` gives the limit). **429** comes as `RATE_LIMITED` with the headers below.
 
-### All error codes (182), by HTTP status
+### All error codes (187), by HTTP status
 
 Found in the code. "Where" is the module or middleware that raises it; each endpoint lists the codes it was seen returning in the tests plus those its middleware can return.
 
@@ -203,15 +203,17 @@ Found in the code. "Where" is the module or middleware that raises it; each endp
 | 403 | `REAUTH_REQUIRED` | Your current password is incorrect | me, middleware | Ask for the current password and repeat the request with current_password in the body. |
 | 403 | `ROLE_LOCKED` | The Super Admin role's permissions cannot be changed | admin/roles | Hide or disable the action and show the message. |
 | 403 | `SUPER_ADMIN_REQUIRED` | Only a Super Admin can assign the Super Admin or Admin role | admin/users | Hide or disable the action and show the message. |
-| 404 | `NOT_FOUND` | Route … … not found | admin/audit, admin/clients, admin/cms, admin/deliverables and 31 more | Show a not-found state; the record does not exist or is not visible to this user. |
+| 404 | `NOT_FOUND` | Route … … not found | admin/audit, admin/clients, admin/cms, admin/deliverables and 32 more | Show a not-found state; the record does not exist or is not visible to this user. |
 | 409 | `ACCOUNT_EXISTS` | An account with this email address or phone number already exists | admin/clients, admin/users | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `ARTIST_INACTIVE` | This voice artist is deactivated; reactivate them first | admin/voice-artists | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `ASSIGNEE_NOT_ELIGIBLE` | - | admin/tasks | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `CLIENT_NOT_ACTIVE` | The matching client account is not active | admin/support | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `CONFLICT` | The draft was changed by someone else; reload and try again | admin/deliverables, admin/finance, admin/roles, admin/support and 7 more | Reload the record and show the message; the action no longer fits its state. |
 | 409 | `CONTACT_MATCHES_TWO_USERS` | The email and the phone belong to different accounts; link the enquiry by hand | admin/support | Reload the record and show the message; the action does not fit the current state. |
+| 409 | `DECLINE_WINDOW_PASSED` | A revision request can be declined within … hours | admin/revisions | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `DELIVERABLE_ALREADY_APPROVED` | This deliverable was already answered | deliverables | Reload the record and show the message; the action does not fit the current state. |
-| 409 | `DELIVERABLE_NOT_CURRENT` | A newer version replaced this deliverable | deliverables | Reload the record and show the message; the action does not fit the current state. |
+| 409 | `DELIVERABLE_NOT_CURRENT` | The deliverable of this revision is no longer the delivered version | admin/revisions, deliverables | Reload the record and show the message; the action does not fit the current state. |
+| 409 | `DELIVERABLE_NOT_DRAFT` | Only a draft can be deleted; a delivered version stays (a newer version replaces it) | admin/deliverables | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `DUPLICATE_PAYMENT_REFERENCE` | Reference … was already recorded | admin/finance | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `DURATION_UNKNOWN` | The length of the sample could not be measured, so it cannot be public. Upload it with is_public false, or try again later | admin/voice-artists | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `ENQUIRY_ALREADY_CONVERTED` | This enquiry was already converted | admin/support | Reload the record and show the message; the action does not fit the current state. |
@@ -221,7 +223,7 @@ Found in the code. "Where" is the module or middleware that raises it; each endp
 | 409 | `FIELD_LOCKED` | Only the description and contact preference can change after submission | projects | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `FILE_INFECTED` | This file failed the virus check and cannot be downloaded | deliverables, files | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `FILE_LOCKED` | Files can only be removed while the project is a draft | files | Reload the record and show the message; the action does not fit the current state. |
-| 409 | `FILE_NOT_READY` | The deliverable file is not ready to send | admin/deliverables, deliverables, files, work | Reload the record and show the message; the action does not fit the current state. |
+| 409 | `FILE_NOT_READY` | The deliverable file is not available | admin/deliverables, deliverables, files, work | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `IDEMPOTENCY_REQUEST_IN_PROGRESS` | A request with this Idempotency-Key is still being processed; try again shortly | services/idempotency.service | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `INVALID_STATUS_TRANSITION` | Only a draft or approved deliverable can be published (this one is …) | admin/deliverables, admin/projects, admin/requests, admin/tasks and 4 more | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `INVOICE_NOT_PAYABLE` | A … invoice cannot take payments | admin/finance, payments | Reload the record and show the message; the action does not fit the current state. |
@@ -231,6 +233,7 @@ Found in the code. "Where" is the module or middleware that raises it; each endp
 | 409 | `LINGUIST_UNAVAILABLE` | This linguist is set to "away" | admin/tasks | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `MODIFIER_CODE_EXISTS` | A modifier "…" already exists | admin/pricing | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `NDA_REQUIRED` | The project is confidential and this linguist has not signed an NDA | admin/tasks | Reload the record and show the message; the action does not fit the current state. |
+| 409 | `NO_DRAFTS` | This request has no draft deliverables to publish | admin/deliverables | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `NO_EMAIL` | Your account has no email address to test with | admin/settings | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `NO_LANGUAGE` | This order has no language set | work | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `NO_PHONE` | Your account has no phone number to test with | admin/settings | Reload the record and show the message; the action does not fit the current state. |
@@ -241,6 +244,7 @@ Found in the code. "Where" is the module or middleware that raises it; each endp
 | 409 | `NOT_READY_TO_DELIVER` | The intake check and quality review must be approved before delivery | admin/deliverables | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `PAYMENT_NOT_MANUAL` | Only bank transfers are confirmed by staff; the provider confirms this payment | admin/finance | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `PAYMENT_NOT_OPEN` | This payment is …; it cannot be … | admin/finance | Reload the record and show the message; the action does not fit the current state. |
+| 409 | `PAYMENT_REQUIRED` | The invoice must be paid before the work is delivered | admin/deliverables | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `PRICE_NOT_EDITABLE` | The price cannot change while the request is "…" | admin/requests | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `PRICE_RULE_OVERLAP` | An active rule for the same service, languages and currency covers these dates | admin/pricing | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `PROJECT_LOCKED` | This project can no longer be changed | projects, quotes | Reload the record and show the message; the action does not fit the current state. |
@@ -260,8 +264,10 @@ Found in the code. "Where" is the module or middleware that raises it; each endp
 | 409 | `REQUEST_NOT_ACTIVE` | Deliverables cannot be made for this request now | admin/deliverables, work | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `REQUEST_NOT_DELIVERED` | This request is not waiting for your approval | deliverables | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `REQUEST_NOT_READY_FOR_TASKS` | Tasks cannot be created while the request is "…" | admin/tasks | Reload the record and show the message; the action does not fit the current state. |
+| 409 | `REVISION_ALREADY_DECIDED` | This revision request was already answered | admin/revisions | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `REVISION_CLOSED` | This revision request is closed | deliverables | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `REVISION_LIMIT_REACHED` | At most … open revision requests per deliverable | deliverables | Reload the record and show the message; the action does not fit the current state. |
+| 409 | `REVISION_WORK_STARTED` | The work on this revision has started; it can no longer be declined | admin/revisions | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `ROLE_IN_USE` | This role is assigned to users; remove it from them first | admin/roles | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `ROLE_NOT_APPLICABLE` | These roles are not for … accounts | admin/users | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `SKIP_NOT_ALLOWED` | - | admin/tasks | Reload the record and show the message; the action does not fit the current state. |
@@ -277,7 +283,6 @@ Found in the code. "Where" is the module or middleware that raises it; each endp
 | 409 | `TASK_CLOSED` | The task is "…" | admin/tasks | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `TASK_NOT_ASSIGNED` | The task is not assigned; use assign | admin/tasks | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `TASK_NOT_EDITABLE` | The task cannot be edited while it is "…" | admin/tasks, work | Reload the record and show the message; the action does not fit the current state. |
-| 409 | `TASK_NOT_READY` | Earlier steps of this order must be approved before you can start | work | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `TASKS_EXIST` | This request already has tasks | admin/tasks | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `TERMS_VERSION_OUTDATED` | The terms have changed. Please read and accept the current version. | auth | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `TICKET_CLOSED` | This ticket is closed; the client can open a new one | admin/support, messaging, support | Reload the record and show the message; the action does not fit the current state. |
@@ -295,7 +300,7 @@ Found in the code. "Where" is the module or middleware that raises it; each endp
 | 409 | `VERSION_NOT_OPEN` | Version … in … is already past draft | admin/deliverables | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `WORK_NOT_FOUND` | No transcript or subtitles were saved for this task | admin/tasks | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `WORK_NOT_SUBMITTED` | - | admin/tasks | Reload the record and show the message; the action does not fit the current state. |
-| 413 | `CONTENT_TOO_LARGE_FOR_PREVIEW` | This file is too large to preview; download it instead | deliverables | Tell the user the content is too large. |
+| 413 | `CONTENT_TOO_LARGE_FOR_PREVIEW` | This file is too large to preview; download it instead | admin/deliverables, deliverables | Tell the user the content is too large. |
 | 413 | `FILE_TOO_LARGE` | The file is too large | dev-storage, middleware, services/file-rules.service | Tell the user the file is too large (details carry the limit). |
 | 413 | `PAYLOAD_TOO_LARGE` | The request body is too large | middleware | Tell the user the content is too large. |
 | 415 | `FILE_CONTENT_MISMATCH` | The file content is not a real .… file | admin/cms, admin/voice-artists | Show the message. |
@@ -432,10 +437,6 @@ Response (recorded):
     {
       "part_number": 1,
       "etag": "\"\""
-    },
-    {
-      "part_number": 2,
-      "etag": "\"\""
     }
   ]
 }
@@ -566,6 +567,7 @@ On hold: staff can put any status from submitted to quality_review on hold and r
 | `delivered` | `revision_requested` | client, staff, system |
 | `revision_requested` | `in_progress` | staff, system |
 | `revision_requested` | `cancelled` | staff |
+| `revision_requested` | `delivered` | staff |
 
 ### Task (6 values)
 `queued`, `in_progress`, `submitted`, `returned`, `approved`, `cancelled`

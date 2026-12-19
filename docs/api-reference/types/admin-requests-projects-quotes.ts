@@ -11,8 +11,8 @@ export type AdminGetDashboardResponse = {
   /** values seen: all, own */
   scope: string;
   projects_by_status: {
-    quote_sent: number;
     submitted: number;
+    quote_sent: number;
     draft?: number;
     cancelled?: number;
     queued?: number;
@@ -20,8 +20,8 @@ export type AdminGetDashboardResponse = {
     on_hold?: number;
     completed?: number;
     in_progress?: number;
-    awaiting_payment?: number;
     delivered?: number;
+    awaiting_payment?: number;
   };
   requests_by_status: {
     quote_sent: number;
@@ -33,8 +33,8 @@ export type AdminGetDashboardResponse = {
     on_hold?: number;
     completed?: number;
     in_progress?: number;
-    awaiting_payment?: number;
     delivered?: number;
+    awaiting_payment?: number;
   };
   submissions: {
     today: number;
@@ -79,7 +79,7 @@ export type AdminListDashboardAlertsResponse = {
       /** format: uuid */
       id: string;
       reference: string;
-      /** values seen: queued, submitted */
+      /** values seen: submitted */
       status: string;
       /** values seen: normal */
       priority: string;
@@ -99,7 +99,7 @@ export type AdminListDashboardAlertsResponse = {
       /** format: uuid */
       id: string;
       reference: string;
-      /** values seen: queued, submitted */
+      /** values seen: submitted */
       status: string;
       /** values seen: normal */
       priority: string;
@@ -119,9 +119,9 @@ export type AdminListDashboardAlertsResponse = {
       /** format: uuid */
       id: string;
       reference: string;
-      /** values seen: awaiting_payment, queued, quote_sent, revision_requested, submitted */
+      /** values seen: awaiting_payment, in_progress, queued, quote_sent, submitted */
       status: string;
-      /** values seen: normal */
+      /** values seen: normal, urgent */
       priority: string;
       due_at: null | string;
       project: {
@@ -224,12 +224,59 @@ export type AdminGetDashboardWorkloadResponse = {
 };
 
 /**
+ * Response of GET /api/v1/admin/deliverables/{deliverableId}/content.
+ * @remarks Inferred from recorded responses (fields seen in tests).
+ */
+export type AdminGetDeliverableContentResponse = {
+  /** values seen: file, subtitles */
+  type: string;
+  /** format: uuid */
+  deliverable_id: string;
+  /** values seen: draft */
+  status: string;
+  version: number;
+  /** values seen: pdf, srt */
+  format: string;
+  /** format: uuid */
+  file_id: string;
+  file_name: string;
+  size_bytes: number;
+  /** values seen: application/pdf, application/x-subrip */
+  mime_type: string;
+  source: {
+    /** format: uuid */
+    id: string;
+    /** values seen: subtitles, upload */
+    type: string;
+    version?: number;
+  };
+  cues?: {
+    index: number;
+    start_ms: number;
+    end_ms: number;
+    text: string;
+  }[];
+  link?: null | {
+    /** format: uri */
+    url: string;
+    disposition: string;
+    expires_in: number;
+    /** format: date-time */
+    expires_at: string;
+  };
+  hint?: string;
+};
+
+/**
  * Request body of POST /api/v1/admin/deliverables/{deliverableId}/publish.
  */
 export type AdminPublishDeliverableRequest = {
   override?: true;
+  payment_override?: true;
   /** min length 1; max length 1000 */
   reason?: string;
+  /** min length 1; max length 2000 */
+  message?: string;
 };
 
 /**
@@ -277,6 +324,7 @@ export type AdminPublishDeliverableResponse = {
     id: string;
     full_name: string;
   };
+  delivery_message: null | string;
   /** format: date-time */
   delivered_at: string;
   client_approved_at: null;
@@ -1366,7 +1414,7 @@ export type AdminListRequestsItem = {
   /** format: uuid */
   id: string;
   reference: string;
-  /** values seen: awaiting_payment, in_progress, queued, quote_sent, submitted */
+  /** values seen: awaiting_payment, delivered, in_progress, queued, quote_sent, submitted */
   status: string;
   /** values seen: normal, urgent */
   priority: string;
@@ -1394,7 +1442,7 @@ export type AdminListRequestsItem = {
     id: string;
     reference: string;
     title: string;
-    /** values seen: completed, draft, in_progress, queued, quote_sent, submitted */
+    /** values seen: awaiting_payment, draft, in_progress, queued, quote_sent, submitted */
     status: string;
   };
   client: {
@@ -1445,7 +1493,7 @@ export type AdminGetRequestResponse = {
   /** format: uuid */
   id: string;
   reference: string;
-  /** values seen: submitted */
+  /** values seen: completed, delivered, submitted */
   status: string;
   /** values seen: normal */
   priority: string;
@@ -1455,9 +1503,9 @@ export type AdminGetRequestResponse = {
     name: string;
   };
   source_language: string;
-  target_language: null;
+  target_language: null | string;
   quantity: string;
-  /** values seen: audio_minute */
+  /** values seen: audio_minute, video_minute */
   unit: string;
   /** format: decimal */
   unit_price: string;
@@ -1475,7 +1523,7 @@ export type AdminGetRequestResponse = {
     title: string;
     description: null;
     purpose: null;
-    /** values seen: submitted */
+    /** values seen: completed, delivered, submitted */
     status: string;
     deadline_at: null;
     is_confidential: boolean;
@@ -1506,7 +1554,7 @@ export type AdminGetRequestResponse = {
     /** values seen: audio/mpeg */
     mime_type: string;
     size_bytes: number;
-    duration_seconds: null;
+    duration_seconds: null | number;
     /** values seen: complete */
     upload_status: string;
     /** values seen: clean */
@@ -1524,16 +1572,74 @@ export type AdminGetRequestResponse = {
   updated_at: string;
   /** Free-form JSON */
   options: unknown;
-  turnaround: {
+  turnaround: null | {
     code: string;
     name: string;
   };
   client_notes: null;
-  tasks: unknown[];
+  tasks: Array<{
+    /** format: uuid */
+    id: string;
+    reference: string;
+    /** values seen: deliver, intake_check, proofread, qa_review, subtitle_timing, transcribe */
+    task_type: string;
+    sequence: number;
+    /** values seen: approved, queued */
+    status: string;
+    due_at: null;
+    assignee: null | {
+      /** format: uuid */
+      id: string;
+      full_name: string;
+    };
+  }>;
   quotes: unknown[];
   invoices: unknown[];
-  history: unknown[];
+  history: {
+    id: number;
+    /** values seen: delivered, in_progress, quality_review, queued, revision_requested */
+    from_status: string;
+    /** values seen: completed, delivered, in_progress, quality_review, revision_requested */
+    to_status: string;
+    reason: string;
+    /** format: date-time */
+    changed_at: string;
+    changed_by: {
+      /** format: uuid */
+      id: string;
+      full_name: string;
+    };
+  }[];
   notes_count: number;
+  transcripts: unknown[];
+  subtitle_tracks: {
+    /** format: uuid */
+    id: string;
+    version: number;
+    /** values seen: final */
+    status: string;
+    /** values seen: subtitles */
+    track_type: string;
+    /** values seen: srt */
+    format: string;
+    cue_count: number;
+    language: {
+      code: string;
+      name: string;
+    };
+    /** format: date-time */
+    updated_at: string;
+  }[];
+  approval: null | {
+    /** format: date-time */
+    approved_at: string;
+    automatic: boolean;
+    approved_by: {
+      /** format: uuid */
+      id: string;
+      full_name: string;
+    };
+  };
 };
 
 /**
@@ -1794,6 +1900,7 @@ export type AdminListRequestDeliverablesResponse = {
       id: string;
       full_name: string;
     };
+    delivery_message: null;
     delivered_at: null;
     client_approved_at: null;
     auto_complete_at: null;
@@ -1856,6 +1963,7 @@ export type AdminCreateRequestDeliverableResponse = {
     id: string;
     full_name: string;
   };
+  delivery_message: null;
   delivered_at: null;
   client_approved_at: null;
   auto_complete_at: null;
@@ -1863,6 +1971,78 @@ export type AdminCreateRequestDeliverableResponse = {
   created_at: string;
   /** format: date-time */
   updated_at: string;
+};
+
+/**
+ * Request body of POST /api/v1/admin/requests/{requestId}/deliverables/publish-all.
+ */
+export type AdminPublishAllRequestDeliverableRequest = {
+  override?: true;
+  payment_override?: true;
+  /** min length 1; max length 1000 */
+  reason?: string;
+  /** min length 1; max length 2000 */
+  message?: string;
+};
+
+/**
+ * Response of POST /api/v1/admin/requests/{requestId}/deliverables/publish-all.
+ * @remarks Inferred from recorded responses (fields seen in tests).
+ */
+export type AdminPublishAllRequestDeliverableResponse = {
+  count: number;
+  results: {
+    /** format: uuid */
+    id: string;
+    service_request: {
+      /** format: uuid */
+      id: string;
+      reference: string;
+      /** values seen: delivered */
+      status: string;
+    };
+    project: {
+      /** format: uuid */
+      id: string;
+      reference: string;
+    };
+    version: number;
+    /** values seen: srt, vtt */
+    format: string;
+    /** values seen: delivered */
+    status: string;
+    source: {
+      /** format: uuid */
+      id: string;
+      /** values seen: subtitles */
+      type: string;
+      version: number;
+    };
+    notes: null;
+    file: {
+      /** format: uuid */
+      id: string;
+      name: string;
+      size_bytes: number;
+      /** values seen: application/x-subrip, text/vtt */
+      mime_type: string;
+    };
+    created_by: {
+      /** format: uuid */
+      id: string;
+      full_name: string;
+    };
+    delivery_message: string;
+    /** format: date-time */
+    delivered_at: string;
+    client_approved_at: null;
+    /** format: date-time */
+    auto_complete_at: string;
+    /** format: date-time */
+    created_at: string;
+    /** format: date-time */
+    updated_at: string;
+  }[];
 };
 
 /**
@@ -2039,6 +2219,101 @@ export type AdminHoldRequestResponse = {
   created_at: string;
   /** format: date-time */
   updated_at: string;
+};
+
+/**
+ * Response of GET /api/v1/admin/requests/{requestId}/revisions.
+ * @remarks Inferred from recorded responses (fields seen in tests).
+ */
+export type AdminListRequestRevisionsResponse = {
+  results: Array<{
+    /** format: uuid */
+    id: string;
+    round: number;
+    /** values seen: open */
+    status: string;
+    /** values seen: error */
+    reason_type: string;
+    summary: string;
+    is_billable: boolean;
+    requested_by: {
+      /** format: uuid */
+      id: string;
+      full_name: string;
+      /** format: email */
+      email: string;
+    };
+    comment_count: number;
+    /** format: date-time */
+    created_at: string;
+    /** format: date-time */
+    updated_at: string;
+    resolved_at: null;
+    resolved_by: null;
+    decision: null;
+    deliverable: {
+      /** format: uuid */
+      id: string;
+      version: number;
+      /** values seen: srt */
+      format: string;
+      /** values seen: delivered */
+      status: string;
+      /** format: date-time */
+      delivered_at: string;
+      /** format: date-time */
+      auto_complete_at: string;
+      file: {
+        /** format: uuid */
+        id: string;
+        name: string;
+        /** values seen: application/x-subrip */
+        mime_type: string;
+        size_bytes: number;
+      };
+    };
+    service_request: {
+      /** format: uuid */
+      id: string;
+      reference: string;
+      /** values seen: revision_requested */
+      status: string;
+    };
+    project: {
+      /** format: uuid */
+      id: string;
+      reference: string;
+      title: string;
+    };
+    tasks_reopened: Array<{
+      /** format: uuid */
+      id: string;
+      reference: string;
+      /** values seen: deliver, qa_review, subtitle_timing */
+      task_type: string;
+      /** values seen: queued, returned */
+      status: string;
+      assignee: null | {
+        /** format: uuid */
+        id: string;
+        full_name: string;
+      };
+      reopened_from: string;
+    }>;
+    limits: {
+      open_revision_limit: number;
+      open_revisions: number;
+      open_revisions_left: number;
+      free_window_days: number;
+      /** format: date-time */
+      free_window_ends_at: string;
+      within_free_window: boolean;
+      decline_window_hours: number;
+      /** format: date-time */
+      decline_until: string;
+      can_decline: boolean;
+    };
+  }>;
 };
 
 /**

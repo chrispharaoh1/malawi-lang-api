@@ -19,8 +19,9 @@ export const MIN_GAP_MS = 80;
 
 /**
  * Defaults of the automatic checks shown to reviewers (GET /admin/tasks/{id}/work); each can be
- * changed with the setting quality.checks.<name>. The editor's own checks use the constants
- * above.
+ * changed with the setting quality.checks.<name>. The editor's checks (cue warnings, POST
+ * .../check and submit) use the same settings since Prompt B6; the duration limits and the
+ * reading-speed warning (20) stay constants.
  */
 export const QUALITY_CHECK_DEFAULTS = {
   max_cps: READING_SPEED_MAX_CPS,

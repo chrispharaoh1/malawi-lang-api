@@ -234,6 +234,42 @@ export const adminRequestsRepository = {
     });
   },
 
+  /** Every transcript version of the request (newest first): ids for making deliverables. */
+  transcripts(requestId: string) {
+    return prisma.transcripts.findMany({
+      where: { service_request_id: requestId },
+      orderBy: [{ version: 'desc' }, { created_at: 'desc' }],
+      select: {
+        id: true,
+        file_id: true,
+        version: true,
+        status: true,
+        style: true,
+        word_count: true,
+        updated_at: true,
+        languages: { select: { code: true, name: true } },
+      },
+    });
+  },
+
+  /** Every subtitle track version of the request (newest first). */
+  subtitleTracks(requestId: string) {
+    return prisma.subtitle_tracks.findMany({
+      where: { service_request_id: requestId },
+      orderBy: [{ version: 'desc' }, { created_at: 'desc' }],
+      select: {
+        id: true,
+        version: true,
+        status: true,
+        track_type: true,
+        format: true,
+        updated_at: true,
+        languages: { select: { code: true, name: true } },
+        _count: { select: { subtitle_cues: true } },
+      },
+    });
+  },
+
   /** Status history, oldest first, with the name of who made each change. */
   statusHistory(entityType: string, entityId: string) {
     return prisma.status_history.findMany({

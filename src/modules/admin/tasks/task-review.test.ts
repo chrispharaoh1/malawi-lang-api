@@ -179,6 +179,50 @@ describe('GET /admin/tasks/{taskId}/work (staff read of submitted work)', () => 
   });
 });
 
+describe('reading the last submission while the linguist reworks it', () => {
+  it('answers the snapshot with editing_in_progress, never the work in progress', async () => {
+    const order = await submittedTranscript();
+    const submitted = await adminGet(reviewer, `/tasks/${order.taskId}/work`);
+    expect(submitted.body).toMatchObject({ round: 1, editing_in_progress: false });
+    const [first] = rowsOf<Segment>(submitted.body.segments);
+    await adminPost(reviewer, `/tasks/${order.taskId}/status`, {
+      to: 'returned',
+      reason: 'Fix the greeting',
+      comments: [{ target_type: 'segment', target_id: first.id, text: 'Spelling' }],
+    });
+    const returned = await adminGet(reviewer, `/tasks/${order.taskId}/work`);
+    expect(returned.status, JSON.stringify(returned.body)).toBe(200);
+    expect(returned.body.editing_in_progress).toBe(true);
+
+    // The linguist starts again and edits: the reviewer still sees the submitted text.
+    expect((await workPost(linguist, `/tasks/${order.taskId}/start`)).status).toBe(200);
+    const t = await openTranscript(linguist, order.taskId);
+    const edited = await workPut(linguist, `/transcripts/${order.transcriptId}/segments`, {
+      base_version: t.transcript.base_version,
+      segments: t.segments.map((s, i) =>
+        i === 0
+          ? { id: s.id, start_ms: s.start_ms, end_ms: s.end_ms, text: 'Moni nonse, edited' }
+          : { id: s.id, start_ms: s.start_ms, end_ms: s.end_ms, text: s.text },
+      ),
+    });
+    expect(edited.status, JSON.stringify(edited.body)).toBe(200);
+    // The segment kept its id, so the line comment still points at it.
+    expect(edited.body.segments[0].id).toBe(first.id);
+    const reworking = await adminGet(reviewer, `/tasks/${order.taskId}/work`);
+    expect(reworking.status, JSON.stringify(reworking.body)).toBe(200);
+    expect(reworking.body).toMatchObject({
+      round: 1,
+      editing_in_progress: true,
+      task: { status: 'in_progress' },
+    });
+    expect(rowsOf<Segment>(reworking.body.segments)[0]).toMatchObject({
+      id: first.id,
+      text: 'Moni nonse',
+    });
+    expect(reworking.body.reviews).toHaveLength(1);
+  });
+});
+
 describe('review decisions', () => {
   it('quality:review returns with line comments; the linguist sees them without the reviewer; a resubmission is round 2', async () => {
     const order = await submittedTranscript();
@@ -240,7 +284,13 @@ describe('review decisions', () => {
     const record = await prisma.quality_reviews.findFirstOrThrow({
       where: { task_id: order.taskId },
     });
-    expect(record).toMatchObject({ decision: 'returned', reviewer_id: reviewer.id });
+    // round and line_comments columns (Prompt B6), and the JSON in comments as before.
+    expect(record).toMatchObject({
+      decision: 'returned',
+      reviewer_id: reviewer.id,
+      round: 1,
+      line_comments: comments,
+    });
     expect(JSON.parse(record.comments!)).toEqual({
       format: 'review.v1',
       round: 1,

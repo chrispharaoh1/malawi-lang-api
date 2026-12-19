@@ -126,6 +126,9 @@ export const TRANSITIONS: Record<StatusEntity, readonly Transition[]> = {
     { from: 'delivered', to: 'revision_requested', actors: ALL_ACTORS },
     { from: 'revision_requested', to: 'in_progress', actors: STAFF_SYSTEM },
     { from: 'revision_requested', to: 'cancelled', actors: STAFF },
+    // Staff decline a revision request (POST /admin/revisions/{id}/decision): back to the
+    // delivered state the client was answering.
+    { from: 'revision_requested', to: 'delivered', actors: STAFF },
   ],
 };
 

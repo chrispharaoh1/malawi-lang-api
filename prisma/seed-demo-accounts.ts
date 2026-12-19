@@ -21,6 +21,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { generateToken, hashPassword } from '../src/common/crypto.js';
 import { storage, storageKeys } from '../src/lib/storage.js';
+import { backfillDeliveredFiles, seedDeliveryDemo } from './seed-demo-delivery.js';
 import { seedReviewDemo } from './seed-demo-review.js';
 
 type Db = PrismaClient;
@@ -67,7 +68,7 @@ export function silentWav(seconds = 2): Buffer {
 const sha256 = (b: Buffer) => createHash('sha256').update(b).digest('hex');
 
 /** Stores a small object and its files row. */
-async function storedFile(
+export async function storedFile(
   db: Db,
   input: {
     projectId: string | null;
@@ -626,6 +627,18 @@ export async function seedDemoAccounts(
       languages,
     }),
   );
+  // Delivery: ready to deliver, waiting, revision requested, approved (prisma/seed-demo-delivery.ts).
+  results.push(
+    await seedDeliveryDemo(db, {
+      clientId: ids.get('client')!,
+      officerId: ids.get('officer')!,
+      transcriberId: ids.get('transcriber')!,
+      services,
+      languages,
+    }),
+  );
+  // Every delivered request of a demo client has a delivered file (REQ-0021 and the like).
+  results.push(await backfillDeliveredFiles(db, [ids.get('client')!, ids.get('orgclient')!]));
   results.push(await seedClientNotifications(db, ids.get('client')!));
   return results;
 }

@@ -15,6 +15,8 @@ const reviewSelect = {
   task_id: true,
   decision: true,
   comments: true,
+  round: true,
+  line_comments: true,
   reviewed_at: true,
   users: { select: { id: true, full_name: true } },
 } satisfies Prisma.quality_reviewsSelect;
@@ -92,7 +94,14 @@ export const taskReviewRepository = {
 
   createReview(
     tx: Tx,
-    data: { taskId: string; reviewerId: string; decision: string; comments: string },
+    data: {
+      taskId: string;
+      reviewerId: string;
+      decision: string;
+      comments: string;
+      round: number;
+      lineComments: Prisma.InputJsonValue;
+    },
   ) {
     const now = new Date();
     return tx.quality_reviews.create({
@@ -101,6 +110,8 @@ export const taskReviewRepository = {
         reviewer_id: data.reviewerId,
         decision: data.decision,
         comments: data.comments,
+        round: data.round,
+        line_comments: data.lineComments,
         reviewed_at: now,
         created_at: now,
         updated_at: now,

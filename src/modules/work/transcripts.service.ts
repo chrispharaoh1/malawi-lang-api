@@ -320,7 +320,11 @@ export const transcriptsService = {
         saved: {
           updated: kept.filter((w) => w.changed).length,
           inserted: added.length,
-          deleted,
+          deleted: deleted.length,
+          // Segments sent back with their id keep it (review line comments point at them);
+          // new segments get new ids, listed with the ids of the segments removed.
+          inserted_ids: added.map((w) => w.id),
+          removed_ids: deleted,
         },
       };
     });

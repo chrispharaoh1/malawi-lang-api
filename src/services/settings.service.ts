@@ -197,6 +197,23 @@ export const settingsService = {
    * Whether linguist tasks wait for unfinished earlier staff steps (intake check, quality
    * review), from "tasks.wait_for_staff_steps" (default true).
    */
+  /** delivery.require_payment: publishing waits for unpaid invoices (default true). */
+  async deliveryRequiresPayment(): Promise<boolean> {
+    return (await cachedValue('delivery.require_payment')) !== false;
+  },
+
+  /** revisions.decline_window_hours: how long staff may decline a revision (default 72). */
+  async revisionDeclineWindowHours(): Promise<number> {
+    const value = Number(await cachedValue('revisions.decline_window_hours'));
+    return Number.isInteger(value) && value >= 1 && value <= 1440 ? value : 72;
+  },
+
+  /** revisions.free_window_days: free correction window after delivery (default 7). */
+  async revisionFreeWindowDays(): Promise<number> {
+    const value = Number(await cachedValue('revisions.free_window_days'));
+    return Number.isInteger(value) && value >= 0 && value <= 365 ? value : 7;
+  },
+
   async waitForStaffSteps(): Promise<boolean> {
     return (await cachedValue('tasks.wait_for_staff_steps')) !== false;
   },

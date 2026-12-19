@@ -3,8 +3,10 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { seedNotificationTemplates } from '../../prisma/notification-templates.js';
 import { uniquePhone } from '../../tests/helpers/auth.js';
 import { quotedProject } from '../../tests/helpers/billing.js';
+import { linguistWith } from '../../tests/helpers/linguists.js';
 import { newClient, pricedService, type Client } from '../../tests/helpers/projects.js';
 import { createCustomRole, createUserWithRoles } from '../../tests/helpers/staff.js';
+import { workOrder } from '../../tests/helpers/work.js';
 import { sendEmail } from '../jobs/processors/send-email.js';
 import { sendSms } from '../jobs/processors/send-sms.js';
 import { clearTestJobs, testJobs, type DeliveryJobData } from '../jobs/queues.js';
@@ -379,5 +381,36 @@ describe('failures never break the request', () => {
         where: { user_id: staff.id, event_type: 'project_submitted_staff', entity_id: projectId },
       }),
     ).not.toBeNull();
+  });
+});
+
+describe('links match the website routes (Prompt B6)', () => {
+  it('task_assigned and task_overdue send linguists to /work/tasks/{id}', async () => {
+    const linguist = await linguistWith([{ service: 'transcription', language: 'ny' }]);
+    const client = await newClient();
+    const order = await workOrder(client.id, linguist.id, {
+      dueAt: new Date(Date.now() - 3_600_000),
+    });
+    notificationService.notifyTaskAssigned({
+      taskId: order.taskId,
+      assigneeId: linguist.id,
+      assignedById: linguist.id,
+    });
+    await notificationService.notifyTaskOverdue({
+      taskId: order.taskId,
+      assigneeId: linguist.id,
+      assignedById: null,
+    });
+    await notificationsSettled();
+    const rows = await prisma.notifications.findMany({
+      where: { user_id: linguist.id, entity_id: order.taskId },
+      select: { event_type: true, data: true },
+    });
+    expect(rows.map((r) => r.event_type).sort()).toEqual(['task_assigned', 'task_overdue']);
+    for (const row of rows) {
+      const link = (row.data as { task_link: string }).task_link;
+      expect(link).toMatch(new RegExp(`/work/tasks/${order.taskId}$`));
+      expect(link).not.toContain('/workspace/');
+    }
   });
 });

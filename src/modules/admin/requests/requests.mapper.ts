@@ -54,7 +54,24 @@ type Extra = {
   history: Awaited<ReturnType<typeof adminRequestsRepository.statusHistory>>;
   tags: Tag[];
   notesCount: number;
+  transcripts?: Awaited<ReturnType<typeof adminRequestsRepository.transcripts>>;
+  tracks?: Awaited<ReturnType<typeof adminRequestsRepository.subtitleTracks>>;
 };
+
+/**
+ * Who approved the delivered work: the last change of the request to completed. A change made
+ * by a person is a client approval (approved_by them); one without a person is the automatic
+ * approval after the review window (approved_by null). Null when not approved.
+ */
+export function toApproval(history: Extra['history']) {
+  const done = [...history].reverse().find((h) => h.to_status === 'completed');
+  if (!done) return null;
+  return {
+    approved_at: done.changed_at,
+    automatic: done.users === null,
+    approved_by: done.users,
+  };
+}
 
 export function toHistoryEntry(row: Extra['history'][number]) {
   return {
@@ -151,5 +168,26 @@ export function toAdminRequestDetail(row: AdminRequestDetailRow, extra: Extra) {
     invoices: extra.invoices.map(toInvoiceSummary),
     history: extra.history.map(toHistoryEntry),
     notes_count: extra.notesCount,
+    transcripts: (extra.transcripts ?? []).map((t) => ({
+      id: t.id,
+      file_id: t.file_id,
+      version: t.version,
+      status: t.status,
+      style: t.style,
+      word_count: t.word_count,
+      language: t.languages,
+      updated_at: t.updated_at,
+    })),
+    subtitle_tracks: (extra.tracks ?? []).map((t) => ({
+      id: t.id,
+      version: t.version,
+      status: t.status,
+      track_type: t.track_type,
+      format: t.format,
+      cue_count: t._count.subtitle_cues,
+      language: t.languages,
+      updated_at: t.updated_at,
+    })),
+    approval: toApproval(extra.history),
   };
 }

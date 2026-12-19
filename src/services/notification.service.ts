@@ -507,7 +507,7 @@ export const notificationService = {
           provider: input.provider,
           expected_amount: input.expected,
           reported_amount: input.reported,
-          payment_link: appLink(`/admin/payments/${payment.id}`),
+          payment_link: appLink(`/admin/finance/payments/${payment.id}`),
         },
         entity: { type: 'payment', id: payment.id },
       });
@@ -541,7 +541,7 @@ export const notificationService = {
       data: {
         ...data,
         task_link: appLink(
-          assigneeType === 'linguist' ? `/workspace/tasks/${task.id}` : `/admin/tasks/${task.id}`,
+          assigneeType === 'linguist' ? `/work/tasks/${task.id}` : `/admin/tasks/${task.id}`,
         ),
       },
       entity,
@@ -570,7 +570,7 @@ export const notificationService = {
           amount: formatMoney(payment.amount),
           currency: payment.currency,
           reason: payment.failure_reason ?? 'The payment was not completed',
-          invoice_link: appLink(`/invoices/${payment.invoices.id}`),
+          invoice_link: appLink(`/invoices/${payment.invoices.id}/pay`),
         },
         entity: { type: 'payment', id: payment.id },
       });
@@ -613,7 +613,7 @@ export const notificationService = {
           amount: formatMoney(invoice.total.minus(invoice.amount_paid)),
           currency: invoice.currency,
           due_date: invoice.due_at ? formatDate(invoice.due_at) : '',
-          invoice_link: appLink(`/invoices/${invoice.id}`),
+          invoice_link: appLink(`/invoices/${invoice.id}/pay`),
           pdf_link: appLink(`/invoices/${invoice.id}/pdf`),
         },
         entity: { type: 'invoice', id: invoice.id },
@@ -645,7 +645,11 @@ export const notificationService = {
    * Tells the client a deliverable is ready to review. Called by the dev helper now and by
    * the staff delivery step later.
    */
-  notifyDeliverableReady(input: { deliverableId: string }) {
+  notifyDeliverableReady(input: {
+    deliverableId: string;
+    message?: string | null;
+    count?: number;
+  }) {
     inBackground('deliverable_ready', async () => {
       const deliverable = await notificationRepository.findDeliverable(input.deliverableId);
       if (!deliverable) return;
@@ -659,6 +663,9 @@ export const notificationService = {
           request_reference: request.reference,
           version: deliverable.version,
           deliverable_link: appLink(`/deliverables/${deliverable.id}`),
+          // The staff member's message to the client (POST .../publish message), or empty.
+          delivery_message: input.message ?? '',
+          file_count: input.count ?? 1,
         },
         entity: { type: 'deliverable', id: deliverable.id },
       });
@@ -681,8 +688,13 @@ export const notificationService = {
           approved_by: input.automatic ? 'automatically (no answer in time)' : 'by the client',
           client_name: request.projects.users_projects_client_user_idTousers.full_name,
           project_link: appLink(`/admin/projects/${request.projects.id}`),
+          request_link: appLink(`/admin/requests/${request.id}`),
+          request_id: request.id,
+          project_id: request.projects.id,
+          deliverable_id: deliverable.id,
         },
-        entity: { type: 'deliverable', id: deliverable.id },
+        // The staff bell opens the request (Prompt B6; it was the deliverable).
+        entity: { type: 'service_request', id: request.id },
       });
     });
   },
@@ -706,8 +718,36 @@ export const notificationService = {
           summary: revision.summary ?? '',
           client_name: revision.users_revision_requests_requested_byTousers.full_name,
           project_link: appLink(`/admin/projects/${request.projects.id}`),
+          request_link: appLink(`/admin/requests/${request.id}`),
+          request_id: request.id,
+          project_id: request.projects.id,
+          revision_id: revision.id,
         },
-        entity: { type: 'revision', id: revision.id },
+        // The staff bell opens the request (Prompt B6; it was the revision).
+        entity: { type: 'service_request', id: request.id },
+      });
+    });
+  },
+
+  /** Tells the client their revision request was declined, with the staff member's reason. */
+  notifyRevisionDeclined(input: { revisionId: string; reason: string }) {
+    inBackground('revision_declined', async () => {
+      const revision = await notificationRepository.findRevision(input.revisionId);
+      if (!revision) return;
+      const deliverable = await notificationRepository.findDeliverable(revision.deliverable_id);
+      if (!deliverable) return;
+      const request = deliverable.service_requests;
+      await notify({
+        userId: revision.users_revision_requests_requested_byTousers.id,
+        eventKey: 'revision_declined',
+        data: {
+          project_reference: request.projects.reference,
+          request_reference: request.reference,
+          version: deliverable.version,
+          reason: input.reason,
+          deliverable_link: appLink(`/deliverables/${deliverable.id}`),
+        },
+        entity: { type: 'deliverable', id: deliverable.id },
       });
     });
   },
@@ -747,7 +787,7 @@ export const notificationService = {
           data: {
             sender_name: message.users?.full_name ?? 'Our team',
             subject,
-            conversation_link: appLink(`/messages/${conversation.id}`),
+            conversation_link: appLink(`/messages?conversation=${conversation.id}`),
           },
           entity: { type: 'conversation', id: conversation.id },
           externalChannels: emailed ? [] : ['email'],
@@ -797,7 +837,7 @@ export const notificationService = {
           due_at: task.due_at ? formatDateTime(task.due_at) : 'no deadline',
           assigned_by: assignedBy ?? 'A colleague',
           task_link: appLink(
-            assigneeType === 'linguist' ? `/workspace/tasks/${task.id}` : `/admin/tasks/${task.id}`,
+            assigneeType === 'linguist' ? `/work/tasks/${task.id}` : `/admin/tasks/${task.id}`,
           ),
         },
         entity: { type: 'task', id: task.id },
@@ -959,7 +999,7 @@ export const notificationService = {
           subject: ticket.subject,
           category: ticket.category,
           client_name: ticket.users_support_tickets_user_idTousers?.full_name ?? 'A user',
-          ticket_link: appLink(`/admin/support/tickets/${ticket.id}`),
+          ticket_link: appLink(`/admin/support/${ticket.id}`),
         },
         entity: { type: 'ticket', id: ticket.id },
       });
@@ -993,9 +1033,7 @@ export const notificationService = {
             setting_description: input.description,
             changed_by: changedBy ?? 'A staff member',
             changed_at: formatDateTime(input.changedAt),
-            settings_link: appLink(
-              `/admin/audit-logs?entity_type=setting&entity_id=${input.settingId}`,
-            ),
+            settings_link: appLink(`/admin/audit?entity_type=setting&entity_id=${input.settingId}`),
           },
           entity: null,
         });

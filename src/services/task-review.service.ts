@@ -13,9 +13,10 @@ import { taskReviewRepository as repo, type ReviewRow } from './task-review.repo
  * never submitted. A review decision belongs to the round it was made in.
  *
  * Review records: one quality_reviews row per decision (approved or returned) on a submitted
- * task. quality_reviews has no round or structured comment column, so `comments` holds a JSON
- * document { format: "review.v1", round, reason, comments: [{ target_type, target_id, text }] }.
- * A row written by anything else (plain text) is read as a reason without line comments.
+ * task, with the columns round and line_comments ([{ target_type, target_id, text }], since
+ * Prompt B6). `comments` still holds the JSON document { format: "review.v1", round, reason,
+ * comments } (the reason lives only there); rows from before the columns are read from it. A
+ * row written by anything else (plain text) is read as a reason without line comments.
  *
  * Submission snapshots: transcripts and subtitle tracks are edited in place, so at each submit
  * the work is copied to storage (reviews/tasks/{taskId}/round-{n}.json). The current
@@ -61,20 +62,24 @@ export function parseReview(row: ReviewRow): ParsedReview {
     decided_at: row.reviewed_at,
     reviewer: row.users,
   };
+  const columns = Array.isArray(row.line_comments)
+    ? (row.line_comments as unknown as ReviewComment[])
+    : [];
   try {
     const value = JSON.parse(row.comments ?? '') as Record<string, unknown>;
     if (value && value.format === FORMAT) {
+      const fromJson = Array.isArray(value.comments) ? (value.comments as ReviewComment[]) : [];
       return {
         ...base,
-        round: typeof value.round === 'number' ? value.round : null,
+        round: row.round ?? (typeof value.round === 'number' ? value.round : null),
         reason: typeof value.reason === 'string' ? value.reason : null,
-        comments: Array.isArray(value.comments) ? (value.comments as ReviewComment[]) : [],
+        comments: columns.length ? columns : fromJson,
       };
     }
   } catch {
     // Plain text below.
   }
-  return { ...base, round: null, reason: row.comments ?? null, comments: [] };
+  return { ...base, round: row.round ?? null, reason: row.comments ?? null, comments: columns };
 }
 
 /* ------------------------------------------------------------------------- */

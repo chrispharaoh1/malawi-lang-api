@@ -579,8 +579,9 @@ export const adminTasksService = {
    * (from the snapshot stored at that submit), the automatic checks (limits from settings
    * quality.checks.*), the review decisions so far and the media file to play (through
    * GET /files/{id}/stream and /waveform, which reviewers may read while the task is
-   * submitted). 409 WORK_NOT_SUBMITTED before the first submission or while the linguist is
-   * reworking it; 409 NO_REVIEWABLE_WORK for tasks without editor content.
+   * submitted). While the linguist reworks a returned task (in progress again) the last
+   * submission is read from its snapshot with editing_in_progress true. 409 WORK_NOT_SUBMITTED
+   * before the first submission; 409 NO_REVIEWABLE_WORK for tasks without editor content.
    */
   async work(user: AuthUser, taskId: string) {
     let row: TaskDetailRow | null = null;
@@ -599,8 +600,13 @@ export const adminTasksService = {
         { task_type: row.task_type, service: row.service_requests.services.code },
       );
     }
-    if (!REVIEWABLE.has(row.status)) {
-      throw new AppError(
+    const times = await taskReviewService.submissionTimes(row.id);
+    const round = times.length;
+    // Reworking a returned task (started again): the last submission stays readable from its
+    // snapshot, flagged editing_in_progress, until the next submit.
+    const reworking = row.status === 'in_progress' && round > 0;
+    const notSubmitted = () =>
+      new AppError(
         409,
         'WORK_NOT_SUBMITTED',
         row.status === 'queued' || row.status === 'cancelled'
@@ -608,21 +614,23 @@ export const adminTasksService = {
           : 'The work is not submitted: the linguist is still working on it',
         { status: row.status, reviewable_in: [...REVIEWABLE] },
       );
-    }
+    if (!REVIEWABLE.has(row.status) && !reworking) throw notSubmitted();
     const request = row.service_requests;
-    const [times, live, reviews, limits, task] = await Promise.all([
-      taskReviewService.submissionTimes(row.id),
-      submissionContent({ kind, requestId: request.id, fileId: request.file_id }),
+    const [live, reviews, limits, task] = await Promise.all([
+      // Never the live work while it is being edited: only the snapshot of the last submit.
+      reworking
+        ? null
+        : submissionContent({ kind, requestId: request.id, fileId: request.file_id }),
       taskReviewService.reviews(row.id),
       settingsService.qualityCheckLimits(),
       oneTask(row),
     ]);
-    const round = times.length;
     const [stored, previous] = await Promise.all([
       // Once decided, later steps may edit the same transcript or track: show what was submitted.
       row.status === 'submitted' ? null : readSubmissionSnapshot(row.id, round),
       readSubmissionSnapshot(row.id, round - 1),
     ]);
+    if (reworking && !stored) throw notSubmitted();
     const current = stored ?? live;
     if (!current) {
       throw new AppError(
@@ -639,6 +647,9 @@ export const adminTasksService = {
       round,
       version: current.version,
       submitted_at: times[round - 1] ?? row.submitted_at,
+      // true while the linguist may be changing the work (returned or started again): what is
+      // shown is the last submission, not the work in progress.
+      editing_in_progress: row.status === 'returned' || reworking,
       media: file
         ? {
             file_id: file.id,
@@ -1030,6 +1041,8 @@ export const adminTasksService = {
           reviewerId: user.id,
           decision: to,
           comments: encodeReview({ round, reason, comments }),
+          round,
+          lineComments: comments as unknown as Prisma.InputJsonValue,
         });
         review = { round, comments: comments.length };
       }

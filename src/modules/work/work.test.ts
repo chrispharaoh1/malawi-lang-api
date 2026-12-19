@@ -157,9 +157,14 @@ describe('starting work', () => {
     const refused = expectError(
       await workPost(linguist, `/tasks/${order.taskId}/start`),
       409,
-      'TASK_NOT_READY',
+      'TASK_BLOCKED',
     );
-    expect(refused.details).toMatchObject({ waiting_for: [{ task_type: 'intake_check' }] });
+    expect(refused.details).toMatchObject({
+      legacy_code: 'TASK_NOT_READY',
+      task_id: order.taskId,
+      waiting_for: [{ task_type: 'intake_check' }],
+      blocked_by: [expect.objectContaining({ task_type: 'intake_check' })],
+    });
     expect(await statusOf('service_requests', order.requestId)).toBe('queued');
   });
 

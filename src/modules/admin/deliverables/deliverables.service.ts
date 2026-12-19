@@ -1,6 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { Prisma } from '@prisma/client';
+import { formatDate } from '../../../common/dates.js';
 import { AppError, ConflictError, ForbiddenError, NotFoundError } from '../../../common/errors.js';
+import { formatMoney } from '../../../common/money.js';
 import type { AuthUser } from '../../../common/types.js';
 import { env } from '../../../config/env.js';
 import type { Scope } from '../../../config/permissions.js';
@@ -12,6 +14,8 @@ import { canAccessFile } from '../../../services/file-access.service.js';
 import { notificationService } from '../../../services/notification.service.js';
 import { settingsService } from '../../../services/settings.service.js';
 import { changeStatus, recordStatusHistory } from '../../../services/status-machine.js';
+import { PREVIEW_MAX_BYTES, readText } from '../../deliverables/deliverables.service.js';
+import { parseSubtitles } from '../../deliverables/subtitle-parser.js';
 import { renderSubtitles, SUBTITLE_CONTENT_TYPES } from '../../work/subtitle-export.js';
 import { subtitlesRepository } from '../../work/subtitles.repository.js';
 import { CONTENT_TYPES, renderExport, type TranscriptStyle } from '../../work/transcript-export.js';
@@ -56,10 +60,20 @@ interface DeliverableSource {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** Previewed as text or cues (as the client's GET /deliverables/{id}/content). */
+const PREVIEW_TEXT_FORMATS = new Set(['txt']);
+const PREVIEW_SUBTITLE_FORMATS = new Set(['srt', 'vtt']);
 
 function sourceOf(row: AdminDeliverableRow): DeliverableSource | null {
   const flags = row.files.quality_flags as { deliverable_source?: DeliverableSource } | null;
   return flags?.deliverable_source ?? null;
+}
+
+/** The message sent to the client with the deliverable (POST .../publish message), or null. */
+export function deliveryMessage(row: { files: { quality_flags: unknown } }): string | null {
+  const flags = row.files.quality_flags as { delivery_message?: { text?: unknown } } | null;
+  const text = flags?.delivery_message?.text;
+  return typeof text === 'string' ? text : null;
 }
 
 function toDeliverable(row: AdminDeliverableRow, download?: unknown) {
@@ -80,6 +94,7 @@ function toDeliverable(row: AdminDeliverableRow, download?: unknown) {
       mime_type: row.files.mime_type,
     },
     created_by: row.users,
+    delivery_message: deliveryMessage(row),
     delivered_at: row.delivered_at,
     client_approved_at: row.client_approved_at,
     auto_complete_at: row.auto_complete_at,
@@ -137,6 +152,7 @@ async function prepareSource(request: AdminRequestRow, body: CreateDeliverableBo
       title: `${request.reference}: ${request.projects.title}`,
       language: t.languages.name,
       style,
+      timestamps: body.timestamps,
       segments: segments.map((s) => ({
         seq: s.seq,
         start_ms: Number(s.start_ms),
@@ -167,6 +183,7 @@ async function prepareSource(request: AdminRequestRow, body: CreateDeliverableBo
       renderSubtitles(
         body.format,
         cues.map((c) => ({ start_ms: Number(c.start_ms), end_ms: Number(c.end_ms), text: c.text })),
+        { maxLineLength: body.max_line_length },
       ),
       'utf8',
     );
@@ -211,7 +228,7 @@ async function prepareSource(request: AdminRequestRow, body: CreateDeliverableBo
 }
 
 /** Moves an entity along its path to delivered (each step through the status machine). */
-async function deliverEntity(
+export async function deliverEntity(
   tx: Prisma.TransactionClient,
   entity: 'project' | 'service_request',
   id: string,
@@ -402,9 +419,12 @@ export const adminDeliverablesService = {
   /**
    * Sends a draft (or approved) deliverable to the client. Needs the request's intake_check
    * and qa_review approved (409 NOT_READY_TO_DELIVER otherwise; super admins may override
-   * with a reason). Moves the request (and the project when all its requests are delivered
-   * or done) to delivered, supersedes earlier versions of the format, finalises the
-   * transcript or track used, approves the deliver step and tells the client.
+   * with a reason) and, while delivery.require_payment is on, no unpaid issued invoice of the
+   * project (409 PAYMENT_REQUIRED; not for organisations with payment terms; super admins may
+   * override with payment_override and a reason). Moves the request (and the project when all
+   * its requests are delivered or done) to delivered, supersedes earlier versions of the
+   * format, finalises the transcript or track used, approves the deliver step, resolves open
+   * revision requests and tells the client (with the optional message).
    */
   async publish(
     user: AuthUser,
@@ -414,95 +434,314 @@ export const adminDeliverablesService = {
     context: AuditContext,
   ) {
     const row = await loadDeliverable(user, scope, deliverableId);
+    await publishRows(user, [row], body, context);
+    return toDeliverable((await repo.find(row.id, {}))!);
+  },
+
+  /**
+   * POST /admin/requests/{id}/deliverables/publish-all: every draft of the request in one
+   * transaction (all or nothing), with one notification to the client.
+   */
+  async publishAll(
+    user: AuthUser,
+    scope: Scope,
+    requestId: string,
+    body: PublishBody,
+    context: AuditContext,
+  ) {
+    const request = await loadRequest(user, scope, requestId);
+    const drafts = (await repo.list(request.id)).filter((r) => r.status === 'draft');
+    if (!drafts.length) {
+      throw new AppError(409, 'NO_DRAFTS', 'This request has no draft deliverables to publish');
+    }
+    await publishRows(user, drafts, body, context);
+    const rows = await Promise.all(drafts.map((d) => repo.find(d.id, {})));
+    return { count: rows.length, results: rows.map((r) => toDeliverable(r!)) };
+  },
+
+  /** DELETE /admin/deliverables/{id}: drafts only; a generated file is marked deleted. */
+  async removeDraft(user: AuthUser, scope: Scope, deliverableId: string, context: AuditContext) {
+    const row = await loadDeliverable(user, scope, deliverableId);
+    const notDraft = (status: string) =>
+      new AppError(
+        409,
+        'DELIVERABLE_NOT_DRAFT',
+        'Only a draft can be deleted; a delivered version stays (a newer version replaces it)',
+        { status },
+      );
+    if (row.status !== 'draft') throw notDraft(row.status);
+    const source = sourceOf(row);
+    await repo.transaction(async (tx) => {
+      if (!(await repo.deleteDraft(tx, row.id))) {
+        const current = await repo.find(row.id, {}, tx);
+        throw notDraft(current?.status ?? 'deleted');
+      }
+      // Files made from a transcript or track belong to the draft; an upload stays usable.
+      if (source && source.type !== 'upload') {
+        await repo.markFileDeleted(tx, row.files.id, new Date());
+      }
+      await auditService.log({
+        action: 'deliverable.delete_draft',
+        entityType: 'deliverable',
+        entityId: row.id,
+        before: {
+          version: row.version,
+          format: row.format,
+          status: row.status,
+          file_id: row.files.id,
+          source,
+        },
+        after: null,
+        context,
+        tx,
+      });
+    });
+  },
+
+  /**
+   * GET /admin/deliverables/{id}/content: read-only preview for staff, as the client's
+   * (text for txt, cues for srt and vtt, at most 1 MB), any status. Other formats: the file
+   * with a short-lived signed link (inline for audio and video, a download otherwise) when the
+   * staff member may download files, as in the deliverable list (audited).
+   */
+  async content(user: AuthUser, scope: Scope, deliverableId: string, context: AuditContext) {
+    const row = await loadDeliverable(user, scope, deliverableId);
+    const format = row.format.toLowerCase();
+    const file = row.files;
+    const base = {
+      deliverable_id: row.id,
+      status: row.status,
+      version: row.version,
+      format,
+      file_id: file.id,
+      file_name: file.original_name,
+      size_bytes: Number(file.size_bytes),
+      mime_type: file.mime_type,
+      source: sourceOf(row),
+    };
+    if (file.deleted_at || file.upload_status !== 'complete') {
+      throw new AppError(409, 'FILE_NOT_READY', 'The deliverable file is not available');
+    }
+    if (PREVIEW_TEXT_FORMATS.has(format) || PREVIEW_SUBTITLE_FORMATS.has(format)) {
+      if (base.size_bytes > PREVIEW_MAX_BYTES) {
+        throw new AppError(
+          413,
+          'CONTENT_TOO_LARGE_FOR_PREVIEW',
+          'This file is too large to preview; download it instead',
+          { size_bytes: base.size_bytes, max_bytes: PREVIEW_MAX_BYTES },
+        );
+      }
+      const text = await readText(file.storage_key);
+      if (PREVIEW_SUBTITLE_FORMATS.has(format)) {
+        return { type: 'subtitles' as const, ...base, cues: parseSubtitles(text) };
+      }
+      return { type: 'text' as const, ...base, text };
+    }
+    const request = row.service_requests;
+    const allowed = await canAccessFile(
+      user,
+      {
+        id: file.id,
+        kind: file.kind,
+        uploaded_by: file.uploaded_by,
+        deleted_at: file.deleted_at,
+        project_id: file.project_id,
+        project: {
+          client_user_id: request.projects.client_user_id,
+          organisation_id: request.projects.organisation_id,
+        },
+      },
+      'download',
+    );
+    const media = /^(audio|video)\//.test(file.mime_type);
+    let link: unknown = null;
+    if (allowed) {
+      const expiresIn = env.SIGNED_URL_TTL_SECONDS;
+      const disposition = media ? 'inline' : 'attachment';
+      link = {
+        url: await storage().signDownloadUrl(file.storage_key, {
+          expiresIn,
+          filename: file.original_name,
+          disposition,
+          contentType: file.mime_type,
+        }),
+        disposition,
+        expires_in: expiresIn,
+        expires_at: new Date(Date.now() + expiresIn * 1000).toISOString(),
+      };
+      await auditService.log({
+        action: 'file.download',
+        entityType: 'file',
+        entityId: file.id,
+        before: null,
+        after: { mode: 'deliverable_preview', deliverable_id: row.id, project_id: file.project_id },
+        context,
+      });
+    }
+    return {
+      type: media ? ('media' as const) : ('file' as const),
+      ...base,
+      link,
+      hint: allowed
+        ? media
+          ? 'Play it from the link.'
+          : 'This format cannot be shown in the browser. Download the file to open it.'
+        : 'You need files:download to open this file.',
+    };
+  },
+};
+
+/** Who an override needs: a super admin (403 SUPER_ADMIN_REQUIRED otherwise). */
+function assertOverride(user: AuthUser, body: PublishBody): void {
+  if ((body.override || body.payment_override) && !user.roles.includes('super_admin')) {
+    throw new ForbiddenError('Only a super admin can override the delivery checks', {
+      code: 'SUPER_ADMIN_REQUIRED',
+    });
+  }
+}
+
+/**
+ * Publishes deliverables of one request in one transaction (see publish). One notification
+ * to the client, for the first row, with the message and the number of files.
+ */
+async function publishRows(
+  user: AuthUser,
+  rows: readonly AdminDeliverableRow[],
+  body: PublishBody,
+  context: AuditContext,
+): Promise<void> {
+  for (const row of rows) {
     if (row.status !== 'draft' && row.status !== 'approved') {
       throw new AppError(
         409,
         'INVALID_STATUS_TRANSITION',
         `Only a draft or approved deliverable can be published (this one is ${row.status})`,
-        { entity: 'deliverable', from: row.status, to: 'delivered' },
+        { entity: 'deliverable', from: row.status, to: 'delivered', deliverable_id: row.id },
       );
     }
     if (row.files.upload_status !== 'complete' || row.files.scan_status !== 'clean') {
-      throw new AppError(409, 'FILE_NOT_READY', 'The deliverable file is not ready to send');
-    }
-    if (body.override && !user.roles.includes('super_admin')) {
-      throw new ForbiddenError('Only a super admin can publish without the review steps', {
-        code: 'SUPER_ADMIN_REQUIRED',
+      throw new AppError(409, 'FILE_NOT_READY', 'The deliverable file is not ready to send', {
+        deliverable_id: row.id,
       });
     }
-    const request = row.service_requests;
-    const days = await settingsService.deliverableAutoCompleteDays();
-    const source = sourceOf(row);
+  }
+  assertOverride(user, body);
+  const request = rows[0].service_requests;
+  const [days, requirePayment] = await Promise.all([
+    settingsService.deliverableAutoCompleteDays(),
+    settingsService.deliveryRequiresPayment(),
+  ]);
 
-    const outcome = await repo.transaction(async (tx) => {
-      const requestStatus = await repo.lockRequest(tx, request.id);
-      if (!(requestStatus in PATH_TO_DELIVERED)) {
-        throw new AppError(409, 'REQUEST_NOT_ACTIVE', 'This request cannot be delivered now', {
-          request_status: requestStatus,
-        });
-      }
-      const gates = await repo.gateTasks(tx, request.id);
-      const missing = (['intake_check', 'qa_review'] as const).flatMap(
-        (type): { task_type: string; status: string; reference: string | null }[] => {
-          const tasks = gates.filter((t) => t.task_type === type);
-          if (!tasks.length) return [{ task_type: type, status: 'missing', reference: null }];
-          return tasks
-            .filter((t) => t.status !== 'approved')
-            .map((t) => ({ task_type: type, status: t.status, reference: t.reference }));
-        },
+  const outcome = await repo.transaction(async (tx) => {
+    const requestStatus = await repo.lockRequest(tx, request.id);
+    if (!(requestStatus in PATH_TO_DELIVERED)) {
+      throw new AppError(409, 'REQUEST_NOT_ACTIVE', 'This request cannot be delivered now', {
+        request_status: requestStatus,
+      });
+    }
+    const gates = await repo.gateTasks(tx, request.id);
+    const missing = (['intake_check', 'qa_review'] as const).flatMap(
+      (type): { task_type: string; status: string; reference: string | null }[] => {
+        const tasks = gates.filter((t) => t.task_type === type);
+        if (!tasks.length) return [{ task_type: type, status: 'missing', reference: null }];
+        return tasks
+          .filter((t) => t.status !== 'approved')
+          .map((t) => ({ task_type: type, status: t.status, reference: t.reference }));
+      },
+    );
+    if (missing.length && !body.override) {
+      throw new AppError(
+        409,
+        'NOT_READY_TO_DELIVER',
+        'The intake check and quality review must be approved before delivery',
+        { missing },
       );
-      if (missing.length && !body.override) {
+    }
+
+    // Payment gate (setting delivery.require_payment).
+    let unpaid: ReturnType<typeof toUnpaidInvoice>[] = [];
+    if (requirePayment && (await repo.paymentTermsDays(tx, request.project_id)) <= 0) {
+      unpaid = (await repo.unpaidInvoices(tx, request.project_id)).map(toUnpaidInvoice);
+      if (unpaid.length && !body.payment_override) {
         throw new AppError(
           409,
-          'NOT_READY_TO_DELIVER',
-          'The intake check and quality review must be approved before delivery',
-          { missing },
+          'PAYMENT_REQUIRED',
+          'The invoice must be paid before the work is delivered',
+          {
+            invoices: unpaid,
+            setting: 'delivery.require_payment',
+            override: 'A super admin may publish with payment_override and a reason',
+          },
         );
       }
+    }
 
-      const now = new Date();
+    const now = new Date();
+    const autoCompleteAt = new Date(now.getTime() + days * DAY_MS);
+    let superseded = 0;
+    for (const row of rows) {
       if (
-        !(await repo.markDelivered(tx, row.id, row.status, {
-          deliveredAt: now,
-          autoCompleteAt: new Date(now.getTime() + days * DAY_MS),
-        }))
+        !(await repo.markDelivered(tx, row.id, row.status, { deliveredAt: now, autoCompleteAt }))
       ) {
         throw new ConflictError(
           'The deliverable was changed by someone else; reload and try again',
         );
       }
-      const superseded = await repo.supersedeEarlier(tx, request.id, row.format, row.version);
-      const reason = `Deliverable v${row.version} (${row.format}) delivered`;
-      await deliverEntity(tx, 'service_request', request.id, requestStatus, user.id, reason);
-
-      const statuses = (await repo.requestStatuses(tx, request.project_id)).map((r) => r.status);
-      const allOut = statuses.every((s) => ['delivered', 'completed', 'cancelled'].includes(s));
-      const projectStatus = await repo.projectStatus(tx, request.project_id);
-      if (allOut && projectStatus in PATH_TO_DELIVERED) {
-        await deliverEntity(
-          tx,
-          'project',
-          request.project_id,
-          projectStatus,
-          user.id,
-          'All requests delivered',
-        );
-      }
-
-      for (const task of await repo.openDeliverTasks(tx, request.id)) {
-        if (await repo.approveTask(tx, task.id, task.status, now)) {
-          await recordStatusHistory(tx, 'task', task.id, task.status, 'approved', user.id, reason);
-        }
-      }
+      superseded += await repo.supersedeEarlier(tx, request.id, row.format, row.version);
+      const source = sourceOf(row);
       if (source?.type === 'transcript') await repo.finaliseTranscript(tx, source.id);
       if (source?.type === 'subtitles') await repo.finaliseTrack(tx, source.id);
+      if (body.message) {
+        const flags = (row.files.quality_flags ?? {}) as Record<string, unknown>;
+        await repo.setFileSource(tx, row.files.id, {
+          ...flags,
+          delivery_message: { text: body.message, by: user.id, at: now.toISOString() },
+        });
+      }
+    }
+    const versions = [...new Set(rows.map((r) => `v${r.version}`))].join(', ');
+    const formats = rows.map((r) => r.format).join(', ');
+    const reason = `Deliverable ${versions} (${formats}) delivered`;
+    await deliverEntity(tx, 'service_request', request.id, requestStatus, user.id, reason);
 
+    const statuses = (await repo.requestStatuses(tx, request.project_id)).map((r) => r.status);
+    const allOut = statuses.every((s) => ['delivered', 'completed', 'cancelled'].includes(s));
+    const projectStatus = await repo.projectStatus(tx, request.project_id);
+    if (allOut && projectStatus in PATH_TO_DELIVERED) {
+      await deliverEntity(
+        tx,
+        'project',
+        request.project_id,
+        projectStatus,
+        user.id,
+        'All requests delivered',
+      );
+    }
+    for (const task of await repo.openDeliverTasks(tx, request.id)) {
+      if (await repo.approveTask(tx, task.id, task.status, now)) {
+        await recordStatusHistory(tx, 'task', task.id, task.status, 'approved', user.id, reason);
+      }
+    }
+    const revisionsResolved = await repo.resolveOpenRevisions(tx, request.id, user.id, now);
+
+    for (const row of rows) {
       if (missing.length) {
         await auditService.log({
           action: 'deliverable.publish_override',
           entityType: 'deliverable',
           entityId: row.id,
           before: { missing },
+          after: { reason: body.reason },
+          context,
+          tx,
+        });
+      }
+      if (unpaid.length) {
+        await auditService.log({
+          action: 'deliverable.publish_payment_override',
+          entityType: 'deliverable',
+          entityId: row.id,
+          before: { invoices: unpaid },
           after: { reason: body.reason },
           context,
           tx,
@@ -517,19 +756,50 @@ export const adminDeliverablesService = {
           status: 'delivered',
           request_status: 'delivered',
           superseded,
-          source,
+          source: sourceOf(row),
           auto_complete_days: days,
+          message: body.message ?? null,
+          published_with: rows.length > 1 ? rows.map((r) => r.id) : undefined,
+          revisions_resolved: revisionsResolved,
         },
         context,
         tx,
       });
-      return { superseded };
-    });
-    notificationService.notifyDeliverableReady({ deliverableId: row.id });
-    logger.info(
-      { event: 'deliverable.published', deliverable_id: row.id, superseded: outcome.superseded },
-      'Deliverable published',
-    );
-    return toDeliverable((await repo.find(row.id, {}))!);
-  },
-};
+    }
+    return { superseded };
+  });
+  notificationService.notifyDeliverableReady({
+    deliverableId: rows[0].id,
+    message: body.message ?? null,
+    count: rows.length,
+  });
+  logger.info(
+    {
+      event: 'deliverable.published',
+      deliverable_ids: rows.map((r) => r.id),
+      superseded: outcome.superseded,
+    },
+    'Deliverable published',
+  );
+}
+
+function toUnpaidInvoice(row: {
+  id: string;
+  reference: string;
+  status: string;
+  currency: string;
+  total: Prisma.Decimal;
+  amount_paid: Prisma.Decimal;
+  due_at: Date | null;
+}) {
+  return {
+    id: row.id,
+    reference: row.reference,
+    status: row.status,
+    currency: row.currency,
+    total: formatMoney(row.total),
+    amount_paid: formatMoney(row.amount_paid),
+    balance_due: formatMoney(row.total.minus(row.amount_paid)),
+    due_at: row.due_at ? formatDate(row.due_at) : null,
+  };
+}

@@ -199,11 +199,12 @@ export const subtitlesRepository = {
       UPDATE subtitle_cues SET seq = -seq WHERE track_id = ${trackId}::uuid AND seq > 0`;
   },
 
-  async deleteCuesExcept(tx: Tx, trackId: string, keepIds: string[]): Promise<number> {
-    const result = await tx.subtitle_cues.deleteMany({
-      where: { track_id: trackId, id: { notIn: keepIds } },
-    });
-    return result.count;
+  /** Deletes the track's cues not in keepIds; returns the ids deleted. */
+  async deleteCuesExcept(tx: Tx, trackId: string, keepIds: string[]): Promise<string[]> {
+    const where = { track_id: trackId, id: { notIn: keepIds } };
+    const gone = await tx.subtitle_cues.findMany({ where, select: { id: true } });
+    if (gone.length) await tx.subtitle_cues.deleteMany({ where });
+    return gone.map((g) => g.id);
   },
 
   /**

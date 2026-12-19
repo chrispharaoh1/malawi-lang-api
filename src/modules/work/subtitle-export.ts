@@ -51,6 +51,34 @@ export function toVttFile(cues: readonly ExportCue[]): string {
   return `WEBVTT\n\n${body}${body ? '\n' : ''}`;
 }
 
-export function renderSubtitles(format: SubtitleExportFormat, cues: readonly ExportCue[]): string {
-  return format === 'srt' ? toSrtFile(cues) : toVttFile(cues);
+export interface SubtitleExportOptions {
+  /** Re-wrap each cue's words into lines of at most this many characters (a longer word keeps its own line). */
+  maxLineLength?: number;
+}
+
+/** The cue's words in lines of at most maxLength characters (greedy, words never split). */
+export function wrapCueText(text: string, maxLength: number): string {
+  const words = cueLines(text).join(' ').split(/\s+/).filter(Boolean);
+  const lines: string[] = [];
+  let line = '';
+  for (const word of words) {
+    if (line && line.length + 1 + word.length > maxLength) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = line ? `${line} ${word}` : word;
+    }
+  }
+  if (line) lines.push(line);
+  return lines.join('\n');
+}
+
+export function renderSubtitles(
+  format: SubtitleExportFormat,
+  cues: readonly ExportCue[],
+  options: SubtitleExportOptions = {},
+): string {
+  const max = options.maxLineLength;
+  const shaped = max ? cues.map((c) => ({ ...c, text: wrapCueText(c.text, max) })) : cues;
+  return format === 'srt' ? toSrtFile(shaped) : toVttFile(shaped);
 }

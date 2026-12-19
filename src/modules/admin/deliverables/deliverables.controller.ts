@@ -40,4 +40,37 @@ export const adminDeliverablesController = {
       ),
     );
   }) satisfies RequestHandler,
+
+  publishAll: (async (req, res) => {
+    res.json(
+      await service.publishAll(
+        requireUser(req),
+        scope(req),
+        params(req).requestId,
+        req.body as PublishBody,
+        auditContext(req),
+      ),
+    );
+  }) satisfies RequestHandler,
+
+  removeDraft: (async (req, res) => {
+    await service.removeDraft(
+      requireUser(req),
+      scope(req),
+      params(req).deliverableId,
+      auditContext(req),
+    );
+    res.status(204).end();
+  }) satisfies RequestHandler,
+
+  content: (async (req, res) => {
+    res.json(
+      await service.content(
+        requireUser(req),
+        scope(req),
+        params(req).deliverableId,
+        auditContext(req),
+      ),
+    );
+  }) satisfies RequestHandler,
 };

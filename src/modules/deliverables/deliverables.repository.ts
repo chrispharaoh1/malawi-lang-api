@@ -262,7 +262,7 @@ export const deliverablesRepository = {
         task_type: { in: [...REWORK_TASK_TYPES] },
         status: { in: ['approved', 'submitted'] },
       },
-      select: { id: true, status: true, instructions: true, assignee_id: true },
+      select: { id: true, task_type: true, status: true, instructions: true, assignee_id: true },
       orderBy: [{ updated_at: 'desc' }, { created_at: 'desc' }],
     });
   },

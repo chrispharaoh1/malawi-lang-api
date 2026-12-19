@@ -471,3 +471,39 @@ the error messages of `src/modules/admin/tasks/tasks.service.ts`. Add the Chiche
 
 The demo seed's Chichewa transcript lines (`prisma/seed-demo-review.ts`, `NY_SEGMENTS`) are
 placeholders written without a Chichewa speaker: please replace them with correct text.
+
+## Prompt B6: delivery and revisions (notifications, labels and messages)
+
+Where: `prisma/notification-templates.ts` (new versions: deliverable_ready v2, deliverable_approved
+v2, revision_requested v2; new revision_declined v1; seed with `npm run db:seed:templates`),
+`src/services/notification-events.ts` (fallback in-app titles), and the error messages of
+`src/modules/admin/deliverables/deliverables.service.ts`,
+`src/modules/admin/revisions/revisions.service.ts` and `src/modules/work/work.service.ts`.
+Chichewa rows of an updated template need the same version number as the English one.
+
+| Key | English | Chichewa |
+|---|---|---|
+| revision_declined (title) | Your revision request was declined | |
+| revision_declined (email subject) | About your revision request for {{request_reference}} | |
+| revision_declined (email) | Hi {{name}}, / We looked at your revision request for version {{version}} of {{request_reference}} (project {{project_reference}}) and could not accept it. / Reason: {{reason}} / The delivered files stay available. You can approve them, or reply to us from your project page if you have questions. / Review your files | |
+| revision_declined (in-app) | Your revision request for {{request_reference}} was declined: {{reason}} | |
+| deliverable_ready v2 (email) | Adds the staff member's message as its own paragraph: {{delivery_message}} (the rest is unchanged) | |
+| deliverable_ready v2 (in-app) | Version {{version}} of {{request_reference}} ({{project_reference}}) is ready to review. {{delivery_message}} | |
+| staff email button (deliverable_approved, revision_requested v2) | Open the request | |
+| status history reason | Revision declined: {{reason}} | |
+| PAYMENT_REQUIRED | The invoice must be paid before the work is delivered | |
+| PAYMENT_REQUIRED override hint | A super admin may publish with payment_override and a reason | |
+| override refused | Only a super admin can override the delivery checks | |
+| NO_DRAFTS | This request has no draft deliverables to publish | |
+| DELIVERABLE_NOT_DRAFT | Only a draft can be deleted; a delivered version stays (a newer version replaces it) | |
+| REVISION_ALREADY_DECIDED | This revision request was already answered | |
+| DECLINE_WINDOW_PASSED | A revision request can be declined within {{hours}} hours | |
+| REVISION_WORK_STARTED | The work on this revision has started; it can no longer be declined | |
+| DELIVERABLE_NOT_CURRENT | The deliverable of this revision is no longer the delivered version | |
+| TASK_BLOCKED (start) | Earlier steps of this order must be approved before you can start | |
+| preview hint (media) | Play it from the link. | |
+| preview hint (file) | This format cannot be shown in the browser. Download the file to open it. | |
+| preview hint (no permission) | You need files:download to open this file. | |
+| decision labels | Accept / Decline | |
+
+The delivery demo data (`prisma/seed-demo-delivery.ts`) is in English and needs no translation.

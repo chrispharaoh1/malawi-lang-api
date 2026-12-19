@@ -234,6 +234,30 @@ const DEFINITIONS: SettingDefinition[] = [
     default: 7,
   },
   {
+    key: 'revisions.decline_window_hours',
+    group: 'revisions',
+    type: 'integer',
+    description:
+      'Hours after a revision request during which staff may decline it (POST /admin/revisions/{id}/decision), as long as the work has not been started again (default 72)',
+    schema: z
+      .number()
+      .int()
+      .min(1)
+      .max(24 * 60),
+    default: 72,
+  },
+  {
+    key: 'delivery.require_payment',
+    group: 'deliverables',
+    type: 'boolean',
+    description:
+      'true (default): a deliverable cannot be published while an issued invoice of its project is unpaid (409 PAYMENT_REQUIRED), unless the client organisation has payment terms (payment_terms_days above 0) or a super admin overrides with a reason. false: publishing does not look at invoices.',
+    schema: z.boolean(),
+    default: true,
+    requiresReauth: true,
+    alertSuperAdmins: true,
+  },
+  {
     key: 'deliverables.auto_complete_days',
     group: 'deliverables',
     type: 'integer',

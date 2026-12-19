@@ -282,11 +282,12 @@ export const transcriptsRepository = {
       UPDATE transcript_segments SET seq = -seq WHERE transcript_id = ${transcriptId}::uuid AND seq > 0`;
   },
 
-  async deleteSegmentsExcept(tx: Tx, transcriptId: string, keepIds: string[]): Promise<number> {
-    const result = await tx.transcript_segments.deleteMany({
-      where: { transcript_id: transcriptId, id: { notIn: keepIds } },
-    });
-    return result.count;
+  /** Deletes the transcript's segments not in keepIds; returns the ids deleted. */
+  async deleteSegmentsExcept(tx: Tx, transcriptId: string, keepIds: string[]): Promise<string[]> {
+    const where = { transcript_id: transcriptId, id: { notIn: keepIds } };
+    const gone = await tx.transcript_segments.findMany({ where, select: { id: true } });
+    if (gone.length) await tx.transcript_segments.deleteMany({ where });
+    return gone.map((g) => g.id);
   },
 
   /**

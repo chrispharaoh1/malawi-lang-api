@@ -3,7 +3,14 @@ import { AppError, NotFoundError, ValidationError } from '../../common/errors.js
 import type { AuthUser } from '../../common/types.js';
 import { SUBTITLE_SERVICES, SUBTITLE_TASK_TYPES } from '../../config/subtitle-rules.js';
 import { auditService, type AuditContext } from '../../services/audit.service.js';
-import { checkTrack, derivedFields, type CueForCheck, type CueIssue } from './subtitle-checks.js';
+import { settingsService } from '../../services/settings.service.js';
+import {
+  checkTrack,
+  derivedFields,
+  type CheckLimits,
+  type CueForCheck,
+  type CueIssue,
+} from './subtitle-checks.js';
 import { renderSubtitles, SUBTITLE_CONTENT_TYPES } from './subtitle-export.js';
 import {
   subtitlesRepository as repo,
@@ -118,15 +125,19 @@ async function loadEditable(user: AuthUser, trackId: string): Promise<VisibleTra
   return row;
 }
 
-/** Derived fields of every cue, in order (gap rules depend on the cue before). */
+/**
+ * Derived fields of every cue, in order (gap rules depend on the cue before). The warnings use
+ * the review limits (settings quality.checks.*), so the editor and the reviewer agree.
+ */
 function withDerived(
   cues: readonly Omit<CueWrite, 'char_count' | 'reading_speed_cps' | 'warnings'>[],
+  limits: CheckLimits,
 ): CueWrite[] {
-  return cues.map((cue, i) => ({ ...cue, ...derivedFields(cue, cues[i - 1]) }));
+  return cues.map((cue, i) => ({ ...cue, ...derivedFields(cue, cues[i - 1], limits) }));
 }
 
 /** After a single change: recompute and store every cue's derived fields, touch the track. */
-async function refresh(tx: Tx, trackId: string, now: Date): Promise<void> {
+async function refresh(tx: Tx, trackId: string, now: Date, limits: CheckLimits): Promise<void> {
   const cues = await repo.cues(trackId, tx);
   await repo.updateCues(
     tx,
@@ -139,6 +150,7 @@ async function refresh(tx: Tx, trackId: string, now: Date): Promise<void> {
         end_ms: Number(c.end_ms),
         text: c.text,
       })),
+      limits,
     ),
     now,
   );
@@ -200,6 +212,7 @@ export const subtitlesService = {
    */
   async bulkSave(user: AuthUser, trackId: string, body: BulkCuesBody) {
     await loadEditable(user, trackId);
+    const limits = await settingsService.qualityCheckLimits();
     return repo.transaction(async (tx) => {
       const current = await repo.lock(tx, trackId);
       if (!current) throw new NotFoundError('Subtitle track not found');
@@ -238,7 +251,7 @@ export const subtitlesService = {
       if (issues.length) {
         throw new AppError(422, 'INVALID_CUES', 'Some cues are not valid', { issues });
       }
-      const writes = withDerived(plain);
+      const writes = withDerived(plain, limits);
       const kept = writes.filter((_, i) => !plain[i].isNew);
       const added = writes.filter((_, i) => plain[i].isNew);
       const now = new Date();
@@ -253,7 +266,15 @@ export const subtitlesService = {
       await repo.touch(tx, trackId, now);
       return {
         ...(await state(trackId, true, tx)),
-        saved: { kept: kept.length, inserted: added.length, deleted },
+        // Cues sent back with their id keep it (review line comments point at them); new
+        // cues get new ids, listed with the ids of the cues removed.
+        saved: {
+          kept: kept.length,
+          inserted: added.length,
+          deleted: deleted.length,
+          inserted_ids: added.map((c) => c.id),
+          removed_ids: deleted,
+        },
       };
     });
   },
@@ -261,6 +282,7 @@ export const subtitlesService = {
   /** POST .../cues: inserts at `seq` (default last); later cues move down one. */
   async insertCue(user: AuthUser, trackId: string, body: InsertCueBody) {
     await loadEditable(user, trackId);
+    const limits = await settingsService.qualityCheckLimits();
     return repo.transaction(async (tx) => {
       await lockAt(tx, trackId);
       const count = await repo.cueCount(tx, trackId);
@@ -271,12 +293,13 @@ export const subtitlesService = {
       await repo.insertCues(
         tx,
         trackId,
-        withDerived([
-          { id, seq: position, start_ms: body.start_ms, end_ms: body.end_ms, text: body.text },
-        ]),
+        withDerived(
+          [{ id, seq: position, start_ms: body.start_ms, end_ms: body.end_ms, text: body.text }],
+          limits,
+        ),
         now,
       );
-      await refresh(tx, trackId, now);
+      await refresh(tx, trackId, now, limits);
       const cue = await repo.findCue(tx, trackId, id);
       return { cue: toCue(cue!), track: toTrack(await repo.find(trackId, tx)) };
     });
@@ -284,6 +307,7 @@ export const subtitlesService = {
 
   async updateCue(user: AuthUser, trackId: string, cueId: string, body: PatchCueBody) {
     await loadEditable(user, trackId);
+    const limits = await settingsService.qualityCheckLimits();
     return repo.transaction(async (tx) => {
       await lockAt(tx, trackId);
       const old = await repo.findCue(tx, trackId, cueId);
@@ -301,8 +325,8 @@ export const subtitlesService = {
         });
       }
       const now = new Date();
-      await repo.updateCues(tx, trackId, withDerived([cue]), now);
-      await refresh(tx, trackId, now);
+      await repo.updateCues(tx, trackId, withDerived([cue], limits), now);
+      await refresh(tx, trackId, now, limits);
       const updated = await repo.findCue(tx, trackId, cueId);
       return { cue: toCue(updated!), track: toTrack(await repo.find(trackId, tx)) };
     });
@@ -311,13 +335,14 @@ export const subtitlesService = {
   /** DELETE: later cues move up one, so seq stays 1..n. */
   async deleteCue(user: AuthUser, trackId: string, cueId: string) {
     await loadEditable(user, trackId);
+    const limits = await settingsService.qualityCheckLimits();
     return repo.transaction(async (tx) => {
       await lockAt(tx, trackId);
       const old = await repo.findCue(tx, trackId, cueId);
       if (!old) throw new NotFoundError('Cue not found');
       await repo.deleteCue(tx, cueId);
       await repo.closeGap(tx, trackId, old.seq);
-      await refresh(tx, trackId, new Date());
+      await refresh(tx, trackId, new Date(), limits);
       return { deleted: cueId, track: toTrack(await repo.find(trackId, tx)) };
     });
   },
@@ -325,9 +350,13 @@ export const subtitlesService = {
   /** POST .../check: the quality checks, nothing is changed. */
   async check(user: AuthUser, trackId: string) {
     await loadVisible(user, trackId);
-    const cues = (await repo.cues(trackId)).map(forCheck);
-    const result = checkTrack(cues);
-    return { cue_count: cues.length, passed: result.errors.length === 0, ...result };
+    const [rows, limits] = await Promise.all([
+      repo.cues(trackId),
+      settingsService.qualityCheckLimits(),
+    ]);
+    const cues = rows.map(forCheck);
+    const result = checkTrack(cues, limits);
+    return { cue_count: cues.length, passed: result.errors.length === 0, limits, ...result };
   },
 
   /** SRT or WebVTT download. Audited. */

@@ -4,14 +4,498 @@
 
 Support inbox, enquiries, conversations, audit log, settings, integrations, templates and reports.
 
-36 endpoints: 19 implemented, 17 planned. Shared conventions (auth, errors, pagination, files, statuses): [README](README.md). All endpoints: [INDEX](INDEX.md).
+38 endpoints: 21 implemented, 17 planned. Shared conventions (auth, errors, pagination, files, statuses): [README](README.md). All endpoints: [INDEX](INDEX.md).
 
 ## Contents
 
+- Requests: [GET /admin/revisions/{revisionId}](#get-admin-revisions-revisionid), [POST /admin/revisions/{revisionId}/decision](#post-admin-revisions-revisionid-decision)
 - Support inbox, enquiries and conversations: [GET /admin/support/tickets](#get-admin-support-tickets), [GET /admin/support/tickets/{ticketId}](#get-admin-support-tickets-ticketid), [POST /admin/support/tickets/{ticketId}/reply](#post-admin-support-tickets-ticketid-reply), [POST /admin/support/tickets/{ticketId}/note](#post-admin-support-tickets-ticketid-note), [PATCH /admin/support/tickets/{ticketId}](#patch-admin-support-tickets-ticketid), [POST /admin/support/tickets/{ticketId}/assign](#post-admin-support-tickets-ticketid-assign), [POST /admin/support/tickets/{ticketId}/resolve](#post-admin-support-tickets-ticketid-resolve), [GET /admin/enquiries](#get-admin-enquiries), [PATCH /admin/enquiries/{enquiryId}](#patch-admin-enquiries-enquiryid), [POST /admin/enquiries/{enquiryId}/convert](#post-admin-enquiries-enquiryid-convert), [GET /admin/conversations](#get-admin-conversations), [POST /admin/conversations/{conversationId}/messages](#post-admin-conversations-conversationid-messages)
 - Notifications and templates: [GET /admin/notification-templates](#get-admin-notification-templates), [POST /admin/notification-templates](#post-admin-notification-templates), [PATCH /admin/notification-templates/{id}](#patch-admin-notification-templates-id), [POST /admin/notification-templates/{id}/test](#post-admin-notification-templates-id-test), [GET /admin/notification-deliveries](#get-admin-notification-deliveries), [POST /admin/notification-deliveries/{id}/retry](#post-admin-notification-deliveries-id-retry)
 - Reports: [GET /admin/reports/overview](#get-admin-reports-overview), [GET /admin/reports/revenue](#get-admin-reports-revenue), [GET /admin/reports/services](#get-admin-reports-services), [GET /admin/reports/turnaround](#get-admin-reports-turnaround), [GET /admin/reports/quality](#get-admin-reports-quality), [GET /admin/reports/clients](#get-admin-reports-clients), [GET /admin/reports/linguists](#get-admin-reports-linguists), [POST /admin/reports/exports](#post-admin-reports-exports), [GET /admin/reports/exports/{exportId}](#get-admin-reports-exports-exportid)
 - Audit, settings, compliance and utilities: [GET /admin/audit-logs](#get-admin-audit-logs), [GET /admin/audit-logs/{logId}](#get-admin-audit-logs-logid), [GET /admin/audit-logs/export](#get-admin-audit-logs-export), [GET /admin/settings](#get-admin-settings), [PUT /admin/settings/{key}](#put-admin-settings-key), [GET /admin/integrations](#get-admin-integrations), [PUT /admin/integrations/{provider}](#put-admin-integrations-provider), [POST /admin/integrations/{provider}/test](#post-admin-integrations-provider-test), [POST /admin/maintenance-mode](#post-admin-maintenance-mode)
+
+## Requests
+
+<a id="get-admin-revisions-revisionid"></a>
+### GET /admin/revisions/{revisionId}
+
+**Purpose:** One revision request, as in the list, with comments [{ id, anchor_type, anchor_ms, anchor_ref, comment, is_resolved, author, created_at }] (revision requests carry no attachments)
+
+**Who can call it:** Staff with the `requests:view` permission. Access: `requests:view`. Scope: The scope of the permission in the user's roles (all, team or own) filters the records, inside the database query.
+
+**Phase:** 1 · **Status:** Implemented (example observed in tests)
+
+#### Request
+
+Authentication: Bearer access token.
+
+Headers:
+
+| Header | Required | Value |
+| --- | --- | --- |
+| Authorization | yes | Bearer <access token> |
+
+Path parameters:
+
+| Name | Type | Required | Constraints |
+| --- | --- | --- | --- |
+| `revisionId` | string (uuid) | yes |  |
+
+#### Response
+
+Success: 200 · Content-Type: application/json
+
+Fields (inferred from recorded responses):
+
+| Field | Type | Nullable | Present | Notes |
+| --- | --- | --- | --- | --- |
+| `id` | string (uuid) | no | always |  |
+| `round` | number | no | always |  |
+| `status` | string | no | always | seen: open |
+| `reason_type` | string | no | always | seen: error |
+| `summary` | string | no | always |  |
+| `is_billable` | boolean | no | always |  |
+| `requested_by` | object | no | always |  |
+| `requested_by.id` | string (uuid) | no | always |  |
+| `requested_by.full_name` | string | no | always |  |
+| `requested_by.email` | string (email) | no | always |  |
+| `comment_count` | number | no | always |  |
+| `created_at` | string (date-time) | no | always |  |
+| `updated_at` | string (date-time) | no | always |  |
+| `resolved_at` | null (only null seen) | yes | always |  |
+| `resolved_by` | null (only null seen) | yes | always |  |
+| `decision` | null (only null seen) | yes | always |  |
+| `deliverable` | object | no | always |  |
+| `deliverable.id` | string (uuid) | no | always |  |
+| `deliverable.version` | number | no | always |  |
+| `deliverable.format` | string | no | always | seen: srt |
+| `deliverable.status` | string | no | always | seen: delivered |
+| `deliverable.delivered_at` | string (date-time) | no | always |  |
+| `deliverable.auto_complete_at` | string (date-time) | no | always |  |
+| `deliverable.file` | object | no | always |  |
+| `deliverable.file.id` | string (uuid) | no | always |  |
+| `deliverable.file.name` | string | no | always |  |
+| `deliverable.file.mime_type` | string | no | always | seen: application/x-subrip |
+| `deliverable.file.size_bytes` | number | no | always |  |
+| `service_request` | object | no | always |  |
+| `service_request.id` | string (uuid) | no | always |  |
+| `service_request.reference` | string | no | always |  |
+| `service_request.status` | string | no | always | seen: revision_requested |
+| `project` | object | no | always |  |
+| `project.id` | string (uuid) | no | always |  |
+| `project.reference` | string | no | always |  |
+| `project.title` | string | no | always |  |
+| `tasks_reopened` | object[] | no | always |  |
+| `tasks_reopened[].id` | string (uuid) | no | always |  |
+| `tasks_reopened[].reference` | string | no | always |  |
+| `tasks_reopened[].task_type` | string | no | always | seen: deliver, qa_review, subtitle_timing |
+| `tasks_reopened[].status` | string | no | always | seen: queued, returned |
+| `tasks_reopened[].assignee` | object | yes | always |  |
+| `tasks_reopened[].assignee.id` | string (uuid) | no | always |  |
+| `tasks_reopened[].assignee.full_name` | string | no | always |  |
+| `tasks_reopened[].reopened_from` | string | no | always |  |
+| `limits` | object | no | always |  |
+| `limits.open_revision_limit` | number | no | always |  |
+| `limits.open_revisions` | number | no | always |  |
+| `limits.open_revisions_left` | number | no | always |  |
+| `limits.free_window_days` | number | no | always |  |
+| `limits.free_window_ends_at` | string (date-time) | no | always |  |
+| `limits.within_free_window` | boolean | no | always |  |
+| `limits.decline_window_hours` | number | no | always |  |
+| `limits.decline_until` | string (date-time) | no | always |  |
+| `limits.can_decline` | boolean | no | always |  |
+| `comments` | object[] | no | always |  |
+| `comments[].id` | string (uuid) | no | always |  |
+| `comments[].author` | object | no | always |  |
+| `comments[].author.id` | string (uuid) | no | always |  |
+| `comments[].author.full_name` | string | no | always |  |
+| `comments[].author.user_type` | string | no | always | seen: client |
+| `comments[].anchor_type` | string | no | always | seen: timestamp |
+| `comments[].anchor_ms` | number | no | always |  |
+| `comments[].anchor_ref` | null (only null seen) | yes | always |  |
+| `comments[].comment` | string | no | always |  |
+| `comments[].is_resolved` | boolean | no | always |  |
+| `comments[].created_at` | string (date-time) | no | always |  |
+| `comments[].updated_at` | string (date-time) | no | always |  |
+
+Example (recorded, ids fake, personal data replaced):
+
+```json
+{
+  "id": "00000000-0000-4000-8000-000000000001",
+  "round": 1,
+  "status": "open",
+  "reason_type": "error",
+  "summary": "The second line starts too early",
+  "is_billable": false,
+  "requested_by": {
+    "id": "00000000-0000-4000-8000-000000000002",
+    "full_name": "Takondwa Mbewe",
+    "email": "client.demo@example.com"
+  },
+  "comment_count": 1,
+  "created_at": "2026-12-19T09:43:32.011Z",
+  "updated_at": "2026-12-19T09:43:32.011Z",
+  "resolved_at": null,
+  "resolved_by": null,
+  "decision": null,
+  "deliverable": {
+    "id": "00000000-0000-4000-8000-000000000003",
+    "version": 1,
+    "format": "srt",
+    "status": "delivered",
+    "delivered_at": "2026-12-19T09:43:31.905Z",
+    "auto_complete_at": "2027-01-02T09:43:31.905Z",
+    "file": {
+      "id": "00000000-0000-4000-8000-000000000004",
+      "name": "REQ-0222-subtitles-v1-en.srt",
+      "mime_type": "application/x-subrip",
+      "size_bytes": 97
+    }
+  },
+  "service_request": {
+    "id": "00000000-0000-4000-8000-000000000005",
+    "reference": "REQ-0222",
+    "status": "revision_requested"
+  },
+  "project": {
+    "id": "00000000-0000-4000-8000-000000000006",
+    "reference": "PRJ-0218",
+    "title": "Tasks"
+  },
+  "tasks_reopened": [
+    {
+      "id": "00000000-0000-4000-8000-000000000007",
+      "reference": "TSK-0243",
+      "task_type": "subtitle_timing",
+      "status": "returned",
+      "assignee": {
+        "id": "00000000-0000-4000-8000-000000000008",
+        "full_name": "Kondwani Nyirenda"
+      },
+      "reopened_from": "approved"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000009",
+      "reference": "TSK-0245",
+      "task_type": "qa_review",
+      "status": "queued",
+      "assignee": null,
+      "reopened_from": "approved"
+    }
+  ],
+  "limits": {
+    "open_revision_limit": 3,
+    "open_revisions": 1,
+    "open_revisions_left": 2,
+    "free_window_days": 7,
+    "free_window_ends_at": "2026-12-26T09:43:31.905Z",
+    "within_free_window": true,
+    "decline_window_hours": 72,
+    "decline_until": "2026-12-22T09:43:32.011Z",
+    "can_decline": true
+  },
+  "comments": [
+    {
+      "id": "00000000-0000-4000-8000-00000000000a",
+      "author": {
+        "id": "00000000-0000-4000-8000-000000000002",
+        "full_name": "Takondwa Mbewe",
+        "user_type": "client"
+      },
+      "anchor_type": "timestamp",
+      "anchor_ms": 3500,
+      "anchor_ref": null,
+      "comment": "Move this to 4 s",
+      "is_resolved": false,
+      "created_at": "2026-12-19T09:43:31.999Z",
+      "updated_at": "2026-12-19T09:43:31.999Z"
+    }
+  ]
+}
+```
+
+#### Errors
+
+| Status | Code | When | Source |
+| --- | --- | --- | --- |
+| 400 | `VALIDATION_ERROR` | The request is not valid | seen in tests |
+| 401 | `TOKEN_EXPIRED` | The access token has expired: refresh it | middleware |
+| 401 | `UNAUTHORIZED` | No or invalid access token | middleware |
+| 403 | `PERMISSION_DENIED` | You need the "requests:view" permission to do this | seen in tests |
+| 404 | `NOT_FOUND` | Revision request not found | seen in tests |
+
+Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLOAD_TOO_LARGE or 400 JSON_TOO_DEEP for a bad JSON body. See [README](README.md#errors).
+
+#### Side effects
+
+- None recorded (read-only, or not observed in tests).
+
+#### UI notes
+
+- Screen: not mapped.
+- Types: `AdminGetRevisionResponse` (response).
+
+<a id="post-admin-revisions-revisionid-decision"></a>
+### POST /admin/revisions/{revisionId}/decision
+
+**Purpose:** Accept or decline a revision request (Body: decision accept or decline, reason (required to decline), billable). Accept confirms the reopened work (status in_progress). Decline, within settings revisions.decline_window_hours (72) and before the linguist starts the rework: reopened tasks back to approved, request and project back to delivered, the client told (revision_declined) with the reason, the delivered version's auto-approval clock restarted. 409 REVISION_ALREADY_DECIDED, DECLINE_WINDOW_PASSED, REVISION_WORK_STARTED, DELIVERABLE_NOT_CURRENT. Audited
+
+**Who can call it:** Staff with the `requests:edit` permission. Access: `requests:edit`. Scope: The scope of the permission in the user's roles (all, team or own) filters the records, inside the database query.
+
+**Phase:** 1 · **Status:** Implemented (example observed in tests)
+
+#### Request
+
+Authentication: Bearer access token.
+
+Headers:
+
+| Header | Required | Value |
+| --- | --- | --- |
+| Authorization | yes | Bearer <access token> |
+
+Path parameters:
+
+| Name | Type | Required | Constraints |
+| --- | --- | --- | --- |
+| `revisionId` | string (uuid) | yes |  |
+
+Body (JSON):
+
+| Field | Type | Required | Constraints |
+| --- | --- | --- | --- |
+| `decision` | "accept" \| "decline" | yes |  |
+| `reason` | string | no | min length 1; max length 2000 |
+| `billable` | boolean | no |  |
+
+Example (recorded):
+
+```json
+{
+  "decision": "decline",
+  "reason": "The timing follows the speech; the line is correct."
+}
+```
+
+#### Response
+
+Success: 200 · Content-Type: application/json
+
+Fields (inferred from recorded responses):
+
+| Field | Type | Nullable | Present | Notes |
+| --- | --- | --- | --- | --- |
+| `id` | string (uuid) | no | always |  |
+| `round` | number | no | always |  |
+| `status` | string | no | always | seen: in_progress, rejected |
+| `reason_type` | string | no | always | seen: error |
+| `summary` | string | no | always |  |
+| `is_billable` | boolean | no | always |  |
+| `requested_by` | object | no | always |  |
+| `requested_by.id` | string (uuid) | no | always |  |
+| `requested_by.full_name` | string | no | always |  |
+| `requested_by.email` | string (email) | no | always |  |
+| `comment_count` | number | no | always |  |
+| `created_at` | string (date-time) | no | always |  |
+| `updated_at` | string (date-time) | no | always |  |
+| `resolved_at` | string (date-time) | yes | always |  |
+| `resolved_by` | object | yes | always |  |
+| `resolved_by.id` | string (uuid) | no | always |  |
+| `resolved_by.full_name` | string | no | always |  |
+| `decision` | object | no | always |  |
+| `decision.decision` | string | no | always | seen: accept, decline |
+| `decision.reason` | string | yes | always |  |
+| `decision.decided_by` | object | no | always |  |
+| `decision.decided_by.id` | string (uuid) | no | always |  |
+| `decision.decided_by.full_name` | string | no | always |  |
+| `decision.decided_at` | string (date-time) | no | always |  |
+| `deliverable` | object | no | always |  |
+| `deliverable.id` | string (uuid) | no | always |  |
+| `deliverable.version` | number | no | always |  |
+| `deliverable.format` | string | no | always | seen: srt |
+| `deliverable.status` | string | no | always | seen: delivered |
+| `deliverable.delivered_at` | string (date-time) | no | always |  |
+| `deliverable.auto_complete_at` | string (date-time) | no | always |  |
+| `deliverable.file` | object | no | always |  |
+| `deliverable.file.id` | string (uuid) | no | always |  |
+| `deliverable.file.name` | string | no | always |  |
+| `deliverable.file.mime_type` | string | no | always | seen: application/x-subrip |
+| `deliverable.file.size_bytes` | number | no | always |  |
+| `service_request` | object | no | always |  |
+| `service_request.id` | string (uuid) | no | always |  |
+| `service_request.reference` | string | no | always |  |
+| `service_request.status` | string | no | always | seen: delivered, revision_requested |
+| `project` | object | no | always |  |
+| `project.id` | string (uuid) | no | always |  |
+| `project.reference` | string | no | always |  |
+| `project.title` | string | no | always |  |
+| `tasks_reopened` | object[] | no | always |  |
+| `tasks_reopened[].id` | string (uuid) | no | always |  |
+| `tasks_reopened[].reference` | string | no | always |  |
+| `tasks_reopened[].task_type` | string | no | always | seen: deliver, qa_review, subtitle_timing |
+| `tasks_reopened[].status` | string | no | always | seen: approved, queued, returned |
+| `tasks_reopened[].assignee` | object | yes | always |  |
+| `tasks_reopened[].assignee.id` | string (uuid) | no | always |  |
+| `tasks_reopened[].assignee.full_name` | string | no | always |  |
+| `tasks_reopened[].reopened_from` | string | no | always |  |
+| `limits` | object | no | always |  |
+| `limits.open_revision_limit` | number | no | always |  |
+| `limits.open_revisions` | number | no | always |  |
+| `limits.open_revisions_left` | number | no | always |  |
+| `limits.free_window_days` | number | no | always |  |
+| `limits.free_window_ends_at` | string (date-time) | no | always |  |
+| `limits.within_free_window` | boolean | no | always |  |
+| `limits.decline_window_hours` | number | no | always |  |
+| `limits.decline_until` | string (date-time) | no | always |  |
+| `limits.can_decline` | boolean | no | always |  |
+| `comments` | object[] | no | always |  |
+| `comments[].id` | string (uuid) | no | always |  |
+| `comments[].author` | object | no | always |  |
+| `comments[].author.id` | string (uuid) | no | always |  |
+| `comments[].author.full_name` | string | no | always |  |
+| `comments[].author.user_type` | string | no | always | seen: client |
+| `comments[].anchor_type` | string | no | always | seen: timestamp |
+| `comments[].anchor_ms` | number | no | always |  |
+| `comments[].anchor_ref` | null (only null seen) | yes | always |  |
+| `comments[].comment` | string | no | always |  |
+| `comments[].is_resolved` | boolean | no | always |  |
+| `comments[].created_at` | string (date-time) | no | always |  |
+| `comments[].updated_at` | string (date-time) | no | always |  |
+
+Example (recorded, ids fake, personal data replaced):
+
+```json
+{
+  "id": "00000000-0000-4000-8000-000000000001",
+  "round": 1,
+  "status": "rejected",
+  "reason_type": "error",
+  "summary": "The second line starts too early",
+  "is_billable": false,
+  "requested_by": {
+    "id": "00000000-0000-4000-8000-000000000002",
+    "full_name": "Takondwa Mbewe",
+    "email": "client.demo@example.com"
+  },
+  "comment_count": 1,
+  "created_at": "2026-12-19T09:43:34.762Z",
+  "updated_at": "2026-12-19T09:43:34.862Z",
+  "resolved_at": "2026-12-19T09:43:34.849Z",
+  "resolved_by": {
+    "id": "00000000-0000-4000-8000-000000000003",
+    "full_name": "Mphatso Chirwa"
+  },
+  "decision": {
+    "decision": "decline",
+    "reason": "The timing follows the speech; the line is correct.",
+    "decided_by": {
+      "id": "00000000-0000-4000-8000-000000000003",
+      "full_name": "Mphatso Chirwa"
+    },
+    "decided_at": "2026-12-19T09:43:34.920Z"
+  },
+  "deliverable": {
+    "id": "00000000-0000-4000-8000-000000000004",
+    "version": 1,
+    "format": "srt",
+    "status": "delivered",
+    "delivered_at": "2026-12-19T09:43:34.651Z",
+    "auto_complete_at": "2027-01-02T09:43:34.849Z",
+    "file": {
+      "id": "00000000-0000-4000-8000-000000000005",
+      "name": "REQ-0226-subtitles-v1-en.srt",
+      "mime_type": "application/x-subrip",
+      "size_bytes": 97
+    }
+  },
+  "service_request": {
+    "id": "00000000-0000-4000-8000-000000000006",
+    "reference": "REQ-0226",
+    "status": "delivered"
+  },
+  "project": {
+    "id": "00000000-0000-4000-8000-000000000007",
+    "reference": "PRJ-0222",
+    "title": "Tasks"
+  },
+  "tasks_reopened": [
+    {
+      "id": "00000000-0000-4000-8000-000000000008",
+      "reference": "TSK-0267",
+      "task_type": "subtitle_timing",
+      "status": "approved",
+      "assignee": {
+        "id": "00000000-0000-4000-8000-000000000009",
+        "full_name": "Kondwani Nyirenda"
+      },
+      "reopened_from": "approved"
+    },
+    {
+      "id": "00000000-0000-4000-8000-00000000000a",
+      "reference": "TSK-0269",
+      "task_type": "qa_review",
+      "status": "approved",
+      "assignee": null,
+      "reopened_from": "approved"
+    }
+  ],
+  "limits": {
+    "open_revision_limit": 3,
+    "open_revisions": 0,
+    "open_revisions_left": 3,
+    "free_window_days": 7,
+    "free_window_ends_at": "2026-12-26T09:43:34.651Z",
+    "within_free_window": true,
+    "decline_window_hours": 72,
+    "decline_until": "2026-12-22T09:43:34.762Z",
+    "can_decline": false
+  },
+  "comments": [
+    {
+      "id": "00000000-0000-4000-8000-00000000000b",
+      "author": {
+        "id": "00000000-0000-4000-8000-000000000002",
+        "full_name": "Takondwa Mbewe",
+        "user_type": "client"
+      },
+      "anchor_type": "timestamp",
+      "anchor_ms": 3500,
+      "anchor_ref": null,
+      "comment": "Move this to 4 s",
+      "is_resolved": false,
+      "created_at": "2026-12-19T09:43:34.749Z",
+      "updated_at": "2026-12-19T09:43:34.749Z"
+    }
+  ]
+}
+```
+
+#### Errors
+
+| Status | Code | When | Source |
+| --- | --- | --- | --- |
+| 400 | `VALIDATION_ERROR` | The request is not valid | seen in tests |
+| 401 | `TOKEN_EXPIRED` | The access token has expired: refresh it | middleware |
+| 401 | `UNAUTHORIZED` | No or invalid access token | middleware |
+| 403 | `PERMISSION_DENIED` | You need the "requests:edit" permission to do this | seen in tests |
+| 404 | `NOT_FOUND` | Revision request not found | seen in tests |
+| 409 | `DECLINE_WINDOW_PASSED` | A revision request can be declined within 72 hours | seen in tests |
+| 409 | `REVISION_ALREADY_DECIDED` | This revision request was already answered | seen in tests |
+| 409 | `REVISION_WORK_STARTED` | The work on this revision has started; it can no longer be declined | seen in tests |
+
+Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLOAD_TOO_LARGE or 400 JSON_TOO_DEEP for a bad JSON body. See [README](README.md#errors).
+
+#### Side effects
+
+- Audit log: `revision.accept (status open → in_progress)`
+- Audit log: `revision.decline (status open → rejected)`
+- Notification: notifyRevisionDeclined
+
+#### UI notes
+
+- Screen: not mapped.
+- Types: `AdminDecisionRevisionRequest` (body), `AdminDecisionRevisionResponse` (response).
 
 ## Support inbox, enquiries and conversations
 
@@ -60,7 +544,7 @@ Fields (inferred from recorded responses):
 | Field | Type | Nullable | Present | Notes |
 | --- | --- | --- | --- | --- |
 | `count` | number | no | always |  |
-| `next` | string | yes | always |  |
+| `next` | null (only null seen) | yes | always |  |
 | `previous` | null (only null seen) | yes | always |  |
 | `results` | object[] | no | always |  |
 | `results[].id` | string (uuid) | no | always |  |
@@ -96,13 +580,13 @@ Example (recorded, ids fake, personal data replaced):
 
 ```json
 {
-  "count": 73,
-  "next": "/api/v1/admin/support/tickets?page=2",
+  "count": 18,
+  "next": null,
   "previous": null,
   "results": [
     {
       "id": "00000000-0000-4000-8000-000000000001",
-      "reference": "TCK-0073",
+      "reference": "TCK-0018",
       "subject": "Cannot download my file",
       "description": "The download link says expired.",
       "category": "delivery",
@@ -112,7 +596,7 @@ Example (recorded, ids fake, personal data replaced):
       "client": {
         "id": "00000000-0000-4000-8000-000000000002",
         "full_name": "Takondwa Mbewe",
-        "email": "translator.demo@example.com",
+        "email": "transcriber.demo@example.com",
         "phone": null,
         "user_type": "client"
       },
@@ -120,15 +604,15 @@ Example (recorded, ids fake, personal data replaced):
       "project": null,
       "assignee": null,
       "conversation_id": "00000000-0000-4000-8000-000000000003",
-      "first_response_due_at": "2026-12-17T08:21:30.712Z",
+      "first_response_due_at": "2026-12-20T09:46:52.311Z",
       "first_responded_at": null,
       "resolved_at": null,
-      "created_at": "2026-12-16T08:21:30.715Z",
-      "updated_at": "2026-12-16T08:21:30.715Z"
+      "created_at": "2026-12-19T09:46:52.315Z",
+      "updated_at": "2026-12-19T09:46:52.315Z"
     },
     {
       "id": "00000000-0000-4000-8000-000000000004",
-      "reference": "TCK-0072",
+      "reference": "TCK-0017",
       "subject": "Wrong amount",
       "description": "I was charged twice.",
       "category": "billing",
@@ -138,14 +622,14 @@ Example (recorded, ids fake, personal data replaced):
       "client": {
         "id": "00000000-0000-4000-8000-000000000005",
         "full_name": "Takondwa Mbewe",
-        "email": "officer.demo@example.com",
+        "email": "translator.demo@example.com",
         "phone": null,
         "user_type": "client"
       },
       "organisation_id": null,
       "project": {
         "id": "00000000-0000-4000-8000-000000000006",
-        "reference": "PRJ-1387",
+        "reference": "PRJ-0381",
         "title": "Demo project"
       },
       "assignee": null,
@@ -153,8 +637,8 @@ Example (recorded, ids fake, personal data replaced):
       "first_response_due_at": null,
       "first_responded_at": null,
       "resolved_at": null,
-      "created_at": "2026-12-15T19:01:18.001Z",
-      "updated_at": "2026-12-15T19:01:18.001Z"
+      "created_at": "2026-12-19T09:45:49.560Z",
+      "updated_at": "2026-12-19T09:45:49.560Z"
     }
   ]
 }
@@ -260,7 +744,7 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000001",
-  "reference": "TCK-0076",
+  "reference": "TCK-0021",
   "subject": "Cannot download my file",
   "description": "The download link says expired.",
   "category": "delivery",
@@ -270,7 +754,7 @@ Example (recorded, ids fake, personal data replaced):
   "client": {
     "id": "00000000-0000-4000-8000-000000000002",
     "full_name": "Takondwa Mbewe",
-    "email": "translator.demo@example.com",
+    "email": "transcriber.demo@example.com",
     "phone": null,
     "user_type": "client"
   },
@@ -278,11 +762,11 @@ Example (recorded, ids fake, personal data replaced):
   "project": null,
   "assignee": null,
   "conversation_id": "00000000-0000-4000-8000-000000000003",
-  "first_response_due_at": "2026-12-17T08:21:32.186Z",
-  "first_responded_at": "2026-12-16T08:21:32.262Z",
+  "first_response_due_at": "2026-12-20T09:46:53.664Z",
+  "first_responded_at": "2026-12-19T09:46:53.736Z",
   "resolved_at": null,
-  "created_at": "2026-12-16T08:21:32.190Z",
-  "updated_at": "2026-12-16T08:21:32.237Z",
+  "created_at": "2026-12-19T09:46:53.668Z",
+  "updated_at": "2026-12-19T09:46:53.714Z",
   "messages": [
     {
       "id": "00000000-0000-4000-8000-000000000004",
@@ -299,7 +783,7 @@ Example (recorded, ids fake, personal data replaced):
       "attachments": [],
       "reply_to_id": null,
       "edited_at": null,
-      "created_at": "2026-12-16T08:21:32.188Z",
+      "created_at": "2026-12-19T09:46:53.665Z",
       "internal": false
     },
     {
@@ -317,7 +801,7 @@ Example (recorded, ids fake, personal data replaced):
       "attachments": [],
       "reply_to_id": null,
       "edited_at": null,
-      "created_at": "2026-12-16T08:21:32.242Z",
+      "created_at": "2026-12-19T09:46:53.717Z",
       "internal": false
     }
   ]
@@ -440,7 +924,7 @@ Example (recorded, ids fake, personal data replaced):
 {
   "ticket": {
     "id": "00000000-0000-4000-8000-000000000001",
-    "reference": "TCK-0076",
+    "reference": "TCK-0021",
     "subject": "Cannot download my file",
     "description": "The download link says expired.",
     "category": "delivery",
@@ -450,7 +934,7 @@ Example (recorded, ids fake, personal data replaced):
     "client": {
       "id": "00000000-0000-4000-8000-000000000002",
       "full_name": "Takondwa Mbewe",
-      "email": "translator.demo@example.com",
+      "email": "transcriber.demo@example.com",
       "phone": null,
       "user_type": "client"
     },
@@ -458,11 +942,11 @@ Example (recorded, ids fake, personal data replaced):
     "project": null,
     "assignee": null,
     "conversation_id": "00000000-0000-4000-8000-000000000003",
-    "first_response_due_at": "2026-12-17T08:21:32.186Z",
-    "first_responded_at": "2026-12-16T08:21:32.262Z",
+    "first_response_due_at": "2026-12-20T09:46:53.664Z",
+    "first_responded_at": "2026-12-19T09:46:53.736Z",
     "resolved_at": null,
-    "created_at": "2026-12-16T08:21:32.190Z",
-    "updated_at": "2026-12-16T08:21:32.237Z"
+    "created_at": "2026-12-19T09:46:53.668Z",
+    "updated_at": "2026-12-19T09:46:53.714Z"
   },
   "message": {
     "id": "00000000-0000-4000-8000-000000000004",
@@ -479,7 +963,7 @@ Example (recorded, ids fake, personal data replaced):
     "attachments": [],
     "reply_to_id": null,
     "edited_at": null,
-    "created_at": "2026-12-16T08:21:32.242Z",
+    "created_at": "2026-12-19T09:46:53.717Z",
     "internal": false
   }
 }
@@ -545,7 +1029,7 @@ Example (recorded):
 
 ```json
 {
-  "body": "Client is upset. INTERNAL--de91-4baf-9bb6-"
+  "body": "Client is upset. INTERNAL--c9ad-4879-974b-"
 }
 ```
 
@@ -604,7 +1088,7 @@ Example (recorded, ids fake, personal data replaced):
 {
   "ticket": {
     "id": "00000000-0000-4000-8000-000000000001",
-    "reference": "TCK-0076",
+    "reference": "TCK-0021",
     "subject": "Cannot download my file",
     "description": "The download link says expired.",
     "category": "delivery",
@@ -614,7 +1098,7 @@ Example (recorded, ids fake, personal data replaced):
     "client": {
       "id": "00000000-0000-4000-8000-000000000002",
       "full_name": "Takondwa Mbewe",
-      "email": "translator.demo@example.com",
+      "email": "transcriber.demo@example.com",
       "phone": null,
       "user_type": "client"
     },
@@ -622,11 +1106,11 @@ Example (recorded, ids fake, personal data replaced):
     "project": null,
     "assignee": null,
     "conversation_id": "00000000-0000-4000-8000-000000000003",
-    "first_response_due_at": "2026-12-17T08:21:32.186Z",
-    "first_responded_at": "2026-12-16T08:21:32.262Z",
+    "first_response_due_at": "2026-12-20T09:46:53.664Z",
+    "first_responded_at": "2026-12-19T09:46:53.736Z",
     "resolved_at": null,
-    "created_at": "2026-12-16T08:21:32.190Z",
-    "updated_at": "2026-12-16T08:21:32.237Z"
+    "created_at": "2026-12-19T09:46:53.668Z",
+    "updated_at": "2026-12-19T09:46:53.714Z"
   },
   "message": {
     "id": "00000000-0000-4000-8000-000000000004",
@@ -639,11 +1123,11 @@ Example (recorded, ids fake, personal data replaced):
     "message_type": "internal",
     "channel": "portal",
     "status": "sent",
-    "body": "Client is upset. INTERNAL--de91-4baf-9bb6-",
+    "body": "Client is upset. INTERNAL--c9ad-4879-974b-",
     "attachments": [],
     "reply_to_id": null,
     "edited_at": null,
-    "created_at": "2026-12-16T08:21:33.772Z",
+    "created_at": "2026-12-19T09:46:54.075Z",
     "internal": true
   }
 }
@@ -753,7 +1237,7 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000001",
-  "reference": "TCK-0077",
+  "reference": "TCK-0022",
   "subject": "Cannot download my file",
   "description": "The download link says expired.",
   "category": "billing",
@@ -763,7 +1247,7 @@ Example (recorded, ids fake, personal data replaced):
   "client": {
     "id": "00000000-0000-4000-8000-000000000002",
     "full_name": "Takondwa Mbewe",
-    "email": "translator.demo@example.com",
+    "email": "transcriber.demo@example.com",
     "phone": null,
     "user_type": "client"
   },
@@ -771,11 +1255,11 @@ Example (recorded, ids fake, personal data replaced):
   "project": null,
   "assignee": null,
   "conversation_id": "00000000-0000-4000-8000-000000000003",
-  "first_response_due_at": "2026-12-17T08:21:34.018Z",
+  "first_response_due_at": "2026-12-20T09:46:54.334Z",
   "first_responded_at": null,
   "resolved_at": null,
-  "created_at": "2026-12-16T08:21:34.021Z",
-  "updated_at": "2026-12-16T08:21:34.058Z"
+  "created_at": "2026-12-19T09:46:54.337Z",
+  "updated_at": "2026-12-19T09:46:54.391Z"
 }
 ```
 
@@ -882,7 +1366,7 @@ Example (recorded, ids fake, personal data replaced):
 {
   "ticket": {
     "id": "00000000-0000-4000-8000-000000000002",
-    "reference": "TCK-0074",
+    "reference": "TCK-0019",
     "subject": "Cannot download my file",
     "description": "The download link says expired.",
     "category": "delivery",
@@ -892,7 +1376,7 @@ Example (recorded, ids fake, personal data replaced):
     "client": {
       "id": "00000000-0000-4000-8000-000000000003",
       "full_name": "Takondwa Mbewe",
-      "email": "translator.demo@example.com",
+      "email": "transcriber.demo@example.com",
       "phone": null,
       "user_type": "client"
     },
@@ -903,11 +1387,11 @@ Example (recorded, ids fake, personal data replaced):
       "full_name": "Mphatso Chirwa"
     },
     "conversation_id": "00000000-0000-4000-8000-000000000004",
-    "first_response_due_at": "2026-12-17T08:21:31.807Z",
+    "first_response_due_at": "2026-12-20T09:46:53.295Z",
     "first_responded_at": null,
     "resolved_at": null,
-    "created_at": "2026-12-16T08:21:31.810Z",
-    "updated_at": "2026-12-16T08:21:31.924Z"
+    "created_at": "2026-12-19T09:46:53.298Z",
+    "updated_at": "2026-12-19T09:46:53.429Z"
   },
   "changed": true
 }
@@ -1030,7 +1514,7 @@ Example (recorded, ids fake, personal data replaced):
 {
   "ticket": {
     "id": "00000000-0000-4000-8000-000000000001",
-    "reference": "TCK-0077",
+    "reference": "TCK-0022",
     "subject": "Cannot download my file",
     "description": "The download link says expired.",
     "category": "billing",
@@ -1040,7 +1524,7 @@ Example (recorded, ids fake, personal data replaced):
     "client": {
       "id": "00000000-0000-4000-8000-000000000002",
       "full_name": "Takondwa Mbewe",
-      "email": "translator.demo@example.com",
+      "email": "transcriber.demo@example.com",
       "phone": null,
       "user_type": "client"
     },
@@ -1048,11 +1532,11 @@ Example (recorded, ids fake, personal data replaced):
     "project": null,
     "assignee": null,
     "conversation_id": "00000000-0000-4000-8000-000000000003",
-    "first_response_due_at": "2026-12-17T08:21:34.018Z",
-    "first_responded_at": "2026-12-16T08:21:34.121Z",
-    "resolved_at": "2026-12-16T08:21:34.133Z",
-    "created_at": "2026-12-16T08:21:34.021Z",
-    "updated_at": "2026-12-16T08:21:34.131Z"
+    "first_response_due_at": "2026-12-20T09:46:54.334Z",
+    "first_responded_at": "2026-12-19T09:46:54.457Z",
+    "resolved_at": "2026-12-19T09:46:54.468Z",
+    "created_at": "2026-12-19T09:46:54.337Z",
+    "updated_at": "2026-12-19T09:46:54.468Z"
   },
   "message": {
     "id": "00000000-0000-4000-8000-000000000004",
@@ -1069,7 +1553,7 @@ Example (recorded, ids fake, personal data replaced):
     "attachments": [],
     "reply_to_id": null,
     "edited_at": null,
-    "created_at": "2026-12-16T08:21:34.113Z",
+    "created_at": "2026-12-19T09:46:54.444Z",
     "internal": false
   },
   "changed": true
@@ -1144,11 +1628,11 @@ Fields (inferred from recorded responses):
 | Field | Type | Nullable | Present | Notes |
 | --- | --- | --- | --- | --- |
 | `count` | number | no | always |  |
-| `next` | string | yes | always |  |
+| `next` | null (only null seen) | yes | always |  |
 | `previous` | null (only null seen) | yes | always |  |
 | `results` | object[] | no | always |  |
 | `results[].id` | string (uuid) | no | always |  |
-| `results[].enquiry_type` | string | no | always | seen: casting, contact, join_team, quote, voice_audition |
+| `results[].enquiry_type` | string | no | always | seen: contact, join_team, quote |
 | `results[].status` | string | no | always | seen: contacted, converted, new |
 | `results[].name` | string | no | always |  |
 | `results[].email` | string (email) | yes | always |  |
@@ -1156,19 +1640,19 @@ Fields (inferred from recorded responses):
 | `results[].subject` | string | yes | always |  |
 | `results[].message` | string | yes | always |  |
 | `results[].message_format` | string | no | always | seen: text |
-| `results[].service_interest` | string | yes | always |  |
+| `results[].service_interest` | null (only null seen) | yes | always |  |
 | `results[].attachments` | object[] | no | always |  |
 | `results[].attachments[].file_id` | string (uuid) | no | always |  |
 | `results[].attachments[].name` | string | no | always |  |
 | `results[].attachments[].size_bytes` | number | no | always |  |
-| `results[].attachments[].mime_type` | string | no | always | seen: audio/mpeg, image/jpeg |
-| `results[].source` | string | yes | always | seen: client_portal, landing_page |
+| `results[].attachments[].mime_type` | string | no | always | seen: audio/mpeg |
+| `results[].source` | string | yes | always | seen: client_portal |
 | `results[].utm` | object | no | always |  |
-| `results[].utm.utm_source` | string | no | sometimes | seen: facebook |
-| `results[].utm.utm_campaign` | string | no | sometimes |  |
 | `results[].utm.utm_term` | string | no | sometimes |  |
 | `results[].utm.utm_medium` | string | no | sometimes |  |
+| `results[].utm.utm_source` | string | no | sometimes | seen: facebook |
 | `results[].utm.utm_content` | string | no | sometimes |  |
+| `results[].utm.utm_campaign` | string | no | sometimes |  |
 | `results[].consent_privacy` | boolean | no | always |  |
 | `results[].assignee` | object | yes | always |  |
 | `results[].assignee.id` | string (uuid) | no | always |  |
@@ -1185,46 +1669,39 @@ Example (recorded, ids fake, personal data replaced):
 
 ```json
 {
-  "count": 70,
-  "next": "/api/v1/admin/enquiries?page=2",
+  "count": 10,
+  "next": null,
   "previous": null,
   "results": [
     {
       "id": "00000000-0000-4000-8000-000000000001",
-      "enquiry_type": "contact",
+      "enquiry_type": "quote",
       "status": "new",
-      "name": "Demo",
-      "email": "translator.demo@example.com",
+      "name": "Takondwa Mbewe",
+      "email": "orgclient.demo@example.com",
       "phone": null,
-      "subject": null,
-      "message": null,
+      "subject": "Custom quote for PRJ-0278: Radio interviews",
+      "message": "Please quote for 20 more minutes of audio.",
       "message_format": "text",
       "service_interest": null,
-      "attachments": [
-        {
-          "file_id": "00000000-0000-4000-8000-000000000002",
-          "name": "interview.mp3",
-          "size_bytes": 17,
-          "mime_type": "audio/mpeg"
-        }
-      ],
-      "source": null,
+      "attachments": [],
+      "source": "client_portal",
       "utm": {},
       "consent_privacy": true,
       "assignee": null,
       "converted_project": null,
-      "created_at": "2026-12-16T08:19:55.473Z",
-      "updated_at": "2026-12-16T08:19:55.473Z"
+      "created_at": "2026-12-19T09:44:16.843Z",
+      "updated_at": "2026-12-19T09:44:16.843Z"
     },
     {
-      "id": "00000000-0000-4000-8000-000000000003",
-      "enquiry_type": "contact",
+      "id": "00000000-0000-4000-8000-000000000002",
+      "enquiry_type": "join_team",
       "status": "new",
-      "name": "Chikondi Banda",
-      "email": "orgclient.demo@example.com",
+      "name": "Applicant",
+      "email": "translator.demo@example.com",
       "phone": null,
       "subject": null,
-      "message": "Hi",
+      "message": null,
       "message_format": "text",
       "service_interest": null,
       "attachments": [],
@@ -1233,8 +1710,8 @@ Example (recorded, ids fake, personal data replaced):
       "consent_privacy": true,
       "assignee": null,
       "converted_project": null,
-      "created_at": "2026-12-15T19:02:57.329Z",
-      "updated_at": "2026-12-15T19:02:57.329Z"
+      "created_at": "2026-12-19T09:23:31.630Z",
+      "updated_at": "2026-12-19T09:23:31.630Z"
     }
   ]
 }
@@ -1366,8 +1843,8 @@ Example (recorded, ids fake, personal data replaced):
     "full_name": "Mphatso Chirwa"
   },
   "converted_project": null,
-  "created_at": "2026-12-16T08:21:34.334Z",
-  "updated_at": "2026-12-16T08:21:34.446Z"
+  "created_at": "2026-12-19T09:46:54.684Z",
+  "updated_at": "2026-12-19T09:46:54.848Z"
 }
 ```
 
@@ -1492,7 +1969,7 @@ Example (recorded, ids fake, personal data replaced):
     "enquiry_type": "contact",
     "status": "converted",
     "name": "Thoko Phiri",
-    "email": "client.demo@example.com",
+    "email": "orgclient.demo@example.com",
     "phone": "+26599*****67",
     "subject": "Interview transcripts",
     "message": "Please call me.",
@@ -1508,30 +1985,30 @@ Example (recorded, ids fake, personal data replaced):
     },
     "converted_project": {
       "id": "00000000-0000-4000-8000-000000000003",
-      "reference": "PRJ-1567",
+      "reference": "PRJ-0416",
       "title": "Interview transcripts",
       "status": "draft"
     },
-    "created_at": "2026-12-16T08:21:34.514Z",
-    "updated_at": "2026-12-16T08:21:34.584Z"
+    "created_at": "2026-12-19T09:46:54.947Z",
+    "updated_at": "2026-12-19T09:46:54.999Z"
   },
   "client": {
     "id": "00000000-0000-4000-8000-000000000004",
     "full_name": "Thokozani Phiri",
-    "email": "client.demo@example.com",
+    "email": "orgclient.demo@example.com",
     "phone": "+26599*****67",
     "status": "invited",
     "created": true
   },
   "project": {
     "id": "00000000-0000-4000-8000-000000000003",
-    "reference": "PRJ-1567",
+    "reference": "PRJ-0416",
     "title": "Interview transcripts",
     "status": "draft"
   },
   "invitation": {
     "sent_by": "email",
-    "expires_at": "2026-12-23T08:21:34.628Z"
+    "expires_at": "2026-12-26T09:46:55.017Z"
   }
 }
 ```
@@ -1640,7 +2117,7 @@ Example (recorded, ids fake, personal data replaced):
 
 ```json
 {
-  "count": 144,
+  "count": 46,
   "next": "/api/v1/admin/conversations?page=2",
   "previous": null,
   "results": [
@@ -1651,7 +2128,7 @@ Example (recorded, ids fake, personal data replaced):
       "project": null,
       "ticket": {
         "id": "00000000-0000-4000-8000-000000000002",
-        "reference": "TCK-0073",
+        "reference": "TCK-0018",
         "status": "open"
       },
       "assignee": null,
@@ -1664,13 +2141,13 @@ Example (recorded, ids fake, personal data replaced):
         },
         "status": "sent",
         "body": "The download link says expired.",
-        "created_at": "2026-12-16T08:21:30.713Z"
+        "created_at": "2026-12-19T09:46:52.312Z"
       },
       "needs_reply": true,
       "is_participant": false,
       "unread_count": null,
-      "last_message_at": "2026-12-16T08:21:30.713Z",
-      "created_at": "2026-12-16T08:21:30.720Z"
+      "last_message_at": "2026-12-19T09:46:52.312Z",
+      "created_at": "2026-12-19T09:46:52.319Z"
     },
     {
       "id": "00000000-0000-4000-8000-000000000005",
@@ -1678,7 +2155,7 @@ Example (recorded, ids fake, personal data replaced):
       "subject": "Radio interviews",
       "project": {
         "id": "00000000-0000-4000-8000-000000000006",
-        "reference": "PRJ-1501",
+        "reference": "PRJ-0241",
         "title": "Radio interviews"
       },
       "ticket": null,
@@ -1692,13 +2169,13 @@ Example (recorded, ids fake, personal data replaced):
         },
         "status": "sent",
         "body": "m29",
-        "created_at": "2026-12-16T08:20:12.277Z"
+        "created_at": "2026-12-19T09:43:50.172Z"
       },
       "needs_reply": true,
       "is_participant": false,
       "unread_count": null,
-      "last_message_at": "2026-12-16T08:20:12.277Z",
-      "created_at": "2026-12-16T08:20:11.372Z"
+      "last_message_at": "2026-12-19T09:43:50.172Z",
+      "created_at": "2026-12-19T09:43:49.241Z"
     }
   ]
 }
@@ -1809,7 +2286,7 @@ Example (recorded, ids fake, personal data replaced):
   "attachments": [],
   "reply_to_id": null,
   "edited_at": null,
-  "created_at": "2026-12-16T08:21:35.878Z",
+  "created_at": "2026-12-19T09:46:55.788Z",
   "internal": false
 }
 ```
@@ -2042,7 +2519,7 @@ Query parameters:
 | `from` | string (date) | no |  |
 | `to` | string (date) | no |  |
 
-Example query: `?action=t443b989c.&entity_type=fixture&entity_id=00000000-0000-4000-8000-000000000001`
+Example query: `?action=t6787e174.&entity_type=fixture&entity_id=00000000-0000-4000-8000-000000000001`
 
 #### Response
 
@@ -2059,7 +2536,7 @@ Fields (inferred from recorded responses):
 | `previous` | string | yes | always |  |
 | `results` | object[] | no | always |  |
 | `results[].id` | string | no | always |  |
-| `results[].action` | string | no | always | seen: setting.update, t443b989c.create, t443b989c.secret, t443b989c.update |
+| `results[].action` | string | no | always | seen: setting.update, t6787e174.create, t6787e174.secret, t6787e174.update |
 | `results[].entity_type` | string | no | always | seen: fixture, setting |
 | `results[].entity_id` | string (uuid) | no | always |  |
 | `results[].actor` | object | yes | always |  |
@@ -2080,8 +2557,8 @@ Example (recorded, ids fake, personal data replaced):
   "previous": null,
   "results": [
     {
-      "id": "4083",
-      "action": "t443b989c.secret",
+      "id": "1396",
+      "action": "t6787e174.secret",
       "entity_type": "fixture",
       "entity_id": "00000000-0000-4000-8000-000000000001",
       "actor": null,
@@ -2090,8 +2567,8 @@ Example (recorded, ids fake, personal data replaced):
       "occurred_at": "2026-03-03T07:00:00.000Z"
     },
     {
-      "id": "4082",
-      "action": "t443b989c.update",
+      "id": "1395",
+      "action": "t6787e174.update",
       "entity_type": "fixture",
       "entity_id": "00000000-0000-4000-8000-000000000001",
       "actor": {
@@ -2162,7 +2639,7 @@ Fields (inferred from recorded responses):
 | Field | Type | Nullable | Present | Notes |
 | --- | --- | --- | --- | --- |
 | `id` | string | no | always |  |
-| `action` | string | no | always | seen: t443b989c.secret |
+| `action` | string | no | always | seen: t6787e174.secret |
 | `entity_type` | string | no | always | seen: fixture |
 | `entity_id` | string (uuid) | no | always |  |
 | `actor` | null (only null seen) | yes | always |  |
@@ -2176,8 +2653,8 @@ Example (recorded, ids fake, personal data replaced):
 
 ```json
 {
-  "id": "4083",
-  "action": "t443b989c.secret",
+  "id": "1396",
+  "action": "t6787e174.secret",
   "entity_type": "fixture",
   "entity_id": "00000000-0000-4000-8000-000000000001",
   "actor": null,
@@ -2319,7 +2796,7 @@ Example (recorded, ids fake, personal data replaced):
           "sensitive": false,
           "requires_reauth": false,
           "alerts_super_admins": false,
-          "updated_at": "2026-12-07T03:36:31.009Z",
+          "updated_at": "2026-12-19T09:21:55.258Z",
           "updated_by": null
         }
       ]
@@ -2482,7 +2959,7 @@ Example (recorded, ids fake, personal data replaced):
   "sensitive": false,
   "requires_reauth": true,
   "alerts_super_admins": true,
-  "updated_at": "2026-12-16T08:25:10.449Z",
+  "updated_at": "2026-12-19T09:48:09.926Z",
   "updated_by": {
     "id": "00000000-0000-4000-8000-000000000001",
     "full_name": "Mphatso Chirwa"
@@ -2611,17 +3088,9 @@ Example (recorded, ids fake, personal data replaced):
         }
       },
       "matches_environment": true,
-      "last_test": {
-        "ok": true,
-        "message": "Provider \"simulator\" is available; no payment was created",
-        "tested_at": "2026-12-15T19:01:26.651Z",
-        "tested_by": "00000000-0000-4000-8000-000000000001"
-      },
-      "updated_at": "2026-12-15T19:01:26.657Z",
-      "updated_by": {
-        "id": "00000000-0000-4000-8000-000000000001",
-        "full_name": "Mphatso Chirwa"
-      }
+      "last_test": null,
+      "updated_at": null,
+      "updated_by": null
     },
     {
       "provider": "sms",
@@ -2651,17 +3120,9 @@ Example (recorded, ids fake, personal data replaced):
         }
       },
       "matches_environment": true,
-      "last_test": {
-        "ok": true,
-        "message": "Sent to your own phone with fake-sms",
-        "tested_at": "2026-12-15T19:01:26.616Z",
-        "tested_by": "00000000-0000-4000-8000-000000000001"
-      },
-      "updated_at": "2026-12-15T19:01:26.622Z",
-      "updated_by": {
-        "id": "00000000-0000-4000-8000-000000000001",
-        "full_name": "Mphatso Chirwa"
-      }
+      "last_test": null,
+      "updated_at": null,
+      "updated_by": null
     }
   ]
 }
@@ -2759,11 +3220,7 @@ Fields (inferred from recorded responses):
 | `environment.summary.user` | null (only null seen) | yes | always |  |
 | `environment.summary.from` | null (only null seen) | yes | always |  |
 | `matches_environment` | boolean | no | always |  |
-| `last_test` | object | no | always |  |
-| `last_test.ok` | boolean | no | always |  |
-| `last_test.message` | string | no | always |  |
-| `last_test.tested_at` | string (date-time) | no | always |  |
-| `last_test.tested_by` | string (uuid) | no | always |  |
+| `last_test` | null (only null seen) | yes | always |  |
 | `updated_at` | string (date-time) | no | always |  |
 | `updated_by` | object | no | always |  |
 | `updated_by.id` | string (uuid) | no | always |  |
@@ -2805,15 +3262,10 @@ Example (recorded, ids fake, personal data replaced):
     }
   },
   "matches_environment": true,
-  "last_test": {
-    "ok": false,
-    "message": "Connection refused",
-    "tested_at": "2026-12-15T19:01:26.557Z",
-    "tested_by": "00000000-0000-4000-8000-000000000001"
-  },
-  "updated_at": "2026-12-16T08:25:10.700Z",
+  "last_test": null,
+  "updated_at": "2026-12-19T09:48:10.221Z",
   "updated_by": {
-    "id": "00000000-0000-4000-8000-000000000002",
+    "id": "00000000-0000-4000-8000-000000000001",
     "full_name": "Mphatso Chirwa"
   }
 }
@@ -2890,7 +3342,7 @@ Example (recorded, ids fake, personal data replaced):
   "provider": "email",
   "ok": true,
   "message": "Sent to your own address with fake",
-  "tested_at": "2026-12-16T08:25:11.297Z",
+  "tested_at": "2026-12-19T09:48:11.002Z",
   "tested_by": "00000000-0000-4000-8000-000000000001"
 }
 ```

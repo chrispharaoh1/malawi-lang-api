@@ -674,6 +674,10 @@ CREATE TABLE quality_reviews (
   decision varchar(10) NOT NULL,
   CONSTRAINT ck_quality_reviews_decision CHECK (decision IN ('approved', 'returned', 'reassigned')),
   comments text,
+  -- Submission round the decision was made on, and the reviewer's line comments (Prompt B6).
+  round smallint,
+  CONSTRAINT ck_quality_reviews_round CHECK (round IS NULL OR round >= 0),
+  line_comments jsonb NOT NULL DEFAULT '[]',
   reviewed_at timestamptz NOT NULL DEFAULT now(),
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()

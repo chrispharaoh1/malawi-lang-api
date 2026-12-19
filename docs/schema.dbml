@@ -603,6 +603,8 @@ Table quality_reviews [note: 'A moderators check of finished work.'] {
   accuracy_score smallint [note: '1 to 5']
   decision varchar(10) [not null]
   comments text
+  round smallint [note: 'Submission round the decision was made on']
+  line_comments jsonb [not null, default: '[]', note: 'Line comments: target_type, target_id, text']
   reviewed_at timestamptz [not null, default: `now()`]
   created_at timestamptz [not null, default: `now()`]
   updated_at timestamptz [not null, default: `now()`]

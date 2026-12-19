@@ -1,6 +1,6 @@
 # API Endpoints
 
-Total endpoints: 507 (Phase 1: 308, Phase 2: 172, Phase 3: 12, Phase 4: 15), plus 5 operations-only routes outside `/api/v1` (see Webhooks and Operations).
+Total endpoints: 513 (Phase 1: 314, Phase 2: 172, Phase 3: 12, Phase 4: 15), plus 5 operations-only routes outside `/api/v1` (see Webhooks and Operations).
 Base path: `/api/v1`. Access column: a permission (module:action) or a role. Phase 1 = MVP, 2 = finance and team features, 3 = AI, 4 = partner API. Build Phase 1 first; mark later endpoints `TODO(phase-N)`.
 
 ## Authentication and Account
@@ -267,7 +267,7 @@ Used by Super Admin, Admin, Moderator, Officer and custom roles. Every endpoint 
 | Method | Path | Description | Access | Phase |
 |---|---|---|---|---|
 | GET | `/admin/requests` | List and filter service requests (Filters: status, service, assignee, deadline, priority, q) | requests:view | 1 |
-| GET | `/admin/requests/{requestId}` | Full request: files, specifications, tasks, client, activity | requests:view | 1 |
+| GET | `/admin/requests/{requestId}` | Full request: files, specifications, tasks, client, activity (transcripts [{ id, file_id, version, status, style, word_count, language, updated_at }] and subtitle_tracks [{ id, version, status, track_type, format, cue_count, language, updated_at }] of the request, newest version first; approval { approved_at, automatic, approved_by } once the client approved, approved_by null and automatic true when housekeeping approved it, else null) | requests:view | 1 |
 | PATCH | `/admin/requests/{requestId}` | Edit priority, difficulty, due date, price | requests:edit | 1 |
 | POST | `/admin/requests/{requestId}/status` | Change status with a reason | requests:change_status | 1 |
 | POST | `/admin/requests/{requestId}/assign` | Assign the responsible officer | requests:assign | 1 |
@@ -276,6 +276,9 @@ Used by Super Admin, Admin, Moderator, Officer and custom roles. Every endpoint 
 | POST | `/admin/requests/{requestId}/generate-tasks` | Create tasks from the service pipeline | tasks:create | 1 |
 | POST | `/admin/requests/bulk` | Bulk assign or change status (Body: ids, action) | requests:change_status | 1 |
 | GET | `/admin/requests/{requestId}/history` | Status history (Lookup list, unpaginated: { results } with every item; no page, page_size, count, next or previous) | requests:view | 1 |
+| GET | `/admin/requests/{requestId}/revisions` | The client's revision requests on the request, oldest first: id, round, status, reason_type, summary, is_billable, requested_by, comment_count, decision { decision, reason, decided_by, decided_at } or null, deliverable, service_request, project, tasks_reopened [{ id, reference, task_type, status, assignee, reopened_from }], limits { open_revision_limit, open_revisions, open_revisions_left, free_window_days, free_window_ends_at, within_free_window, decline_window_hours, decline_until, can_decline } (Lookup list, unpaginated: { results } with every item; no page, page_size, count, next or previous) | requests:view | 1 |
+| GET | `/admin/revisions/{revisionId}` | One revision request, as in the list, with comments [{ id, anchor_type, anchor_ms, anchor_ref, comment, is_resolved, author, created_at }] (revision requests carry no attachments) | requests:view | 1 |
+| POST | `/admin/revisions/{revisionId}/decision` | Accept or decline a revision request (Body: decision accept or decline, reason (required to decline), billable). Accept confirms the reopened work (status in_progress). Decline, within settings revisions.decline_window_hours (72) and before the linguist starts the rework: reopened tasks back to approved, request and project back to delivered, the client told (revision_declined) with the reason, the delivered version's auto-approval clock restarted. 409 REVISION_ALREADY_DECIDED, DECLINE_WINDOW_PASSED, REVISION_WORK_STARTED, DELIVERABLE_NOT_CURRENT. Audited | requests:edit | 1 |
 | GET | `/admin/requests/export` | Export the filtered list as CSV | requests:view | 2 |
 
 ### Deliverables
@@ -284,9 +287,12 @@ Finished work sent to the client. A draft is made from the request's transcript,
 
 | Method | Path | Description | Access | Phase |
 |---|---|---|---|---|
-| POST | `/admin/requests/{requestId}/deliverables` | Create a draft deliverable (Body: source transcript, subtitles or upload; transcript_id + format txt/srt/csv/docx, track_id + format srt/vtt, or file_id; notes) | requests:edit | 1 |
+| POST | `/admin/requests/{requestId}/deliverables` | Create a draft deliverable (Body: source transcript, subtitles or upload; transcript_id + format txt/srt/csv/docx (timestamps: false leaves the times out of txt and docx), track_id + format srt/vtt (max_line_length 20 to 100 re-wraps each cue's lines), or file_id; notes) | requests:edit | 1 |
 | GET | `/admin/requests/{requestId}/deliverables` | All versions with status and signed download links (Lookup list, unpaginated: { results } with every item; no page, page_size, count, next or previous) | requests:view | 1 |
-| POST | `/admin/deliverables/{deliverableId}/publish` | Deliver to the client: needs intake check and QA approved (409 NOT_READY_TO_DELIVER); a super admin may override with a reason (Body: override, reason) | requests:change_status | 1 |
+| POST | `/admin/deliverables/{deliverableId}/publish` | Deliver to the client: needs intake check and QA approved (409 NOT_READY_TO_DELIVER); a super admin may override with a reason (Body: override, reason, payment_override, message). Honours an optional Idempotency-Key header (a retry answers the first result with Idempotent-Replayed: true). message (up to 2000 characters) is stored with the version and sent in the client's deliverable_ready notification. With settings delivery.require_payment (default true), 409 PAYMENT_REQUIRED with details.invoices [{ id, reference, status, total, balance_due, currency }] while an issued, partially paid or overdue invoice of the project is unpaid, unless the organisation has payment terms; a super admin may deliver anyway with payment_override and a reason (audited). Publishing resolves the request's open revision requests | requests:change_status | 1 |
+| POST | `/admin/requests/{requestId}/deliverables/publish-all` | Publish every draft of the request in one transaction with one client notification (Body and checks as publish; optional Idempotency-Key). Returns { count, results }. 409 NO_DRAFTS | requests:change_status | 1 |
+| DELETE | `/admin/deliverables/{deliverableId}` | Delete a draft (a generated file is marked deleted; an uploaded file stays). 409 DELIVERABLE_NOT_DRAFT for any other status. Audited | requests:edit | 1 |
+| GET | `/admin/deliverables/{deliverableId}/content` | Staff preview of any version, draft included: type text or subtitles (cues), up to 1 MB, as for the client; otherwise type media or file with link { url, expires_at, disposition } (inline for audio and video) to staff with files:download, else link null with a hint. Each link is written to the audit log | requests:view | 1 |
 
 ### Projects
 
@@ -319,7 +325,7 @@ Finished work sent to the client. A draft is made from the request's transcript,
 | GET | `/admin/tasks` | List tasks (Each task has title, blocked, blocked_by and unblock_hint, e.g. "Complete or reassign TSK-0010 (Intake check)"; pay.rate_missing for a linguist task without a rate) (Also round (submissions so far, 0 = never submitted), priority (low, normal, high, urgent) and language_pair { source, target } ({ code, name } or null). Filters language_source, language_target (codes) and priority; sort due_at, created_at or submitted_at. Default sort -created_at, except status=submitted alone (the review queue): submitted_at, oldest first) | tasks:view | 1 |
 | GET | `/admin/tasks/board` | Kanban data grouped by status | tasks:view | 2 |
 | GET | `/admin/tasks/{taskId}` | Task detail (Also blocked, blocked_by and unblock_hint, as in the list) (history items are { id, from, to, reason, actor { id, name } or null, at }, oldest first; from_status, to_status, changed_by and changed_at repeat them for existing callers) | tasks:view | 1 |
-| GET | `/admin/tasks/{taskId}/work` | Submitted work, read only, for review (The task's current submission: task, kind (transcript or subtitles), round, version, submitted_at; segments [{ id, seq, start_ms, end_ms, speaker { id, label, name } or null, text, is_unclear, updated_at }] or cues [{ id, seq, start_ms, end_ms, text, char_count, reading_speed_cps, source_text, updated_at }] (source_text: the transcript spoken during the cue when the subtitles are a translation); transcript or track; media { file_id, name, mime_type, duration_ms, stream_path, waveform_path }, played through GET /files/{fileId}/stream and /waveform, which reviewers may read while the task is submitted; previous_submission { round, submitted_at, version, segments, cues } or null; checks { limits, total, empty, overlaps, over_max_cps, long_lines, small_gaps, lines_with_problems } (each { count, ids }, null when it does not apply to transcripts; limits from settings quality.checks.max_cps (25), max_chars_per_line (42), max_lines_per_cue (2), min_gap_ms (80)); reviews [{ id, round, decision, reason, comments, reviewer, decided_at }]. 409 WORK_NOT_SUBMITTED before the first submission or while the linguist reworks it (readable when submitted, returned or approved); 409 NO_REVIEWABLE_WORK for tasks without a transcript or subtitles) | tasks:view or quality:review (each within its scope) | 1 |
+| GET | `/admin/tasks/{taskId}/work` | Submitted work, read only, for review (The task's current submission: task, kind (transcript or subtitles), round, version, submitted_at; segments [{ id, seq, start_ms, end_ms, speaker { id, label, name } or null, text, is_unclear, updated_at }] or cues [{ id, seq, start_ms, end_ms, text, char_count, reading_speed_cps, source_text, updated_at }] (source_text: the transcript spoken during the cue when the subtitles are a translation); transcript or track; media { file_id, name, mime_type, duration_ms, stream_path, waveform_path }, played through GET /files/{fileId}/stream and /waveform, which reviewers may read while the task is submitted; previous_submission { round, submitted_at, version, segments, cues } or null; checks { limits, total, empty, overlaps, over_max_cps, long_lines, small_gaps, lines_with_problems } (each { count, ids }, null when it does not apply to transcripts; limits from settings quality.checks.max_cps (25), max_chars_per_line (42), max_lines_per_cue (2), min_gap_ms (80)); reviews [{ id, round, decision, reason, comments, reviewer, decided_at }]. editing_in_progress: true while the task is returned or the linguist is reworking it (then the last submitted snapshot is answered, never the work in progress); 409 WORK_NOT_SUBMITTED before the first submission; 409 NO_REVIEWABLE_WORK for tasks without a transcript or subtitles) | tasks:view or quality:review (each within its scope) | 1 |
 | POST | `/admin/requests/{requestId}/tasks` | Add a task to a request | tasks:create | 1 |
 | PATCH | `/admin/tasks/{taskId}` | Edit deadline, instructions, rate (Fields due_at, instructions, pay_rate, pay_unit, currency (MWK or USD); answers the updated task with pay_amount = pay_rate x request quantity) | tasks:edit | 1 |
 | POST | `/admin/tasks/{taskId}/assign` | Assign to a linguist (Someone who cannot take the task: 409 ASSIGNEE_NOT_ELIGIBLE with details.reason, 409 LINGUIST_UNAVAILABLE or 409 NDA_REQUIRED) (Staff steps go to active staff with tasks:work or tasks:view. Assigned is always 200 with warnings [{ code, message, fix?, settings? }]: NO_PAY_RATE has fix { method PATCH, path /admin/tasks/{id}, field pay_rate } and the settings that give a rate (pay.task_rates.<service>, pay.default_rate.<service>); LINGUIST_BUSY) | tasks:assign | 1 |
@@ -334,7 +340,7 @@ Finished work sent to the client. A draft is made from the request's transcript,
 | Method | Path | Description | Access | Phase |
 |---|---|---|---|---|
 | GET | `/admin/quality/queue` | Work waiting for review | quality:view | 2 |
-| GET | `/admin/quality/tasks/{taskId}` | Review workspace: deliverable, draft comparison, checklist | quality:view | 2 |
+| GET | `/admin/quality/tasks/{taskId}` | Review workspace: deliverable, draft comparison, checklist (Replaced by GET /admin/tasks/{taskId}/work in Phase 1: build nothing here) | quality:view | 2 |
 | POST | `/admin/quality/reviews` | Submit a review: score, checklist answers, decision | quality:review | 2 |
 | GET | `/admin/quality/reviews` | Past reviews | quality:view | 2 |
 | GET | `/admin/quality/checklists` | Checklist templates | quality:view | 2 |
@@ -679,7 +685,7 @@ For transcribers, translators, subtitlers, proofreaders and voice artists. Lingu
 | GET | `/work/tasks/{taskId}` | Task with brief, files and deadline (Also blocked, blocked_by and unblock_hint, and review, as in the list: a returned task keeps its reason and line comments through the next round) | Linguist | 1 |
 | POST | `/work/tasks/{taskId}/accept` | Accept a task offered to me | Linguist | 2 |
 | POST | `/work/tasks/{taskId}/decline` | Decline or release a task with a reason | Linguist | 2 |
-| POST | `/work/tasks/{taskId}/start` | Start work (409 TASK_NOT_READY while an earlier step is unfinished, with details waiting_for, blocked_by and unblock_hint) | Linguist | 1 |
+| POST | `/work/tasks/{taskId}/start` | Start work (409 TASK_BLOCKED while an earlier step is unfinished, with details task_id, waiting_for, blocked_by, unblock_hint and legacy_code TASK_NOT_READY, the code this answered before) | Linguist | 1 |
 | POST | `/work/tasks/{taskId}/time` | Record time spent | Linguist | 2 |
 | POST | `/work/tasks/{taskId}/submit` | Submit for review (Runs automatic checks first) | Linguist | 1 |
 | GET | `/work/tasks/{taskId}/files` | Files for the task (Lookup list, unpaginated: { results } with every item; no page, page_size, count, next or previous) | Linguist | 1 |
@@ -704,7 +710,7 @@ For transcribers, translators, subtitlers, proofreaders and voice artists. Lingu
 | Method | Path | Description | Access | Phase |
 |---|---|---|---|---|
 | GET | `/work/tasks/{taskId}/transcript` | Transcript with segments and speakers (Also brief { instructions, client_notes, glossaries with term_count, style_guides } and media { file_id, url, expires_at }, a short-lived stream URL of the source, or null; the full brief stays at GET /work/tasks/{taskId}/brief) | Linguist | 1 |
-| PUT | `/work/transcripts/{transcriptId}/segments` | Save many segments at once (auto-save) (Optimistic version check) (Every transcript and subtitle edit: 409 TASK_BLOCKED with details blocked_by and unblock_hint while the task waits for an earlier step; 409 TASK_NOT_EDITABLE when it only needs starting) | Linguist | 1 |
+| PUT | `/work/transcripts/{transcriptId}/segments` | Save many segments at once (auto-save) (Optimistic version check) (Body: base_version, segments: the whole list; send each existing segment with its id to keep the id, leave id out for new ones; segments left out are deleted. saved { updated, inserted, deleted, inserted_ids, removed_ids }) (Every transcript and subtitle edit: 409 TASK_BLOCKED with details blocked_by and unblock_hint while the task waits for an earlier step; 409 TASK_NOT_EDITABLE when it only needs starting) | Linguist | 1 |
 | POST | `/work/transcripts/{transcriptId}/segments` | Insert a segment | Linguist | 1 |
 | PATCH | `/work/transcripts/{transcriptId}/segments/{segmentId}` | Edit text, time or speaker | Linguist | 1 |
 | DELETE | `/work/transcripts/{transcriptId}/segments/{segmentId}` | Delete a segment | Linguist | 1 |
@@ -723,12 +729,12 @@ For transcribers, translators, subtitlers, proofreaders and voice artists. Lingu
 | Method | Path | Description | Access | Phase |
 |---|---|---|---|---|
 | GET | `/work/tasks/{taskId}/subtitles` | Subtitle track with cues (Also brief and media, as for the transcript editor) | Linguist | 1 |
-| PUT | `/work/subtitle-tracks/{trackId}/cues` | Save many cues at once (409 TASK_BLOCKED or TASK_NOT_EDITABLE, as for transcript edits) | Linguist | 1 |
+| PUT | `/work/subtitle-tracks/{trackId}/cues` | Save many cues at once (Body: base_version, cues: the whole list; ids kept for cues sent with their id, new ids for the rest, cues left out deleted. saved { kept, inserted, deleted, inserted_ids, removed_ids }) (409 TASK_BLOCKED or TASK_NOT_EDITABLE, as for transcript edits) | Linguist | 1 |
 | POST | `/work/subtitle-tracks/{trackId}/cues` | Add a cue | Linguist | 1 |
 | PATCH | `/work/subtitle-tracks/{trackId}/cues/{cueId}` | Edit text or timing | Linguist | 1 |
 | DELETE | `/work/subtitle-tracks/{trackId}/cues/{cueId}` | Delete a cue | Linguist | 1 |
 | POST | `/work/subtitle-tracks/{trackId}/auto-segment` | Create cues from a transcript | Linguist | 2 |
-| POST | `/work/subtitle-tracks/{trackId}/check` | Run quality checks: length, speed, overlaps, spelling | Linguist | 1 |
+| POST | `/work/subtitle-tracks/{trackId}/check` | Run quality checks: length, speed, overlaps, spelling (limits from settings quality.checks.*, the same the reviewer sees; answered in limits) | Linguist | 1 |
 | POST | `/work/subtitle-tracks/{trackId}/import` | Import an SRT or VTT file | Linguist | 2 |
 | GET | `/work/subtitle-tracks/{trackId}/export` | Export as SRT or VTT | Linguist | 1 |
 

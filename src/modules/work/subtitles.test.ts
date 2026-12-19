@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { staffWith } from '../../../tests/helpers/admin.js';
 import { binaryParser } from '../../../tests/helpers/billing.js';
 import { expectError } from '../../../tests/helpers/auth.js';
-import { linguistWith } from '../../../tests/helpers/linguists.js';
+import { clearSetting, linguistWith, setSetting } from '../../../tests/helpers/linguists.js';
 import { newClient, type Client } from '../../../tests/helpers/projects.js';
 import { auditCount, type SignedInUser } from '../../../tests/helpers/staff.js';
 import {
@@ -41,6 +41,8 @@ async function editing(user: SignedInUser = linguist) {
   const s = await openSubtitles(user, order.timingId);
   return { ...order, trackId: s.track.id, base: s.track.base_version };
 }
+
+const rowIds = (rows: unknown) => (rows as { id: string }[]).map((r) => r.id);
 
 const save = (trackId: string, base: string, cues: object[], user = linguist) =>
   workPut(user, `/subtitle-tracks/${trackId}/cues`, { base_version: base, cues });
@@ -163,7 +165,8 @@ describe('saving cues', () => {
       cue(3000, 4000, 'Ndili bwino, zikomo\nkwambiri bambo.'),
     ]);
     expect(res.status, JSON.stringify(res.body)).toBe(200);
-    expect(res.body.saved).toEqual({ kept: 0, inserted: 2, deleted: 0 });
+    expect(res.body.saved).toMatchObject({ kept: 0, inserted: 2, deleted: 0, removed_ids: [] });
+    expect(res.body.saved.inserted_ids).toEqual(rowIds(res.body.cues));
     expect(res.body.cues).toMatchObject([
       { seq: 1, char_count: 18, reading_speed_cps: '9.00', warnings: [] },
       // 34 characters (the line break does not count) in 1 second.
@@ -178,9 +181,38 @@ describe('saving cues', () => {
       cue(1000, 3000, 'Moni!', { id: first.id, seq: 1 }),
     ]);
     expect(next.status, JSON.stringify(next.body)).toBe(200);
-    expect(next.body.saved).toEqual({ kept: 1, inserted: 1, deleted: 1 });
+    const [, dropped] = res.body.cues as { id: string }[];
+    // Ids stay stable: the cue sent back keeps its id; the new one is listed, the dropped one too.
+    expect(next.body.saved).toEqual({
+      kept: 1,
+      inserted: 1,
+      deleted: 1,
+      inserted_ids: [next.body.cues[1].id],
+      removed_ids: [dropped.id],
+    });
     expect(await seqs(trackId)).toEqual(['1:Moni!', '2:Second']);
     expect(next.body.cues[0]).toMatchObject({ id: first.id, char_count: 5 });
+  });
+
+  it('keeps every cue id across saves when the editor sends the ids back (line comments)', async () => {
+    const { trackId, base } = await editing();
+    const one = await save(trackId, base, [
+      cue(1000, 2000, 'One'),
+      cue(2500, 3500, 'Two'),
+      cue(4000, 5000, 'Three'),
+    ]);
+    const ids = rowIds(one.body.cues);
+    // Edit texts and times, insert a cue between: the three ids are unchanged.
+    const two = await save(trackId, one.body.track.base_version as string, [
+      cue(1000, 2100, 'One, edited', { id: ids[0] }),
+      cue(2200, 2400, 'New'),
+      cue(2500, 3600, 'Two, edited', { id: ids[1] }),
+      cue(4000, 5000, 'Three', { id: ids[2] }),
+    ]);
+    expect(two.status, JSON.stringify(two.body)).toBe(200);
+    const after = rowIds(two.body.cues);
+    expect([after[0], after[2], after[3]]).toEqual(ids);
+    expect(two.body.saved).toMatchObject({ inserted_ids: [after[1]], removed_ids: [] });
   });
 
   it('refuses a stale base_version with 409 VERSION_CONFLICT and the current state', async () => {
@@ -343,6 +375,35 @@ describe('checks and export', () => {
       400,
       'VALIDATION_ERROR',
     );
+  });
+
+  it('uses the review limits (settings quality.checks.*) for warnings, check and submit', async () => {
+    const { trackId, base, timingId } = await editing();
+    // 18 characters in 1 second: fine with the default maximum (25 per second).
+    const fine = await save(trackId, base, [cue(1000, 2000, 'Moni, muli bwanji?')]);
+    expect(fine.body.cues[0].warnings).toEqual([]);
+    try {
+      await setSetting('quality.checks.max_cps', 15);
+      await setSetting('quality.checks.max_chars_per_line', 12);
+      const res = await workPost(linguist, `/subtitle-tracks/${trackId}/check`);
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      expect(res.body.limits).toMatchObject({ max_cps: 15, max_chars_per_line: 12 });
+      const errors = res.body.errors as { code: string }[];
+      expect(errors.map((e) => e.code).sort()).toEqual(['LINE_TOO_LONG', 'READING_SPEED_TOO_HIGH']);
+      // Saving stores the warnings with the same limits; submit refuses the cue.
+      const again = await save(trackId, fine.body.track.base_version as string, [
+        cue(1000, 2000, 'Moni, muli bwanji?', { id: fine.body.cues[0].id }),
+      ]);
+      expect(again.body.cues[0].warnings).toEqual(['LINE_TOO_LONG', 'READING_SPEED_TOO_HIGH']);
+      expectError(
+        await workPost(linguist, `/tasks/${timingId}/submit`),
+        422,
+        'SUBMIT_CHECKS_FAILED',
+      );
+    } finally {
+      await clearSetting('quality.checks.max_cps');
+      await clearSetting('quality.checks.max_chars_per_line');
+    }
   });
 
   it('exports SRT and WebVTT downloads (audited)', async () => {

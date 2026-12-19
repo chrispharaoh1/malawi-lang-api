@@ -31,7 +31,7 @@ export type AdminListAuditLogsQuery = {
  */
 export type AdminListAuditLogsItem = {
   id: string;
-  /** values seen: setting.update, t443b989c.create, t443b989c.secret, t443b989c.update */
+  /** values seen: setting.update, t6787e174.create, t6787e174.secret, t6787e174.update */
   action: string;
   /** values seen: fixture, setting */
   entity_type: string;
@@ -64,7 +64,7 @@ export type AdminListAuditLogsResponse = Page<AdminListAuditLogsItem>;
  */
 export type AdminGetAuditLogResponse = {
   id: string;
-  /** values seen: t443b989c.secret */
+  /** values seen: t6787e174.secret */
   action: string;
   /** values seen: fixture */
   entity_type: string;
@@ -225,7 +225,7 @@ export type AdminListEnquiriesQuery = {
 export type AdminListEnquiriesItem = {
   /** format: uuid */
   id: string;
-  /** values seen: casting, contact, join_team, quote, voice_audition */
+  /** values seen: contact, join_team, quote */
   enquiry_type: string;
   /** values seen: contacted, converted, new */
   status: string;
@@ -236,23 +236,23 @@ export type AdminListEnquiriesItem = {
   message: null | string;
   /** values seen: text */
   message_format: string;
-  service_interest: null | string;
+  service_interest: null;
   attachments: {
     /** format: uuid */
     file_id: string;
     name: string;
     size_bytes: number;
-    /** values seen: audio/mpeg, image/jpeg */
+    /** values seen: audio/mpeg */
     mime_type: string;
   }[];
   source: null | string;
   utm: {
-    /** values seen: facebook */
-    utm_source?: string;
-    utm_campaign?: string;
     utm_term?: string;
     utm_medium?: string;
+    /** values seen: facebook */
+    utm_source?: string;
     utm_content?: string;
+    utm_campaign?: string;
   };
   consent_privacy: boolean;
   assignee: null | {
@@ -506,14 +506,7 @@ export type AdminReplaceIntegrationResponse = {
     };
   };
   matches_environment: boolean;
-  last_test: {
-    ok: boolean;
-    message: string;
-    /** format: date-time */
-    tested_at: string;
-    /** format: uuid */
-    tested_by: string;
-  };
+  last_test: null;
   /** format: date-time */
   updated_at: string;
   updated_by: {
@@ -535,6 +528,259 @@ export type AdminTestIntegrationResponse = {
   tested_at: string;
   /** format: uuid */
   tested_by: string;
+};
+
+/**
+ * Response of GET /api/v1/admin/revisions/{revisionId}.
+ * @remarks Inferred from recorded responses (fields seen in tests).
+ */
+export type AdminGetRevisionResponse = {
+  /** format: uuid */
+  id: string;
+  round: number;
+  /** values seen: open */
+  status: string;
+  /** values seen: error */
+  reason_type: string;
+  summary: string;
+  is_billable: boolean;
+  requested_by: {
+    /** format: uuid */
+    id: string;
+    full_name: string;
+    /** format: email */
+    email: string;
+  };
+  comment_count: number;
+  /** format: date-time */
+  created_at: string;
+  /** format: date-time */
+  updated_at: string;
+  resolved_at: null;
+  resolved_by: null;
+  decision: null;
+  deliverable: {
+    /** format: uuid */
+    id: string;
+    version: number;
+    /** values seen: srt */
+    format: string;
+    /** values seen: delivered */
+    status: string;
+    /** format: date-time */
+    delivered_at: string;
+    /** format: date-time */
+    auto_complete_at: string;
+    file: {
+      /** format: uuid */
+      id: string;
+      name: string;
+      /** values seen: application/x-subrip */
+      mime_type: string;
+      size_bytes: number;
+    };
+  };
+  service_request: {
+    /** format: uuid */
+    id: string;
+    reference: string;
+    /** values seen: revision_requested */
+    status: string;
+  };
+  project: {
+    /** format: uuid */
+    id: string;
+    reference: string;
+    title: string;
+  };
+  tasks_reopened: Array<{
+    /** format: uuid */
+    id: string;
+    reference: string;
+    /** values seen: deliver, qa_review, subtitle_timing */
+    task_type: string;
+    /** values seen: queued, returned */
+    status: string;
+    assignee: null | {
+      /** format: uuid */
+      id: string;
+      full_name: string;
+    };
+    reopened_from: string;
+  }>;
+  limits: {
+    open_revision_limit: number;
+    open_revisions: number;
+    open_revisions_left: number;
+    free_window_days: number;
+    /** format: date-time */
+    free_window_ends_at: string;
+    within_free_window: boolean;
+    decline_window_hours: number;
+    /** format: date-time */
+    decline_until: string;
+    can_decline: boolean;
+  };
+  comments: {
+    /** format: uuid */
+    id: string;
+    author: {
+      /** format: uuid */
+      id: string;
+      full_name: string;
+      /** values seen: client */
+      user_type: string;
+    };
+    /** values seen: timestamp */
+    anchor_type: string;
+    anchor_ms: number;
+    anchor_ref: null;
+    comment: string;
+    is_resolved: boolean;
+    /** format: date-time */
+    created_at: string;
+    /** format: date-time */
+    updated_at: string;
+  }[];
+};
+
+/**
+ * Request body of POST /api/v1/admin/revisions/{revisionId}/decision.
+ */
+export type AdminDecisionRevisionRequest = {
+  decision: "accept" | "decline";
+  /** min length 1; max length 2000 */
+  reason?: string;
+  billable?: boolean;
+};
+
+/**
+ * Response of POST /api/v1/admin/revisions/{revisionId}/decision.
+ * @remarks Inferred from recorded responses (fields seen in tests).
+ */
+export type AdminDecisionRevisionResponse = {
+  /** format: uuid */
+  id: string;
+  round: number;
+  /** values seen: in_progress, rejected */
+  status: string;
+  /** values seen: error */
+  reason_type: string;
+  summary: string;
+  is_billable: boolean;
+  requested_by: {
+    /** format: uuid */
+    id: string;
+    full_name: string;
+    /** format: email */
+    email: string;
+  };
+  comment_count: number;
+  /** format: date-time */
+  created_at: string;
+  /** format: date-time */
+  updated_at: string;
+  resolved_at: null | string;
+  resolved_by: null | {
+    /** format: uuid */
+    id: string;
+    full_name: string;
+  };
+  decision: {
+    /** values seen: accept, decline */
+    decision: string;
+    reason: null | string;
+    decided_by: {
+      /** format: uuid */
+      id: string;
+      full_name: string;
+    };
+    /** format: date-time */
+    decided_at: string;
+  };
+  deliverable: {
+    /** format: uuid */
+    id: string;
+    version: number;
+    /** values seen: srt */
+    format: string;
+    /** values seen: delivered */
+    status: string;
+    /** format: date-time */
+    delivered_at: string;
+    /** format: date-time */
+    auto_complete_at: string;
+    file: {
+      /** format: uuid */
+      id: string;
+      name: string;
+      /** values seen: application/x-subrip */
+      mime_type: string;
+      size_bytes: number;
+    };
+  };
+  service_request: {
+    /** format: uuid */
+    id: string;
+    reference: string;
+    /** values seen: delivered, revision_requested */
+    status: string;
+  };
+  project: {
+    /** format: uuid */
+    id: string;
+    reference: string;
+    title: string;
+  };
+  tasks_reopened: Array<{
+    /** format: uuid */
+    id: string;
+    reference: string;
+    /** values seen: deliver, qa_review, subtitle_timing */
+    task_type: string;
+    /** values seen: approved, queued, returned */
+    status: string;
+    assignee: null | {
+      /** format: uuid */
+      id: string;
+      full_name: string;
+    };
+    reopened_from: string;
+  }>;
+  limits: {
+    open_revision_limit: number;
+    open_revisions: number;
+    open_revisions_left: number;
+    free_window_days: number;
+    /** format: date-time */
+    free_window_ends_at: string;
+    within_free_window: boolean;
+    decline_window_hours: number;
+    /** format: date-time */
+    decline_until: string;
+    can_decline: boolean;
+  };
+  comments: {
+    /** format: uuid */
+    id: string;
+    author: {
+      /** format: uuid */
+      id: string;
+      full_name: string;
+      /** values seen: client */
+      user_type: string;
+    };
+    /** values seen: timestamp */
+    anchor_type: string;
+    anchor_ms: number;
+    anchor_ref: null;
+    comment: string;
+    is_resolved: boolean;
+    /** format: date-time */
+    created_at: string;
+    /** format: date-time */
+    updated_at: string;
+  }[];
 };
 
 /**

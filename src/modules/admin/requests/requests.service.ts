@@ -249,12 +249,14 @@ export const adminRequestsService = {
   async get(user: AuthUser, scope: Scope, requestId: string) {
     const row = await repo.findDetail(requestId, staffRequestWhere(user, scope));
     if (!row) throw new NotFoundError('Service request not found');
-    const [quotes, invoices, history, tags, notesCount] = await Promise.all([
+    const [quotes, invoices, history, tags, notesCount, transcripts, tracks] = await Promise.all([
       repo.projectQuotes(row.project_id),
       repo.projectInvoices(row.project_id),
       repo.statusHistory(ENTITY.request, row.id),
       repo.tagsFor(ENTITY.request, [row.id]),
       repo.notesCount(ENTITY.request, row.id),
+      repo.transcripts(row.id),
+      repo.subtitleTracks(row.id),
     ]);
     return toAdminRequestDetail(row, {
       quotes,
@@ -262,6 +264,8 @@ export const adminRequestsService = {
       history,
       tags: tags.get(row.id) ?? [],
       notesCount,
+      transcripts,
+      tracks,
     });
   },
 

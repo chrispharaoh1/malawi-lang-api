@@ -124,7 +124,13 @@ describe('bulk save (auto-save)', () => {
       seg(2500, 4000, 'Ndili bwino'),
     ]);
     expect(first.status, JSON.stringify(first.body)).toBe(200);
-    expect(first.body.saved).toEqual({ updated: 0, inserted: 3, deleted: 0 });
+    expect(first.body.saved).toMatchObject({
+      updated: 0,
+      inserted: 3,
+      deleted: 0,
+      removed_ids: [],
+    });
+    expect(first.body.saved.inserted_ids).toEqual(rowIds(first.body.segments));
     expect(first.body.transcript.word_count).toBe(7);
     const [a, b, c] = first.body.segments as { id: string; edited_by: string }[];
     expect(a.edited_by).toBe(linguist.id);
@@ -138,7 +144,15 @@ describe('bulk save (auto-save)', () => {
     ]);
     // The new first segment overlaps "Moni nonse" by 1 ms only: within the 50 ms tolerance.
     expect(second.status, JSON.stringify(second.body)).toBe(200);
-    expect(second.body.saved).toEqual({ updated: 1, inserted: 1, deleted: 1 });
+    expect(second.body.saved).toEqual({
+      updated: 1,
+      inserted: 1,
+      deleted: 1,
+      inserted_ids: [second.body.segments[0].id],
+      removed_ids: [b.id],
+    });
+    // Ids stay stable: the segments sent back with their id keep it (line comments point at them).
+    expect(rowIds(second.body.segments).slice(1)).toEqual([a.id, c.id]);
     expect(await seqs(e.tid)).toEqual(['1:x', '2:Moni nonse', '3:Ndili bwino, zikomo']);
     expect(rowIds(second.body.segments)).not.toContain(b.id);
     expect(second.body.transcript.word_count).toBe(6);

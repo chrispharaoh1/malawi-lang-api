@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { seedDemoAccounts } from '../../prisma/seed-demo-accounts.js';
+import { DELIVERY_TITLES } from '../../prisma/seed-demo-delivery.js';
 import { speechLikeSamples } from '../../prisma/seed-demo-review.js';
 import { prisma } from '../../src/lib/prisma.js';
 import { notificationsSettled } from '../../src/services/notification.service.js';
@@ -104,6 +105,66 @@ describe('demo seed', () => {
     const parsed = JSON.parse(review.comments!) as { reason: string; comments: unknown[] };
     expect(parsed.reason).toBeTruthy();
     expect(parsed.comments).toHaveLength(2);
+  });
+
+  it('has the four delivery orders, each with its deliverable, and a file for every delivered request', async () => {
+    const rows = await prisma.service_requests.findMany({
+      where: { projects: { title: { startsWith: '[DEMO] Delivery:' } } },
+      select: {
+        status: true,
+        projects: { select: { title: true } },
+        tasks: { select: { task_type: true, status: true }, orderBy: { sequence: 'asc' } },
+        deliverables: { select: { status: true, version: true } },
+      },
+    });
+    const byTitle = new Map(rows.map((r) => [r.projects.title, r]));
+    const ready = byTitle.get(DELIVERY_TITLES.ready)!;
+    expect(ready.status).toBe('in_progress');
+    expect(ready.tasks.map((t) => `${t.task_type}:${t.status}`)).toEqual([
+      'intake_check:approved',
+      'transcribe:approved',
+      'qa_review:approved',
+      'deliver:queued',
+    ]);
+    expect(ready.deliverables).toEqual([{ status: 'draft', version: 1 }]);
+    expect(byTitle.get(DELIVERY_TITLES.delivered)).toMatchObject({
+      status: 'delivered',
+      deliverables: [{ status: 'delivered', version: 1 }],
+    });
+    const revision = byTitle.get(DELIVERY_TITLES.revision)!;
+    expect(revision.status).toBe('revision_requested');
+    expect(revision.tasks.map((t) => t.status)).toEqual([
+      'approved',
+      'returned',
+      'queued',
+      'queued',
+    ]);
+    expect(byTitle.get(DELIVERY_TITLES.approved)).toMatchObject({
+      status: 'completed',
+      deliverables: [{ status: 'approved', version: 1 }],
+    });
+    expect(
+      await prisma.revision_requests.count({
+        where: {
+          status: 'open',
+          deliverables: {
+            service_requests: { projects: { title: DELIVERY_TITLES.revision } },
+          },
+        },
+      }),
+    ).toBe(1);
+
+    // Every delivered request of a demo client has a delivered deliverable with a file.
+    const missing = await prisma.service_requests.count({
+      where: {
+        status: 'delivered',
+        projects: {
+          users_projects_client_user_idTousers: { email: { endsWith: '.demo@example.com' } },
+        },
+        deliverables: { none: { status: 'delivered' } },
+      },
+    });
+    expect(missing).toBe(0);
   });
 
   it('makes the same clip on every run', () => {

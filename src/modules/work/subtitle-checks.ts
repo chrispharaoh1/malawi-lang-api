@@ -1,12 +1,20 @@
 import {
-  MAX_CHARS_PER_LINE,
   MAX_CUE_DURATION_MS,
-  MAX_LINES_PER_CUE,
   MIN_CUE_DURATION_MS,
-  MIN_GAP_MS,
-  READING_SPEED_MAX_CPS,
+  QUALITY_CHECK_DEFAULTS,
   READING_SPEED_WARN_CPS,
 } from '../../config/subtitle-rules.js';
+
+/**
+ * The limits the checks use: the settings quality.checks.* (settingsService.qualityCheckLimits),
+ * the same ones the reviewer's checks use. Left out, the defaults (QUALITY_CHECK_DEFAULTS).
+ */
+export interface CheckLimits {
+  max_cps: number;
+  max_chars_per_line: number;
+  max_lines_per_cue: number;
+  min_gap_ms: number;
+}
 
 /*
  * Pure subtitle checks: derived fields of one cue (stored on every save) and the quality
@@ -49,39 +57,45 @@ export function readingSpeed(text: string, startMs: number, endMs: number): numb
 type Rule = { code: string; blocking: boolean; message: string };
 
 /** Problems of one cue on its own, and the gap/overlap with the cue before it. */
-function cueRules(cue: CueForCheck, previous: CueForCheck | undefined): Rule[] {
+function cueRules(
+  cue: CueForCheck,
+  previous: CueForCheck | undefined,
+  limits: CheckLimits = QUALITY_CHECK_DEFAULTS,
+): Rule[] {
   const rules: Rule[] = [];
+  // A warning below the maximum: 20 characters per second, or the maximum when it is lower.
+  const warnCps = Math.min(READING_SPEED_WARN_CPS, limits.max_cps);
   const lines = cueLines(cue.text);
   const duration = cue.end_ms - cue.start_ms;
   if (!charCount(cue.text)) {
     rules.push({ code: 'EMPTY_TEXT', blocking: true, message: 'The cue has no text' });
   }
-  if (lines.length > MAX_LINES_PER_CUE) {
+  if (lines.length > limits.max_lines_per_cue) {
     rules.push({
       code: 'TOO_MANY_LINES',
       blocking: true,
-      message: `More than ${MAX_LINES_PER_CUE} lines`,
+      message: `More than ${limits.max_lines_per_cue} lines`,
     });
   }
-  if (lines.some((l) => l.length > MAX_CHARS_PER_LINE)) {
+  if (lines.some((l) => l.length > limits.max_chars_per_line)) {
     rules.push({
       code: 'LINE_TOO_LONG',
       blocking: true,
-      message: `A line has more than ${MAX_CHARS_PER_LINE} characters`,
+      message: `A line has more than ${limits.max_chars_per_line} characters`,
     });
   }
   const cps = readingSpeed(cue.text, cue.start_ms, cue.end_ms);
-  if (cps > READING_SPEED_MAX_CPS) {
+  if (cps > limits.max_cps) {
     rules.push({
       code: 'READING_SPEED_TOO_HIGH',
       blocking: true,
-      message: `Reading speed ${cps} characters per second (maximum ${READING_SPEED_MAX_CPS})`,
+      message: `Reading speed ${cps} characters per second (maximum ${limits.max_cps})`,
     });
-  } else if (cps > READING_SPEED_WARN_CPS) {
+  } else if (cps > warnCps) {
     rules.push({
       code: 'READING_SPEED_HIGH',
       blocking: false,
-      message: `Reading speed ${cps} characters per second (aim for ${READING_SPEED_WARN_CPS} or less)`,
+      message: `Reading speed ${cps} characters per second (aim for ${warnCps} or less)`,
     });
   }
   if (duration < MIN_CUE_DURATION_MS) {
@@ -106,11 +120,11 @@ function cueRules(cue: CueForCheck, previous: CueForCheck | undefined): Rule[] {
         blocking: true,
         message: `Starts ${-gap} ms before cue ${previous.seq} ends`,
       });
-    } else if (gap > 0 && gap < MIN_GAP_MS) {
+    } else if (gap > 0 && gap < limits.min_gap_ms) {
       rules.push({
         code: 'GAP_TOO_SMALL',
         blocking: true,
-        message: `Only ${gap} ms after cue ${previous.seq} (minimum ${MIN_GAP_MS}, or 0)`,
+        message: `Only ${gap} ms after cue ${previous.seq} (minimum ${limits.min_gap_ms}, or 0)`,
       });
     }
   }
@@ -118,23 +132,30 @@ function cueRules(cue: CueForCheck, previous: CueForCheck | undefined): Rule[] {
 }
 
 /** Stored per cue on every save: char_count, reading_speed_cps and warnings (codes). */
-export function derivedFields(cue: CueForCheck, previous: CueForCheck | undefined) {
+export function derivedFields(
+  cue: CueForCheck,
+  previous: CueForCheck | undefined,
+  limits?: CheckLimits,
+) {
   return {
     char_count: Math.min(32767, charCount(cue.text)),
     reading_speed_cps: readingSpeed(cue.text, cue.start_ms, cue.end_ms),
-    warnings: cueRules(cue, previous).map((r) => r.code),
+    warnings: cueRules(cue, previous, limits).map((r) => r.code),
   };
 }
 
 /** Check of a whole track (cues in seq order): blocking errors and warnings, each per cue. */
-export function checkTrack(cues: readonly CueForCheck[]): {
+export function checkTrack(
+  cues: readonly CueForCheck[],
+  limits?: CheckLimits,
+): {
   errors: CueIssue[];
   warnings: CueIssue[];
 } {
   const errors: CueIssue[] = [];
   const warnings: CueIssue[] = [];
   cues.forEach((cue, i) => {
-    for (const rule of cueRules(cue, cues[i - 1])) {
+    for (const rule of cueRules(cue, cues[i - 1], limits)) {
       (rule.blocking ? errors : warnings).push({
         code: rule.code,
         message: `Cue ${cue.seq}: ${rule.message}`,
