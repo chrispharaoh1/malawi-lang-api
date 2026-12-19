@@ -32,7 +32,7 @@ export type AdminListExchangeRatesItem = {
   rate: string;
   /** format: date-time */
   effective_from: string;
-  set_by: null | {
+  set_by: {
     /** format: uuid */
     id: string;
     full_name: string;
@@ -165,7 +165,7 @@ export type AdminListInvoicesItem = {
     title: string;
   };
   quote_id: null | string;
-  /** values seen: issued, overdue, paid, partially_paid */
+  /** values seen: issued, paid */
   status: string;
   /** values seen: MWK */
   currency: string;
@@ -181,14 +181,18 @@ export type AdminListInvoicesItem = {
   amount_paid: string;
   /** format: decimal */
   balance: string;
-  promo_code: null;
-  issued_at: null | string;
+  promo_code: null | string;
+  /** format: date-time */
+  issued_at: string;
   due_at: null | string;
   paid_at: null | string;
   /** format: date-time */
   created_at: string;
   tax_rate_percent: null | string;
-  promo: null;
+  promo: null | {
+    code: string;
+    description: string;
+  };
   /** Free-form JSON */
   bill_to: unknown;
   items: {
@@ -207,17 +211,17 @@ export type AdminListInvoicesItem = {
     /** format: uuid */
     id: string;
     reference: string;
-    /** values seen: airtel_money, cash */
+    /** values seen: airtel_money, bank_transfer */
     method: string;
     /** format: decimal */
     amount: string;
-    /** values seen: MWK, USD */
+    /** values seen: MWK */
     currency: string;
-    /** values seen: confirmed, failed, pending */
+    /** values seen: failed, pending */
     status: string;
     /** format: date-time */
     initiated_at: string;
-    confirmed_at: null | string;
+    confirmed_at: null;
     failure_reason: null | string;
   }>;
   client: {
@@ -1328,11 +1332,7 @@ export type AdminListPriceModifiersResponse = {
     id: string;
     code: string;
     name: string;
-    service: null | {
-      /** format: uuid */
-      id: string;
-      code: string;
-    };
+    service: null;
     /** values seen: fixed_per_unit, percent */
     modifier_type: string;
     /** format: decimal */

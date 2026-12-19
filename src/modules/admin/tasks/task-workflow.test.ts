@@ -295,7 +295,7 @@ describe('blocked tasks (problem 3)', () => {
     ]);
 
     const start = await workPost(subtitler, `/tasks/${o.transcribeId}/start`);
-    expectError(start, 409, 'TASK_NOT_READY');
+    expectError(start, 409, 'TASK_BLOCKED');
     expect(start.body.error.details.unblock_hint).toBe('Waiting for: Intake check (staff)');
   });
 

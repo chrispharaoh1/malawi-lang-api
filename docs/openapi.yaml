@@ -3612,6 +3612,7 @@ paths:
   /admin/requests/{requestId}:
     get:
       summary: 'Full request: files, specifications, tasks, client, activity'
+      description: 'Also transcripts [{ id, file_id, version, status, style, word_count, language, updated_at }] and subtitle_tracks [{ id, version, status, track_type, format, cue_count, language, updated_at }] of the request, newest version first (open them with the editors or the deliverable create body), and approval: { approved_at, automatic, approved_by { id, full_name } or null } once the request was approved after delivery (automatic true and approved_by null when housekeeping approved it after the waiting time), else null.'
       tags:
       - Admin and Staff Portal
       x-access: requests:view
@@ -3836,6 +3837,127 @@ paths:
         required: true
         schema:
           type: string
+  /admin/requests/{requestId}/revisions:
+    get:
+      summary: "Revision requests of the request"
+      tags:
+        - "Admin and Staff Portal"
+      x-access: "requests:view"
+      x-phase: 1
+      description: "Every revision request the client made on the request's deliverables, oldest first. Lookup list, unpaginated: { results }. Revision requests have no attachments (the client writes a summary and comments). Revision: { id, round, status (open, in_progress, resolved, rejected), reason_type, summary, is_billable, requested_by { id, full_name, email }, comment_count, created_at, updated_at, resolved_at, resolved_by, decision { decision (accept or decline), reason, decided_by, decided_at } or null, deliverable { id, version, format, status, delivered_at }, service_request { id, reference, status }, project { id, reference, title }, tasks_reopened [{ id, reference, task_type, status, assignee, reopened_from }], limits { open_revision_limit, open_revisions, open_revisions_left, free_window_days, free_window_ends_at, within_free_window, decline_window_hours, decline_until, can_decline } }."
+      parameters:
+        - name: "requestId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "200":
+          description: "{ results: [revision] }"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403)"
+        - "VALIDATION_ERROR (400)"
+        - "NOT_FOUND (404)"
+  /admin/revisions/{revisionId}:
+    get:
+      summary: "One revision request with comments"
+      tags:
+        - "Admin and Staff Portal"
+      x-access: "requests:view"
+      x-phase: 1
+      description: "Revision: { id, round, status (open, in_progress, resolved, rejected), reason_type, summary, is_billable, requested_by { id, full_name, email }, comment_count, created_at, updated_at, resolved_at, resolved_by, decision { decision (accept or decline), reason, decided_by, decided_at } or null, deliverable { id, version, format, status, delivered_at }, service_request { id, reference, status }, project { id, reference, title }, tasks_reopened [{ id, reference, task_type, status, assignee, reopened_from }], limits { open_revision_limit, open_revisions, open_revisions_left, free_window_days, free_window_ends_at, within_free_window, decline_window_hours, decline_until, can_decline } }. Plus comments [{ id, anchor_type, anchor_ms, anchor_ref, comment, is_resolved, author, created_at, updated_at }]."
+      parameters:
+        - name: "revisionId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "200":
+          description: "Revision with comments"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403)"
+        - "VALIDATION_ERROR (400)"
+        - "NOT_FOUND (404)"
+  /admin/revisions/{revisionId}/decision:
+    post:
+      summary: "Accept or decline a revision request"
+      tags:
+        - "Admin and Staff Portal"
+      x-access: "requests:edit"
+      x-phase: 1
+      description: "A revision request reopens the work when the client makes it. accept confirms it (status in_progress; billable sets is_billable). decline (reason required) is allowed while the request is still revision_requested, within the setting revisions.decline_window_hours (72) of the request and before the linguist starts the rework (reopened tasks still returned or queued): the reopened tasks go back to approved, the request and project back to delivered, the delivered version's auto-approval clock restarts, the revision becomes rejected and the client is told (revision_declined, with the reason). When other revisions of the request are still open only this one is rejected. Audited as revision.accept or revision.decline. Answers the revision."
+      parameters:
+        - name: "revisionId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              additionalProperties: false
+              required:
+                - "decision"
+              properties:
+                decision:
+                  type: "string"
+                  enum:
+                    - "accept"
+                    - "decline"
+                reason:
+                  type: "string"
+                  minLength: 1
+                  maxLength: 2000
+                  description: "Required to decline; shown to the client"
+                billable:
+                  type: "boolean"
+      responses:
+        "200":
+          description: "The revision, with its decision"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403)"
+        - "VALIDATION_ERROR (400: reason missing to decline)"
+        - "NOT_FOUND (404)"
+        - "REVISION_ALREADY_DECIDED (409)"
+        - "DECLINE_WINDOW_PASSED (409)"
+        - "REVISION_WORK_STARTED (409, details.tasks)"
+        - "DELIVERABLE_NOT_CURRENT (409)"
   /admin/requests/export:
     get:
       summary: Export the filtered list as CSV
@@ -3901,6 +4023,10 @@ paths:
                       enum:
                         - "clean"
                         - "verbatim"
+                    timestamps:
+                      type: "boolean"
+                      default: true
+                      description: "false leaves the times out of txt and docx"
                     notes:
                       type: "string"
                       maxLength: 2000
@@ -3922,6 +4048,11 @@ paths:
                       enum:
                         - "srt"
                         - "vtt"
+                    max_line_length:
+                      type: "integer"
+                      minimum: 20
+                      maximum: 100
+                      description: "Re-wraps each cue's text to lines of at most this many characters"
                     notes:
                       type: "string"
                       maxLength: 2000
@@ -4002,7 +4133,7 @@ paths:
         - "Admin and Staff Portal"
       x-access: "requests:change_status"
       x-phase: 1
-      description: "Publishes a draft or approved deliverable: status delivered, delivered_at now, auto_complete_at after the deliverables.auto_complete_days setting (14). Needs the request's intake_check and qa_review approved, else 409 NOT_READY_TO_DELIVER with details.missing [{ task_type, status, reference }]; a super admin may publish anyway with { override: true, reason } (audited as deliverable.publish_override). Earlier versions of the same format become superseded; the transcript or subtitle track used becomes final and its older versions superseded; open deliver steps are approved. The request moves to delivered through the status machine as staff (in_progress -> quality_review -> delivered, each in status history) and the project the same way once all its requests are delivered or completed (cancelled ignored). The client is notified (deliverable_ready). Audited as deliverable.publish. There is no unpublish; a client revision reopens the work and the qa_review and deliver steps."
+      description: "Publishes a draft or approved deliverable: status delivered, delivered_at now, auto_complete_at after the deliverables.auto_complete_days setting (14). Needs the request's intake_check and qa_review approved, else 409 NOT_READY_TO_DELIVER with details.missing [{ task_type, status, reference }]; a super admin may publish anyway with { override: true, reason } (audited as deliverable.publish_override). While the setting delivery.require_payment is on (default true), an issued, partially paid or overdue invoice of the project that is not fully paid gives 409 PAYMENT_REQUIRED with details { invoices [{ id, reference, status, currency, total, amount_paid, balance_due, due_at }], setting, override }; organisations with payment terms (payment_terms_days > 0) are not checked; a super admin may publish anyway with { payment_override: true, reason } (audited as deliverable.publish_payment_override). The optional message is stored with the version (delivery_message in the deliverable) and sent in the client's notification. Earlier versions of the same format become superseded; the transcript or subtitle track used becomes final and its older versions superseded; open deliver steps are approved; open revision requests of the request are resolved. The request moves to delivered through the status machine as staff (in_progress -> quality_review -> delivered, each in status history) and the project the same way once all its requests are delivered or completed (cancelled ignored). The client is notified (deliverable_ready). Audited as deliverable.publish. There is no unpublish; a client revision reopens the work and the qa_review and deliver steps. Honours an optional Idempotency-Key."
       parameters:
         - name: "deliverableId"
           in: "path"
@@ -4010,23 +4141,108 @@ paths:
           schema:
             type: "string"
             format: "uuid"
+        - name: "Idempotency-Key"
+          in: "header"
+          required: false
+          description: "Optional. A retry with the same key answers the first successful result, with the header Idempotent-Replayed: true."
+          schema:
+            type: "string"
+            maxLength: 255
       requestBody:
-        required: true
+        required: false
         content:
           "application/json":
             schema:
               type: "object"
+              additionalProperties: false
               properties:
                 override:
                   type: "boolean"
-                  enum:
-                    - true
+                  description: "Super admin: publish without the review steps (needs reason)"
+                payment_override:
+                  type: "boolean"
+                  description: "Super admin: publish with an unpaid invoice (needs reason)"
                 reason:
                   type: "string"
                   maxLength: 1000
+                message:
+                  type: "string"
+                  minLength: 1
+                  maxLength: 2000
+                  description: "Shown to the client in the deliverable_ready notification and stored with the version (delivery_message)"
       responses:
         "200":
-          description: "The deliverable, now delivered"
+          description: "The deliverable, now delivered (with delivery_message)"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403)"
+        - "VALIDATION_ERROR (400: reason missing for an override)"
+        - "FORBIDDEN (403: override by someone who is not a super admin, details.code SUPER_ADMIN_REQUIRED)"
+        - "NOT_FOUND (404)"
+        - "INVALID_STATUS_TRANSITION (409)"
+        - "FILE_NOT_READY (409)"
+        - "REQUEST_NOT_ACTIVE (409)"
+        - "NOT_READY_TO_DELIVER (409, details.missing)"
+        - "PAYMENT_REQUIRED (409, details.invoices)"
+        - "IDEMPOTENCY_KEY_REUSED (422: the same key with another body)"
+        - "CONFLICT (409)"
+  /admin/requests/{requestId}/deliverables/publish-all:
+    post:
+      summary: "Publish every draft of the request"
+      tags:
+        - "Admin and Staff Portal"
+      x-access: "requests:change_status"
+      x-phase: 1
+      description: "Publishes every draft deliverable of the request (for example srt and vtt of one version) in one transaction, all or nothing, with the same checks and body as publish, and sends the client one deliverable_ready notification (file_count). Honours an optional Idempotency-Key. 409 NO_DRAFTS when the request has none."
+      parameters:
+        - name: "requestId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "Idempotency-Key"
+          in: "header"
+          required: false
+          description: "Optional. A retry with the same key answers the first successful result, with the header Idempotent-Replayed: true."
+          schema:
+            type: "string"
+            maxLength: 255
+      requestBody:
+        required: false
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              additionalProperties: false
+              properties:
+                override:
+                  type: "boolean"
+                  description: "Super admin: publish without the review steps (needs reason)"
+                payment_override:
+                  type: "boolean"
+                  description: "Super admin: publish with an unpaid invoice (needs reason)"
+                reason:
+                  type: "string"
+                  maxLength: 1000
+                message:
+                  type: "string"
+                  minLength: 1
+                  maxLength: 2000
+                  description: "Shown to the client in the deliverable_ready notification and stored with the version (delivery_message)"
+      responses:
+        "200":
+          description: "{ count, results: [deliverable] } (each now delivered)"
         "400":
           $ref: "#/components/responses/Error"
         "401":
@@ -4043,11 +4259,76 @@ paths:
         - "VALIDATION_ERROR (400)"
         - "FORBIDDEN (403: override by someone who is not a super admin)"
         - "NOT_FOUND (404)"
-        - "INVALID_STATUS_TRANSITION (409)"
-        - "FILE_NOT_READY (409)"
+        - "NO_DRAFTS (409)"
+        - "NOT_READY_TO_DELIVER (409)"
+        - "PAYMENT_REQUIRED (409)"
         - "REQUEST_NOT_ACTIVE (409)"
-        - "NOT_READY_TO_DELIVER (409, details.missing)"
-        - "CONFLICT (409)"
+        - "FILE_NOT_READY (409)"
+  /admin/deliverables/{deliverableId}:
+    delete:
+      summary: "Delete a draft deliverable"
+      tags:
+        - "Admin and Staff Portal"
+      x-access: "requests:edit"
+      x-phase: 1
+      description: "Deletes a draft. A file generated for it (from a transcript or subtitle track) is marked deleted; an uploaded file stays and can be used again. Only drafts: 409 DELIVERABLE_NOT_DRAFT with details.status otherwise. Audited as deliverable.delete_draft."
+      parameters:
+        - name: "deliverableId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "204":
+          description: "Deleted"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403)"
+        - "VALIDATION_ERROR (400)"
+        - "NOT_FOUND (404)"
+        - "DELIVERABLE_NOT_DRAFT (409)"
+  /admin/deliverables/{deliverableId}/content:
+    get:
+      summary: "Staff preview of a deliverable"
+      tags:
+        - "Admin and Staff Portal"
+      x-access: "requests:view"
+      x-phase: 1
+      description: "Any version, draft included. txt and csv: { type: text, text, truncated }; srt and vtt: { type: subtitles, cues [{ seq, start_ms, end_ms, text }] } (files up to 1 MB, as GET /deliverables/{id}/content for clients). Other formats: { type: media (audio and video) or file, link { url, disposition (inline for media, else attachment), expires_in, expires_at } when the caller may download files (files:download), else link null, hint }. Every link is written to the audit log (file.download, mode deliverable_preview). Each answer also has deliverable_id, version, format, status, source and file."
+      parameters:
+        - name: "deliverableId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "200":
+          description: "Preview (see description)"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403)"
+        - "VALIDATION_ERROR (400)"
+        - "NOT_FOUND (404)"
   /admin/projects:
     get:
       summary: List projects
@@ -4524,7 +4805,7 @@ paths:
   /admin/tasks/{taskId}/work:
     get:
       summary: Submitted work, read only, for review
-      description: 'The work of the task''s current submission. kind transcript (transcribe and proofread tasks that use the transcript editor): transcript and segments [{ id, seq, start_ms, end_ms, speaker { id, label, name } or null, text, is_unclear, updated_at }]. kind subtitles (subtitle_timing, proofread and translate tasks of subtitling orders): track (with style) and cues [{ id, seq, start_ms, end_ms, text, char_count, reading_speed_cps, source_text, updated_at }]; source_text is the transcript text spoken during the cue when the subtitles are a translation. Also task (as in the list), round, version, submitted_at, media { file_id, name, mime_type, duration_ms, stream_path, waveform_path } (play it with GET /files/{fileId}/stream and /waveform: reviewers may stream the source media while a task of the request is submitted), previous_submission { round, submitted_at, version, segments, cues } or null (the snapshot stored at the previous submit), checks { limits { max_cps, max_chars_per_line, max_lines_per_cue, min_gap_ms }, total, empty, overlaps, over_max_cps, long_lines, small_gaps, lines_with_problems } with each check { count, ids } (null when it does not apply to transcripts; limits from settings quality.checks.*, defaults 25, 42, 2 and 80), and reviews [{ id, round, decision, reason, comments, reviewer { id, full_name }, decided_at }]. Readable while the task is submitted, returned or approved: otherwise 409 WORK_NOT_SUBMITTED. 409 NO_REVIEWABLE_WORK for tasks without a transcript or subtitles. Not another task''s work: tasks out of the caller''s scope answer 404.'
+      description: 'The work of the task''s current submission. kind transcript (transcribe and proofread tasks that use the transcript editor): transcript and segments [{ id, seq, start_ms, end_ms, speaker { id, label, name } or null, text, is_unclear, updated_at }]. kind subtitles (subtitle_timing, proofread and translate tasks of subtitling orders): track (with style) and cues [{ id, seq, start_ms, end_ms, text, char_count, reading_speed_cps, source_text, updated_at }]; source_text is the transcript text spoken during the cue when the subtitles are a translation. Also task (as in the list), round, version, submitted_at, media { file_id, name, mime_type, duration_ms, stream_path, waveform_path } (play it with GET /files/{fileId}/stream and /waveform: reviewers may stream the source media while a task of the request is submitted), previous_submission { round, submitted_at, version, segments, cues } or null (the snapshot stored at the previous submit), checks { limits { max_cps, max_chars_per_line, max_lines_per_cue, min_gap_ms }, total, empty, overlaps, over_max_cps, long_lines, small_gaps, lines_with_problems } with each check { count, ids } (null when it does not apply to transcripts; limits from settings quality.checks.*, defaults 25, 42, 2 and 80), and reviews [{ id, round, decision, reason, comments, reviewer { id, full_name }, decided_at }]. Readable once submitted, also while the linguist reworks it: editing_in_progress is true while the task is returned or back in progress after a return, and then the last submitted snapshot is answered (never the work in progress). 409 WORK_NOT_SUBMITTED before the first submission. 409 NO_REVIEWABLE_WORK for tasks without a transcript or subtitles. Not another task''s work: tasks out of the caller''s scope answer 404.'
       tags:
       - Admin and Staff Portal
       x-access: tasks:view or quality:review (each within its scope)
@@ -4728,6 +5009,7 @@ paths:
   /admin/quality/tasks/{taskId}:
     get:
       summary: 'Review workspace: deliverable, draft comparison, checklist'
+      description: 'Replaced by GET /admin/tasks/{taskId}/work (Phase 1, Prompt B5/B6), which answers the submitted work, checks and reviews. Kept here for the record; do not build it.'
       tags:
       - Admin and Staff Portal
       x-access: quality:view
@@ -13100,7 +13382,7 @@ paths:
         - "Linguist Workspace"
       x-access: "Linguist"
       x-phase: 1
-      description: "Starts a queued or returned task when every earlier step is approved. The first start of an order moves the request (and the project, if queued) to in_progress as a system change and tells the client (event work_started). A returned task keeps its first started_at. Writes status_history and audit task.start. Body: none (empty object). While an earlier step is unfinished, 409 TASK_NOT_READY details also carry blocked_by and unblock_hint."
+      description: "Starts a queued or returned task when every earlier step is approved. The first start of an order moves the request (and the project, if queued) to in_progress as a system change and tells the client (event work_started). A returned task keeps its first started_at. Writes status_history and audit task.start. Body: none (empty object). While an earlier step is unfinished, 409 TASK_BLOCKED (the code of every other blocked editor action) with details task_id, waiting_for, blocked_by, unblock_hint and legacy_code TASK_NOT_READY, the code this endpoint answered before Prompt B6: clients may match either."
       parameters:
         - name: "taskId"
           in: "path"
@@ -13131,7 +13413,7 @@ paths:
         - "UNAUTHORIZED (401)"
         - "NOT_FOUND (404)"
         - "INVALID_STATUS_TRANSITION (409)"
-        - "TASK_NOT_READY (409, details.waiting_for)"
+        - "TASK_BLOCKED (409, details.waiting_for, details.legacy_code TASK_NOT_READY)"
         - "REQUEST_NOT_ACTIVE (409: order on hold, cancelled or delivered)"
         - "CONFLICT (409: changed meanwhile)"
   /work/tasks/{taskId}/time:
@@ -13606,7 +13888,7 @@ paths:
         - "Linguist Workspace"
       x-access: "Linguist"
       x-phase: 1
-      description: "Auto-save: the whole segment list in order, in one transaction. Segments with an id are updated, without one are added, existing segments left out are deleted; seq is stored as 1..n (when seq is given on every segment it sets the order and must be unique). base_version is the transcript's updated_at from the last GET or save: the row is locked and compared to the millisecond; a different value gives 409 VERSION_CONFLICT with details.current (the server state). Checks: start_ms < end_ms, text up to 5000 characters, at most 2000 segments, no overlap over 50 ms, speakers and segment ids of this transcript. Recomputes word_count and average_confidence; edited_by is set on changed segments. Response: Transcript state: { transcript (with base_version), editable, speakers, segments ordered by seq }. plus saved { updated, inserted, deleted }. Every transcript and subtitle edit answers 409 TASK_BLOCKED (details blocked_by, unblock_hint) while the task waits for an earlier step, and 409 TASK_NOT_EDITABLE when it only needs starting."
+      description: "Auto-save: the whole segment list in order, in one transaction. Segments with an id are updated, without one are added, existing segments left out are deleted; seq is stored as 1..n (when seq is given on every segment it sets the order and must be unique). base_version is the transcript's updated_at from the last GET or save: the row is locked and compared to the millisecond; a different value gives 409 VERSION_CONFLICT with details.current (the server state). Checks: start_ms < end_ms, text up to 5000 characters, at most 2000 segments, no overlap over 50 ms, speakers and segment ids of this transcript. Recomputes word_count and average_confidence; edited_by is set on changed segments. Response: Transcript state: { transcript (with base_version), editable, speakers, segments ordered by seq }. plus saved { updated, inserted, deleted, inserted_ids, removed_ids }. Ids are stable: a segment sent back with its id keeps it (review line comments point at it), new segments get new ids (inserted_ids, in list order) and removed_ids lists the deleted ones. A new transcript version (made when a delivered transcript is reopened by a revision) copies the segments with new ids. Every transcript and subtitle edit answers 409 TASK_BLOCKED (details blocked_by, unblock_hint) while the task waits for an earlier step, and 409 TASK_NOT_EDITABLE when it only needs starting."
       parameters:
         - name: "transcriptId"
           in: "path"
@@ -14258,7 +14540,7 @@ paths:
         - "Linguist Workspace"
       x-access: "Linguist"
       x-phase: 1
-      description: "Auto-save: the whole cue list in one transaction. Cues with an id are updated, without one are added, cues left out are deleted. seq is optional; given on every cue it sets the order and must be exactly 1..n. base_version is the track's updated_at from the last GET or save: the row is locked (SELECT ... FOR UPDATE) and compared to the millisecond; a different value gives 409 VERSION_CONFLICT with details.current. Checks: start_ms < end_ms, text up to 500 characters, at most 3000 cues. char_count, reading_speed_cps and warnings (rule codes of that cue) are recomputed for every cue. Overlaps are allowed while editing (they block the check and submit). Rules (src/config/subtitle-rules.ts): at most 42 characters per line and 2 lines; reading speed over 20 characters per second is a warning (READING_SPEED_HIGH), over 25 blocks (READING_SPEED_TOO_HIGH); on screen 1000 to 7000 ms (TOO_SHORT, TOO_LONG); gap to the previous cue 0 or at least 80 ms (GAP_TOO_SMALL); no OVERLAP; no EMPTY_TEXT. Line breaks do not count as characters. Response: Track state: { track (with base_version, version, status, language, media_duration_ms), editable, cues ordered by seq: { id, seq, start_ms, end_ms, text, char_count, reading_speed_cps, warnings } }. plus saved { kept, inserted, deleted }. 409 TASK_BLOCKED or TASK_NOT_EDITABLE, as for transcript edits."
+      description: "Auto-save: the whole cue list in one transaction. Cues with an id are updated, without one are added, cues left out are deleted. seq is optional; given on every cue it sets the order and must be exactly 1..n. base_version is the track's updated_at from the last GET or save: the row is locked (SELECT ... FOR UPDATE) and compared to the millisecond; a different value gives 409 VERSION_CONFLICT with details.current. Checks: start_ms < end_ms, text up to 500 characters, at most 3000 cues. char_count, reading_speed_cps and warnings (rule codes of that cue) are recomputed for every cue. Overlaps are allowed while editing (they block the check and submit). Rules (src/config/subtitle-rules.ts): at most 42 characters per line and 2 lines; reading speed over 20 characters per second is a warning (READING_SPEED_HIGH), over 25 blocks (READING_SPEED_TOO_HIGH); on screen 1000 to 7000 ms (TOO_SHORT, TOO_LONG); gap to the previous cue 0 or at least 80 ms (GAP_TOO_SMALL); no OVERLAP; no EMPTY_TEXT. Line breaks do not count as characters. Response: Track state: { track (with base_version, version, status, language, media_duration_ms), editable, cues ordered by seq: { id, seq, start_ms, end_ms, text, char_count, reading_speed_cps, warnings } }. plus saved { kept, inserted, deleted, inserted_ids, removed_ids }. Ids are stable: a cue sent back with its id keeps it, new cues get new ids (inserted_ids, in list order) and removed_ids lists the deleted ones. A new track version (made when a delivered track is reopened by a revision) copies the cues with new ids. Limits come from settings quality.checks.* (max_cps, max_chars_per_line, max_lines_per_cue, min_gap_ms), the same the reviewer sees; the values below are the defaults. 409 TASK_BLOCKED or TASK_NOT_EDITABLE, as for transcript edits."
       parameters:
         - name: "trackId"
           in: "path"
@@ -14521,7 +14803,7 @@ paths:
         - "Linguist Workspace"
       x-access: "Linguist"
       x-phase: 1
-      description: "Read-only quality check of the track (nothing is changed). Rules (src/config/subtitle-rules.ts): at most 42 characters per line and 2 lines; reading speed over 20 characters per second is a warning (READING_SPEED_HIGH), over 25 blocks (READING_SPEED_TOO_HIGH); on screen 1000 to 7000 ms (TOO_SHORT, TOO_LONG); gap to the previous cue 0 or at least 80 ms (GAP_TOO_SMALL); no OVERLAP; no EMPTY_TEXT. Line breaks do not count as characters. Returns { cue_count, passed, errors, warnings }; each item is { code, message, seq, cue_id }. Errors block submitting a subtitle_timing task; warnings do not. Spelling is not checked in Phase 1."
+      description: "Read-only quality check of the track (nothing is changed). Rules (src/config/subtitle-rules.ts): at most 42 characters per line and 2 lines; reading speed over 20 characters per second is a warning (READING_SPEED_HIGH), over 25 blocks (READING_SPEED_TOO_HIGH); on screen 1000 to 7000 ms (TOO_SHORT, TOO_LONG); gap to the previous cue 0 or at least 80 ms (GAP_TOO_SMALL); no OVERLAP; no EMPTY_TEXT. Line breaks do not count as characters. Limits come from settings quality.checks.* (the values above are the defaults) and are answered in limits. Returns { cue_count, passed, errors, warnings, limits }; each item is { code, message, seq, cue_id }. Errors block submitting a subtitle_timing task; warnings do not. Spelling is not checked in Phase 1."
       parameters:
         - name: "trackId"
           in: "path"

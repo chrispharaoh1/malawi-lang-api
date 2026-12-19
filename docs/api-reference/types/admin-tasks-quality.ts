@@ -736,7 +736,7 @@ export type AdminStatusTaskResponse = {
   /** format: uuid */
   id: string;
   reference: string;
-  /** values seen: intake_check, proofread, qa_review, transcribe */
+  /** values seen: intake_check, proofread, qa_review, subtitle_timing, transcribe */
   task_type: string;
   title: string;
   staff_only: boolean;
@@ -805,7 +805,7 @@ export type AdminStatusTaskResponse = {
   created_at: string;
   /** format: date-time */
   updated_at: string;
-  unblocked: {
+  unblocked: Array<{
     /** format: uuid */
     task_id: string;
     task_number: string;
@@ -814,14 +814,14 @@ export type AdminStatusTaskResponse = {
     task_type: string;
     /** values seen: queued */
     status: string;
-    assignee: {
+    assignee: null | {
       /** format: uuid */
       id: string;
       full_name: string;
       /** values seen: linguist */
       user_type: string;
     };
-  }[];
+  }>;
   warnings: {
     code: string;
     message: string;
@@ -849,7 +849,7 @@ export type AdminGetTaskWorkResponse = {
     title: string;
     staff_only: boolean;
     sequence: number;
-    /** values seen: submitted */
+    /** values seen: in_progress, returned, submitted */
     status: string;
     blocked: boolean;
     blocked_by: unknown[];
@@ -916,6 +916,7 @@ export type AdminGetTaskWorkResponse = {
   version: number;
   /** format: date-time */
   submitted_at: string;
+  editing_in_progress: boolean;
   media: {
     /** format: uuid */
     file_id: string;
@@ -1042,11 +1043,11 @@ export type AdminGetTaskWorkResponse = {
     decision: string;
     reason: string;
     comments: {
-      /** values seen: segment */
-      target_type: string;
+      text: string;
       /** format: uuid */
       target_id: string;
-      text: string;
+      /** values seen: segment */
+      target_type: string;
     }[];
     reviewer: {
       /** format: uuid */

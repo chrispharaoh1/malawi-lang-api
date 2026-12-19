@@ -344,11 +344,15 @@ export const workService = {
       const ready = readiness(row, siblings, waitForStaffSteps);
       if (!ready.ready) {
         const state = blockState(row, siblings, { waitForStaffSteps, audience: 'linguist' });
+        // TASK_BLOCKED, as for editing; details.legacy_code keeps the earlier code
+        // (TASK_NOT_READY) for callers written before Prompt B6.
         throw new AppError(
           409,
-          'TASK_NOT_READY',
+          'TASK_BLOCKED',
           'Earlier steps of this order must be approved before you can start',
           {
+            legacy_code: 'TASK_NOT_READY',
+            task_id: row.id,
             waiting_for: ready.waiting_for,
             blocked_by: state.blocked_by,
             unblock_hint: state.unblock_hint,
@@ -417,7 +421,7 @@ export const workService = {
       // Subtitle timing: the subtitle quality checks instead of the transcript ones.
       const cues = await subtitlesService.checkInput(row.service_requests.id);
       const result = cues?.length
-        ? checkTrack(cues)
+        ? checkTrack(cues, await settingsService.qualityCheckLimits())
         : {
             errors: [{ code: 'NO_SUBTITLES', message: 'Open the subtitles and add cues first' }],
             warnings: [],

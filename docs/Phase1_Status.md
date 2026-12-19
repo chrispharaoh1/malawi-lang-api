@@ -124,6 +124,39 @@ expired with expires_at; a PayPal provider (USD only, off until configured in se
   with two line comments), a generated speech-like clip with its waveform, and the individual
   client's projects in every portal state (docs/DEMO_ACCOUNTS.md).
 
+### Prompt B6: delivery and review gaps
+
+- *Stable ids.* PUT /work/transcripts/{id}/segments and PUT /work/subtitle-tracks/{id}/cues
+  already kept the id of every item sent back with its id; the answer now lists inserted_ids
+  and removed_ids in saved. Ids change only when a delivered transcript or track is reopened by
+  a revision: the new version copies the rows with new ids (the old version and the review
+  snapshots keep the old ones).
+- *Reviewer read while reworking.* GET /admin/tasks/{id}/work answers editing_in_progress and,
+  while the linguist reworks a returned task, the last submitted snapshot instead of 409.
+- *Revisions for staff.* GET /admin/requests/{id}/revisions, GET /admin/revisions/{id},
+  POST /admin/revisions/{id}/decision (accept or decline with a reason; decline restores the
+  delivered state within revisions.decline_window_hours, 72, before the rework starts, and
+  tells the client: revision_declined). A revision still reopens the work when the client
+  makes it. Publishing a new version resolves open revisions.
+- *Delivery.* Publish honours an optional Idempotency-Key and takes a message (stored with the
+  version, sent to the client); POST /admin/requests/{id}/deliverables/publish-all;
+  DELETE /admin/deliverables/{id} for drafts; GET /admin/deliverables/{id}/content (staff
+  preview). Setting delivery.require_payment (default true): 409 PAYMENT_REQUIRED while an
+  issued invoice of the project is unpaid, except organisations with payment terms; super
+  admin payment_override with a reason. New draft options: timestamps (transcripts) and
+  max_line_length (subtitles). Request detail lists transcripts, subtitle_tracks and approval.
+- *Editor and links.* Start answers 409 TASK_BLOCKED (details.legacy_code TASK_NOT_READY); the
+  editor's warnings, check and submit use the quality.checks.* settings. Notification links
+  fixed to the website routes (/work/tasks, /admin/finance/payments, /invoices/{id}/pay,
+  /messages?conversation=, /admin/support/{id}, /admin/audit); deliverable_approved and
+  revision_requested now point staff at /admin/requests/{id}.
+- *Review records.* quality_reviews has round and line_comments columns (migration
+  prisma/migrations/2026-12-19_quality_reviews_round_and_line_comments.sql, backfilled from the
+  JSON in comments, which is still written for older readers).
+- *Demo data.* Four "[DEMO] Delivery" orders (ready to deliver, waiting, revision requested,
+  approved) and a delivered file for every delivered demo request.
+- Planned GET /admin/quality/tasks/{taskId} (Phase 2) is replaced by GET /admin/tasks/{id}/work.
+
 ## Deferred work: TODO(phase-N) markers by module
 
 | Module | Phase 2 | Phase 3 | Phase 4 |

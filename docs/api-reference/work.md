@@ -119,16 +119,16 @@ Example (recorded, ids fake, personal data replaced):
   "next_tasks": [
     {
       "id": "00000000-0000-4000-8000-000000000001",
-      "reference": "TSK-2347",
+      "reference": "TSK-0332",
       "task_type": "transcribe",
       "sequence": 2,
       "status": "queued",
       "blocked": false,
       "blocked_by": [],
       "unblock_hint": null,
-      "due_at": "2026-12-13T08:24:13.719Z",
+      "due_at": "2026-12-16T09:44:08.034Z",
       "is_overdue": true,
-      "assigned_at": "2026-12-16T08:24:13.731Z",
+      "assigned_at": "2026-12-19T09:44:08.050Z",
       "started_at": null,
       "submitted_at": null,
       "approved_at": null,
@@ -150,7 +150,7 @@ Example (recorded, ids fake, personal data replaced):
       },
       "request": {
         "id": "00000000-0000-4000-8000-000000000002",
-        "reference": "REQ-1555",
+        "reference": "REQ-0270",
         "status": "queued",
         "priority": "normal",
         "service": {
@@ -167,25 +167,25 @@ Example (recorded, ids fake, personal data replaced):
       },
       "project": {
         "id": "00000000-0000-4000-8000-000000000003",
-        "reference": "PRJ-1688",
+        "reference": "PRJ-0266",
         "title": "Tasks",
         "is_confidential": false
       },
-      "created_at": "2026-12-16T08:24:13.737Z",
-      "updated_at": "2026-12-16T08:24:13.737Z"
+      "created_at": "2026-12-19T09:44:08.052Z",
+      "updated_at": "2026-12-19T09:44:08.052Z"
     },
     {
       "id": "00000000-0000-4000-8000-000000000004",
-      "reference": "TSK-2344",
+      "reference": "TSK-0329",
       "task_type": "transcribe",
       "sequence": 2,
       "status": "queued",
       "blocked": false,
       "blocked_by": [],
       "unblock_hint": null,
-      "due_at": "2026-12-16T21:59:00.000Z",
+      "due_at": "2026-12-19T21:59:00.000Z",
       "is_overdue": false,
-      "assigned_at": "2026-12-16T08:24:13.714Z",
+      "assigned_at": "2026-12-19T09:44:08.029Z",
       "started_at": null,
       "submitted_at": null,
       "approved_at": null,
@@ -207,7 +207,7 @@ Example (recorded, ids fake, personal data replaced):
       },
       "request": {
         "id": "00000000-0000-4000-8000-000000000005",
-        "reference": "REQ-1554",
+        "reference": "REQ-0269",
         "status": "queued",
         "priority": "normal",
         "service": {
@@ -224,12 +224,12 @@ Example (recorded, ids fake, personal data replaced):
       },
       "project": {
         "id": "00000000-0000-4000-8000-000000000006",
-        "reference": "PRJ-1687",
+        "reference": "PRJ-0265",
         "title": "Tasks",
         "is_confidential": false
       },
-      "created_at": "2026-12-16T08:24:13.720Z",
-      "updated_at": "2026-12-16T08:24:13.720Z"
+      "created_at": "2026-12-19T09:44:08.030Z",
+      "updated_at": "2026-12-19T09:44:08.030Z"
   … (shortened)
 ```
 
@@ -328,9 +328,9 @@ Fields (inferred from recorded responses):
 | `results[].review.decision_round` | number | yes | always |  |
 | `results[].review.reason` | string | yes | always |  |
 | `results[].review.comments` | object[] | no | always |  |
-| `results[].review.comments[].target_type` | string | no | always | seen: segment |
-| `results[].review.comments[].target_id` | string (uuid) | no | always |  |
 | `results[].review.comments[].text` | string | no | always |  |
+| `results[].review.comments[].target_id` | string (uuid) | no | always |  |
+| `results[].review.comments[].target_type` | string | no | always | seen: segment |
 | `results[].review.decided_at` | string (date-time) | yes | always |  |
 | `results[].review.decided_by` | string | yes | always |  |
 | `results[].pay` | object | no | always |  |
@@ -372,15 +372,75 @@ Example (recorded, ids fake, personal data replaced):
   "results": [
     {
       "id": "00000000-0000-4000-8000-000000000001",
-      "reference": "TSK-2486",
-      "task_type": "subtitle_timing",
-      "sequence": 3,
+      "reference": "TSK-0654",
+      "task_type": "transcribe",
+      "sequence": 2,
+      "status": "approved",
+      "blocked": false,
+      "blocked_by": [],
+      "unblock_hint": null,
+      "due_at": null,
+      "is_overdue": false,
+      "assigned_at": "2026-12-19T09:47:31.069Z",
+      "started_at": null,
+      "submitted_at": "2026-12-19T09:47:31.082Z",
+      "approved_at": "2026-12-19T09:47:31.106Z",
+      "review": {
+        "round": 0,
+        "status": "approved",
+        "last_decision": "approved",
+        "decision_round": 0,
+        "reason": null,
+        "comments": [],
+        "decided_at": "2026-12-19T09:47:31.115Z",
+        "decided_by": "Reviewer"
+      },
+      "pay": {
+        "unit": null,
+        "rate": null,
+        "amount": null,
+        "currency": "MWK"
+      },
+      "request": {
+        "id": "00000000-0000-4000-8000-000000000002",
+        "reference": "REQ-0442",
+        "status": "queued",
+        "priority": "normal",
+        "service": {
+          "code": "subtitling",
+          "name": "Subtitling and captions"
+        },
+        "quantity": "10",
+        "unit": "video_minute",
+        "source_language": {
+          "code": "ny",
+          "name": "Chichewa"
+        },
+        "target_language": {
+          "code": "en",
+          "name": "English"
+        }
+      },
+      "project": {
+        "id": "00000000-0000-4000-8000-000000000003",
+        "reference": "PRJ-0454",
+        "title": "Tasks",
+        "is_confidential": false
+      },
+      "created_at": "2026-12-19T09:47:31.072Z",
+      "updated_at": "2026-12-19T09:47:31.104Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000004",
+      "reference": "TSK-0666",
+      "task_type": "transcribe",
+      "sequence": 2,
       "status": "queued",
       "blocked": true,
       "blocked_by": [
         {
-          "task_id": "00000000-0000-4000-8000-000000000002",
-          "task_number": "TSK-2484",
+          "task_id": "00000000-0000-4000-8000-000000000005",
+          "task_number": "TSK-0665",
           "title": "Intake check",
           "task_type": "intake_check",
           "staff_step": true,
@@ -391,7 +451,7 @@ Example (recorded, ids fake, personal data replaced):
       "unblock_hint": "Waiting for: Intake check (staff)",
       "due_at": null,
       "is_overdue": false,
-      "assigned_at": "2026-12-16T08:24:57.477Z",
+      "assigned_at": "2026-12-19T09:47:31.950Z",
       "started_at": null,
       "submitted_at": null,
       "approved_at": null,
@@ -412,8 +472,8 @@ Example (recorded, ids fake, personal data replaced):
         "currency": "MWK"
       },
       "request": {
-        "id": "00000000-0000-4000-8000-000000000003",
-        "reference": "REQ-1591",
+        "id": "00000000-0000-4000-8000-000000000006",
+        "reference": "REQ-0444",
         "status": "queued",
         "priority": "normal",
         "service": {
@@ -425,66 +485,6 @@ Example (recorded, ids fake, personal data replaced):
         "source_language": {
           "code": "ny",
           "name": "Chichewa"
-        },
-        "target_language": {
-          "code": "en",
-          "name": "English"
-        }
-      },
-      "project": {
-        "id": "00000000-0000-4000-8000-000000000004",
-        "reference": "PRJ-1724",
-        "title": "Tasks",
-        "is_confidential": false
-      },
-      "created_at": "2026-12-16T08:24:57.479Z",
-      "updated_at": "2026-12-16T08:24:57.479Z"
-    },
-    {
-      "id": "00000000-0000-4000-8000-000000000005",
-      "reference": "TSK-2481",
-      "task_type": "proofread",
-      "sequence": 4,
-      "status": "queued",
-      "blocked": true,
-      "blocked_by": [
-        {
-          "task_id": "00000000-0000-4000-8000-000000000006",
-          "task_number": "TSK-2478",
-          "title": "Intake check",
-          "task_type": "intake_check",
-          "staff_step": true,
-          "status": "queued",
-          "assignee": null
-        },
-        {
-          "task_id": "00000000-0000-4000-8000-000000000007",
-          "task_number": "TSK-2479",
-          "title": "Transcription",
-          "task_type": "transcribe",
-          "staff_step": false,
-          "status": "queued",
-          "assignee": null
-        }
-      ],
-      "unblock_hint": "Waiting for: Intake check (staff), Transcription, Subtitle timing",
-      "due_at": null,
-      "is_overdue": false,
-      "assigned_at": "2026-12-16T08:24:57.419Z",
-      "started_at": null,
-      "submitted_at": null,
-      "approved_at": null,
-      "review": {
-        "round": 0,
-        "status": "not_submitted",
-        "last_decision": null,
-        "decision_round": null,
-        "reason": null,
-        "comments": [],
-        "decided_at": null,
-        "decided_by": null
-      },
-      "pay": {
   … (shortened)
 ```
 
@@ -570,9 +570,9 @@ Fields (inferred from recorded responses):
 | `review.decision_round` | number | yes | always |  |
 | `review.reason` | string | yes | always |  |
 | `review.comments` | object[] | no | always |  |
-| `review.comments[].target_type` | string | no | always | seen: segment |
-| `review.comments[].target_id` | string (uuid) | no | always |  |
 | `review.comments[].text` | string | no | always |  |
+| `review.comments[].target_id` | string (uuid) | no | always |  |
+| `review.comments[].target_type` | string | no | always | seen: segment |
 | `review.decided_at` | string (date-time) | yes | always |  |
 | `review.decided_by` | string | yes | always |  |
 | `pay` | object | no | always |  |
@@ -632,7 +632,7 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000001",
-  "reference": "TSK-2370",
+  "reference": "TSK-0524",
   "task_type": "proofread",
   "sequence": 4,
   "status": "queued",
@@ -640,7 +640,7 @@ Example (recorded, ids fake, personal data replaced):
   "blocked_by": [
     {
       "task_id": "00000000-0000-4000-8000-000000000002",
-      "task_number": "TSK-2368",
+      "task_number": "TSK-0522",
       "title": "Transcription",
       "task_type": "transcribe",
       "staff_step": false,
@@ -649,7 +649,7 @@ Example (recorded, ids fake, personal data replaced):
     },
     {
       "task_id": "00000000-0000-4000-8000-000000000003",
-      "task_number": "TSK-2369",
+      "task_number": "TSK-0523",
       "title": "Subtitle timing",
       "task_type": "subtitle_timing",
       "staff_step": false,
@@ -660,7 +660,7 @@ Example (recorded, ids fake, personal data replaced):
   "unblock_hint": "Waiting for: Transcription, Subtitle timing",
   "due_at": null,
   "is_overdue": false,
-  "assigned_at": "2026-12-16T08:24:25.565Z",
+  "assigned_at": "2026-12-19T09:46:22.029Z",
   "started_at": null,
   "submitted_at": null,
   "approved_at": null,
@@ -682,7 +682,7 @@ Example (recorded, ids fake, personal data replaced):
   },
   "request": {
     "id": "00000000-0000-4000-8000-000000000004",
-    "reference": "REQ-1564",
+    "reference": "REQ-0398",
     "status": "queued",
     "priority": "normal",
     "service": {
@@ -702,12 +702,12 @@ Example (recorded, ids fake, personal data replaced):
   },
   "project": {
     "id": "00000000-0000-4000-8000-000000000005",
-    "reference": "PRJ-1697",
+    "reference": "PRJ-0400",
     "title": "Tasks",
     "is_confidential": false
   },
-  "created_at": "2026-12-16T08:24:25.567Z",
-  "updated_at": "2026-12-16T08:24:25.567Z",
+  "created_at": "2026-12-19T09:46:22.031Z",
+  "updated_at": "2026-12-19T09:46:22.031Z",
   "instructions": null,
   "brief": {
     "instructions": null,
@@ -732,12 +732,12 @@ Example (recorded, ids fake, personal data replaced):
     "ready": false,
     "waiting_for": [
       {
-        "reference": "TSK-2368",
+        "reference": "TSK-0522",
         "task_type": "transcribe",
         "status": "queued"
       },
       {
-        "reference": "TSK-2369",
+        "reference": "TSK-0523",
         "task_type": "subtitle_timing",
         "status": "queued"
       }
@@ -795,7 +795,7 @@ Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLO
 <a id="post-work-tasks-taskid-start"></a>
 ### POST /work/tasks/{taskId}/start
 
-**Purpose:** Start work (409 TASK_NOT_READY while an earlier step is unfinished, with details waiting_for, blocked_by and unblock_hint)
+**Purpose:** Start work (409 TASK_BLOCKED while an earlier step is unfinished, with details task_id, waiting_for, blocked_by, unblock_hint and legacy_code TASK_NOT_READY, the code this answered before)
 
 **Who can call it:** Linguist account. Access: `Linguist`. Scope: Only tasks assigned to the linguist.
 
@@ -838,17 +838,17 @@ Fields (inferred from recorded responses):
 | `assigned_at` | string (date-time) | yes | always |  |
 | `started_at` | string (date-time) | no | always |  |
 | `submitted_at` | string (date-time) | yes | always |  |
-| `approved_at` | null (only null seen) | yes | always |  |
+| `approved_at` | string (date-time) | yes | always |  |
 | `review` | object | no | always |  |
 | `review.round` | number | no | always |  |
 | `review.status` | string | no | always | seen: changes_requested, not_submitted |
-| `review.last_decision` | string | yes | always | seen: returned |
+| `review.last_decision` | string | yes | always | seen: approved, returned |
 | `review.decision_round` | number | yes | always |  |
 | `review.reason` | string | yes | always |  |
 | `review.comments` | object[] | no | always |  |
-| `review.comments[].target_type` | string | no | always | seen: segment |
-| `review.comments[].target_id` | string (uuid) | no | always |  |
 | `review.comments[].text` | string | no | always |  |
+| `review.comments[].target_id` | string (uuid) | no | always |  |
+| `review.comments[].target_type` | string | no | always | seen: segment |
 | `review.decided_at` | string (date-time) | yes | always |  |
 | `review.decided_by` | string | yes | always |  |
 | `pay` | object | no | always |  |
@@ -885,7 +885,7 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000001",
-  "reference": "TSK-2092",
+  "reference": "TSK-0473",
   "task_type": "transcribe",
   "sequence": 2,
   "status": "in_progress",
@@ -894,9 +894,9 @@ Example (recorded, ids fake, personal data replaced):
   "unblock_hint": null,
   "due_at": null,
   "is_overdue": false,
-  "assigned_at": "2026-12-16T08:19:20.075Z",
-  "started_at": "2026-12-16T08:19:20.109Z",
-  "submitted_at": "2026-12-16T08:19:20.339Z",
+  "assigned_at": "2026-12-19T09:46:00.640Z",
+  "started_at": "2026-12-19T09:46:00.679Z",
+  "submitted_at": "2026-12-19T09:46:00.931Z",
   "approved_at": null,
   "review": {
     "round": 1,
@@ -906,17 +906,17 @@ Example (recorded, ids fake, personal data replaced):
     "reason": "Please fix the two lines marked",
     "comments": [
       {
-        "target_type": "segment",
+        "text": "Spelling of the greeting",
         "target_id": "00000000-0000-4000-8000-000000000002",
-        "text": "Spelling of the greeting"
+        "target_type": "segment"
       },
       {
-        "target_type": "segment",
+        "text": "Missing a word",
         "target_id": "00000000-0000-4000-8000-000000000003",
-        "text": "Missing a word"
+        "target_type": "segment"
       }
     ],
-    "decided_at": "2026-12-16T08:19:20.553Z",
+    "decided_at": "2026-12-19T09:46:01.163Z",
     "decided_by": "Reviewer"
   },
   "pay": {
@@ -927,7 +927,7 @@ Example (recorded, ids fake, personal data replaced):
   },
   "request": {
     "id": "00000000-0000-4000-8000-000000000004",
-    "reference": "REQ-1325",
+    "reference": "REQ-0385",
     "status": "in_progress",
     "priority": "normal",
     "service": {
@@ -944,12 +944,12 @@ Example (recorded, ids fake, personal data replaced):
   },
   "project": {
     "id": "00000000-0000-4000-8000-000000000005",
-    "reference": "PRJ-1453",
+    "reference": "PRJ-0387",
     "title": "Tasks",
     "is_confidential": false
   },
-  "created_at": "2026-12-16T08:19:20.080Z",
-  "updated_at": "2026-12-16T08:19:21.753Z"
+  "created_at": "2026-12-19T09:46:00.642Z",
+  "updated_at": "2026-12-19T09:46:01.503Z"
 }
 ```
 
@@ -964,7 +964,7 @@ Example (recorded, ids fake, personal data replaced):
 | 404 | `NOT_FOUND` | Task not found | seen in tests |
 | 409 | `INVALID_STATUS_TRANSITION` | Cannot change the task from "in_progress" to "in_progress" | seen in tests |
 | 409 | `REQUEST_NOT_ACTIVE` | Work on this order is paused or closed | seen in tests |
-| 409 | `TASK_NOT_READY` | Earlier steps of this order must be approved before you can start | seen in tests |
+| 409 | `TASK_BLOCKED` | Earlier steps of this order must be approved before you can start | seen in tests |
 
 Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLOAD_TOO_LARGE or 400 JSON_TOO_DEEP for a bad JSON body. See [README](README.md#errors).
 
@@ -1037,17 +1037,17 @@ Fields (inferred from recorded responses):
 | `assigned_at` | string (date-time) | no | always |  |
 | `started_at` | string (date-time) | no | always |  |
 | `submitted_at` | string (date-time) | no | always |  |
-| `approved_at` | null (only null seen) | yes | always |  |
+| `approved_at` | string (date-time) | yes | always |  |
 | `review` | object | no | always |  |
 | `review.round` | number | no | always |  |
 | `review.status` | string | no | always | seen: in_review |
-| `review.last_decision` | string | yes | always | seen: returned |
+| `review.last_decision` | string | yes | always | seen: approved, returned |
 | `review.decision_round` | number | yes | always |  |
 | `review.reason` | string | yes | always |  |
 | `review.comments` | object[] | no | always |  |
-| `review.comments[].target_type` | string | no | always | seen: segment |
-| `review.comments[].target_id` | string (uuid) | no | always |  |
 | `review.comments[].text` | string | no | always |  |
+| `review.comments[].target_id` | string (uuid) | no | always |  |
+| `review.comments[].target_type` | string | no | always | seen: segment |
 | `review.decided_at` | string (date-time) | yes | always |  |
 | `review.decided_by` | string | yes | always |  |
 | `pay` | object | no | always |  |
@@ -1089,7 +1089,7 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000001",
-  "reference": "TSK-2092",
+  "reference": "TSK-0473",
   "task_type": "transcribe",
   "sequence": 2,
   "status": "submitted",
@@ -1098,9 +1098,9 @@ Example (recorded, ids fake, personal data replaced):
   "unblock_hint": null,
   "due_at": null,
   "is_overdue": false,
-  "assigned_at": "2026-12-16T08:19:20.075Z",
-  "started_at": "2026-12-16T08:19:20.109Z",
-  "submitted_at": "2026-12-16T08:19:21.898Z",
+  "assigned_at": "2026-12-19T09:46:00.640Z",
+  "started_at": "2026-12-19T09:46:00.679Z",
+  "submitted_at": "2026-12-19T09:46:01.706Z",
   "approved_at": null,
   "review": {
     "round": 2,
@@ -1110,17 +1110,17 @@ Example (recorded, ids fake, personal data replaced):
     "reason": "Please fix the two lines marked",
     "comments": [
       {
-        "target_type": "segment",
+        "text": "Spelling of the greeting",
         "target_id": "00000000-0000-4000-8000-000000000002",
-        "text": "Spelling of the greeting"
+        "target_type": "segment"
       },
       {
-        "target_type": "segment",
+        "text": "Missing a word",
         "target_id": "00000000-0000-4000-8000-000000000003",
-        "text": "Missing a word"
+        "target_type": "segment"
       }
     ],
-    "decided_at": "2026-12-16T08:19:20.553Z",
+    "decided_at": "2026-12-19T09:46:01.163Z",
     "decided_by": "Reviewer"
   },
   "pay": {
@@ -1131,7 +1131,7 @@ Example (recorded, ids fake, personal data replaced):
   },
   "request": {
     "id": "00000000-0000-4000-8000-000000000004",
-    "reference": "REQ-1325",
+    "reference": "REQ-0385",
     "status": "in_progress",
     "priority": "normal",
     "service": {
@@ -1148,12 +1148,12 @@ Example (recorded, ids fake, personal data replaced):
   },
   "project": {
     "id": "00000000-0000-4000-8000-000000000005",
-    "reference": "PRJ-1453",
+    "reference": "PRJ-0387",
     "title": "Tasks",
     "is_confidential": false
   },
-  "created_at": "2026-12-16T08:19:20.080Z",
-  "updated_at": "2026-12-16T08:19:21.902Z",
+  "created_at": "2026-12-19T09:46:00.642Z",
+  "updated_at": "2026-12-19T09:46:01.706Z",
   "warnings": []
 }
 ```
@@ -1247,7 +1247,7 @@ Example (recorded, ids fake, personal data replaced):
       "download": {
         "url": "https://api.example.com/dev-storage/object?signature=…(shortened)",
         "expires_in": 300,
-        "expires_at": "2026-12-16T08:29:14.298Z",
+        "expires_at": "2026-12-19T09:49:08.354Z",
         "file_name": "Chikondi Banda"
       }
     }
@@ -1342,7 +1342,7 @@ Example (recorded, ids fake, personal data replaced):
 {
   "task": {
     "id": "00000000-0000-4000-8000-000000000001",
-    "reference": "TSK-2353",
+    "reference": "TSK-0338",
     "task_type": "transcribe"
   },
   "instructions": "Transcribe the interview.",
@@ -1351,7 +1351,7 @@ Example (recorded, ids fake, personal data replaced):
   "glossaries": [
     {
       "id": "00000000-0000-4000-8000-000000000002",
-      "name": "Health terms 8d398f",
+      "name": "Health terms 84cd03",
       "scope": "global",
       "source_language": "ny",
       "target_language": null,
@@ -1369,10 +1369,10 @@ Example (recorded, ids fake, personal data replaced):
     {
       "id": "00000000-0000-4000-8000-000000000003",
       "scope": "global",
-      "title": "Transcription rules 8d398f",
+      "title": "Transcription rules 84cd03",
       "content": "Use [unclear].",
       "version": 1,
-      "updated_at": "2026-12-16T08:24:14.322Z"
+      "updated_at": "2026-12-19T09:44:08.369Z"
     }
   ]
 }
@@ -1480,7 +1480,7 @@ Example (recorded, ids fake, personal data replaced):
   "on_time_rate": null,
   "tasks_completed": 0,
   "nda_signed": false,
-  "joined_at": "2026-12-16",
+  "joined_at": "2026-12-19",
   "skills": [
     {
       "service": {
@@ -1494,7 +1494,7 @@ Example (recorded, ids fake, personal data replaced):
       "level": "senior"
     }
   ],
-  "updated_at": "2026-12-16T08:24:14.539Z"
+  "updated_at": "2026-12-19T09:44:08.540Z"
 }
 ```
 
@@ -1601,7 +1601,7 @@ Example (recorded, ids fake, personal data replaced):
   "on_time_rate": null,
   "tasks_completed": 0,
   "nda_signed": false,
-  "joined_at": "2026-12-16",
+  "joined_at": "2026-12-19",
   "skills": [
     {
       "service": {
@@ -1615,7 +1615,7 @@ Example (recorded, ids fake, personal data replaced):
       "level": "senior"
     }
   ],
-  "updated_at": "2026-12-16T08:24:14.592Z"
+  "updated_at": "2026-12-19T09:44:08.581Z"
 }
 ```
 
@@ -1859,11 +1859,11 @@ Example (recorded, ids fake, personal data replaced):
     "id": "00000000-0000-4000-8000-000000000001",
     "request": {
       "id": "00000000-0000-4000-8000-000000000002",
-      "reference": "REQ-1325"
+      "reference": "REQ-0384"
     },
     "project": {
       "id": "00000000-0000-4000-8000-000000000003",
-      "reference": "PRJ-1453",
+      "reference": "PRJ-0386",
       "title": "Tasks"
     },
     "file": {
@@ -1881,9 +1881,9 @@ Example (recorded, ids fake, personal data replaced):
     "origin": "human",
     "word_count": 3,
     "average_confidence": null,
-    "base_version": "2026-12-16T08:19:20.285Z",
-    "created_at": "2026-12-16T08:19:20.177Z",
-    "updated_at": "2026-12-16T08:19:20.285Z"
+    "base_version": "2026-12-19T09:46:00.018Z",
+    "created_at": "2026-12-19T09:45:59.902Z",
+    "updated_at": "2026-12-19T09:46:00.018Z"
   },
   "editable": true,
   "speakers": [
@@ -1893,8 +1893,8 @@ Example (recorded, ids fake, personal data replaced):
       "name": null,
       "gender": null,
       "age_range": null,
-      "created_at": "2026-12-16T08:19:20.248Z",
-      "updated_at": "2026-12-16T08:19:20.248Z"
+      "created_at": "2026-12-19T09:45:59.976Z",
+      "updated_at": "2026-12-19T09:45:59.976Z"
     }
   ],
   "segments": [
@@ -1908,7 +1908,7 @@ Example (recorded, ids fake, personal data replaced):
       "confidence": null,
       "is_unclear": false,
       "edited_by": "00000000-0000-4000-8000-000000000007",
-      "updated_at": "2026-12-16T08:19:20.286Z"
+      "updated_at": "2026-12-19T09:46:00.022Z"
     },
     {
       "id": "00000000-0000-4000-8000-000000000008",
@@ -1920,7 +1920,7 @@ Example (recorded, ids fake, personal data replaced):
       "confidence": null,
       "is_unclear": false,
       "edited_by": "00000000-0000-4000-8000-000000000007",
-      "updated_at": "2026-12-16T08:19:20.286Z"
+      "updated_at": "2026-12-19T09:46:00.022Z"
     }
   ],
   "brief": {
@@ -1932,7 +1932,7 @@ Example (recorded, ids fake, personal data replaced):
   "media": {
     "file_id": "00000000-0000-4000-8000-000000000004",
     "url": "https://api.example.com/dev-storage/object?signature=…(shortened)",
-    "expires_at": "2026-12-16T08:24:21.820Z"
+    "expires_at": "2026-12-19T09:51:00.464Z"
   }
 }
 ```
@@ -1964,7 +1964,7 @@ Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLO
 <a id="put-work-transcripts-transcriptid-segments"></a>
 ### PUT /work/transcripts/{transcriptId}/segments
 
-**Purpose:** Save many segments at once (auto-save) (Optimistic version check) (Every transcript and subtitle edit: 409 TASK_BLOCKED with details blocked_by and unblock_hint while the task waits for an earlier step; 409 TASK_NOT_EDITABLE when it only needs starting)
+**Purpose:** Save many segments at once (auto-save) (Optimistic version check) (Body: base_version, segments: the whole list; send each existing segment with its id to keep the id, leave id out for new ones; segments left out are deleted. saved { updated, inserted, deleted, inserted_ids, removed_ids }) (Every transcript and subtitle edit: 409 TASK_BLOCKED with details blocked_by and unblock_hint while the task waits for an earlier step; 409 TASK_NOT_EDITABLE when it only needs starting)
 
 **Who can call it:** Linguist account. Access: `Linguist`. Scope: Only tasks assigned to the linguist.
 
@@ -2004,7 +2004,7 @@ Example (recorded):
 
 ```json
 {
-  "base_version": "2026-12-16T08:24:11.458Z",
+  "base_version": "2026-12-19T09:44:07.065Z",
   "segments": [
     {
       "start_ms": 0,
@@ -2080,6 +2080,8 @@ Fields (inferred from recorded responses):
 | `saved.updated` | number | no | always |  |
 | `saved.inserted` | number | no | always |  |
 | `saved.deleted` | number | no | always |  |
+| `saved.inserted_ids` | string (uuid)[] | no | always |  |
+| `saved.removed_ids` | string (uuid)[] | no | always |  |
 
 Example (recorded, ids fake, personal data replaced):
 
@@ -2089,11 +2091,11 @@ Example (recorded, ids fake, personal data replaced):
     "id": "00000000-0000-4000-8000-000000000002",
     "request": {
       "id": "00000000-0000-4000-8000-000000000003",
-      "reference": "REQ-1552"
+      "reference": "REQ-0267"
     },
     "project": {
       "id": "00000000-0000-4000-8000-000000000004",
-      "reference": "PRJ-1685",
+      "reference": "PRJ-0263",
       "title": "Tasks"
     },
     "file": {
@@ -2111,9 +2113,9 @@ Example (recorded, ids fake, personal data replaced):
     "origin": "human",
     "word_count": 5,
     "average_confidence": null,
-    "base_version": "2026-12-16T08:24:11.589Z",
-    "created_at": "2026-12-16T08:24:11.458Z",
-    "updated_at": "2026-12-16T08:24:11.589Z"
+    "base_version": "2026-12-19T09:44:07.201Z",
+    "created_at": "2026-12-19T09:44:07.065Z",
+    "updated_at": "2026-12-19T09:44:07.201Z"
   },
   "editable": true,
   "speakers": [
@@ -2123,8 +2125,8 @@ Example (recorded, ids fake, personal data replaced):
       "name": null,
       "gender": null,
       "age_range": null,
-      "created_at": "2026-12-16T08:24:11.528Z",
-      "updated_at": "2026-12-16T08:24:11.528Z"
+      "created_at": "2026-12-19T09:44:07.145Z",
+      "updated_at": "2026-12-19T09:44:07.145Z"
     },
     {
       "id": "00000000-0000-4000-8000-000000000006",
@@ -2132,8 +2134,8 @@ Example (recorded, ids fake, personal data replaced):
       "name": null,
       "gender": null,
       "age_range": null,
-      "created_at": "2026-12-16T08:24:11.561Z",
-      "updated_at": "2026-12-16T08:24:11.561Z"
+      "created_at": "2026-12-19T09:44:07.173Z",
+      "updated_at": "2026-12-19T09:44:07.173Z"
     }
   ],
   "segments": [
@@ -2147,7 +2149,7 @@ Example (recorded, ids fake, personal data replaced):
       "confidence": null,
       "is_unclear": false,
       "edited_by": "00000000-0000-4000-8000-000000000008",
-      "updated_at": "2026-12-16T08:24:11.590Z"
+      "updated_at": "2026-12-19T09:44:07.207Z"
     },
     {
       "id": "00000000-0000-4000-8000-000000000009",
@@ -2159,13 +2161,18 @@ Example (recorded, ids fake, personal data replaced):
       "confidence": null,
       "is_unclear": true,
       "edited_by": "00000000-0000-4000-8000-000000000008",
-      "updated_at": "2026-12-16T08:24:11.590Z"
+      "updated_at": "2026-12-19T09:44:07.207Z"
     }
   ],
   "saved": {
     "updated": 0,
     "inserted": 4,
-    "deleted": 0
+    "deleted": 0,
+    "inserted_ids": [
+      "00000000-0000-4000-8000-000000000007",
+      "00000000-0000-4000-8000-000000000009"
+    ],
+    "removed_ids": []
   }
 }
 ```
@@ -2303,17 +2310,17 @@ Example (recorded, ids fake, personal data replaced):
     "confidence": null,
     "is_unclear": false,
     "edited_by": "00000000-0000-4000-8000-000000000002",
-    "updated_at": "2026-12-16T08:24:39.421Z"
+    "updated_at": "2026-12-19T09:47:25.256Z"
   },
   "transcript": {
     "id": "00000000-0000-4000-8000-000000000003",
     "request": {
       "id": "00000000-0000-4000-8000-000000000004",
-      "reference": "REQ-1581"
+      "reference": "REQ-0433"
     },
     "project": {
       "id": "00000000-0000-4000-8000-000000000005",
-      "reference": "PRJ-1714",
+      "reference": "PRJ-0445",
       "title": "Tasks"
     },
     "file": {
@@ -2331,9 +2338,9 @@ Example (recorded, ids fake, personal data replaced):
     "origin": "human",
     "word_count": 4,
     "average_confidence": null,
-    "base_version": "2026-12-16T08:24:39.417Z",
-    "created_at": "2026-12-16T08:24:39.321Z",
-    "updated_at": "2026-12-16T08:24:39.417Z"
+    "base_version": "2026-12-19T09:47:25.250Z",
+    "created_at": "2026-12-19T09:47:25.136Z",
+    "updated_at": "2026-12-19T09:47:25.250Z"
   }
 }
 ```
@@ -2466,17 +2473,17 @@ Example (recorded, ids fake, personal data replaced):
     "confidence": null,
     "is_unclear": true,
     "edited_by": "00000000-0000-4000-8000-000000000002",
-    "updated_at": "2026-12-16T08:24:39.546Z"
+    "updated_at": "2026-12-19T09:47:25.393Z"
   },
   "transcript": {
     "id": "00000000-0000-4000-8000-000000000003",
     "request": {
       "id": "00000000-0000-4000-8000-000000000004",
-      "reference": "REQ-1581"
+      "reference": "REQ-0433"
     },
     "project": {
       "id": "00000000-0000-4000-8000-000000000005",
-      "reference": "PRJ-1714",
+      "reference": "PRJ-0445",
       "title": "Tasks"
     },
     "file": {
@@ -2494,9 +2501,9 @@ Example (recorded, ids fake, personal data replaced):
     "origin": "human",
     "word_count": 6,
     "average_confidence": null,
-    "base_version": "2026-12-16T08:24:39.546Z",
-    "created_at": "2026-12-16T08:24:39.321Z",
-    "updated_at": "2026-12-16T08:24:39.546Z"
+    "base_version": "2026-12-19T09:47:25.393Z",
+    "created_at": "2026-12-19T09:47:25.136Z",
+    "updated_at": "2026-12-19T09:47:25.393Z"
   }
 }
 ```
@@ -2595,11 +2602,11 @@ Example (recorded, ids fake, personal data replaced):
     "id": "00000000-0000-4000-8000-000000000002",
     "request": {
       "id": "00000000-0000-4000-8000-000000000003",
-      "reference": "REQ-1581"
+      "reference": "REQ-0433"
     },
     "project": {
       "id": "00000000-0000-4000-8000-000000000004",
-      "reference": "PRJ-1714",
+      "reference": "PRJ-0445",
       "title": "Tasks"
     },
     "file": {
@@ -2617,9 +2624,9 @@ Example (recorded, ids fake, personal data replaced):
     "origin": "human",
     "word_count": 5,
     "average_confidence": null,
-    "base_version": "2026-12-16T08:24:39.647Z",
-    "created_at": "2026-12-16T08:24:39.321Z",
-    "updated_at": "2026-12-16T08:24:39.647Z"
+    "base_version": "2026-12-19T09:47:25.509Z",
+    "created_at": "2026-12-19T09:47:25.136Z",
+    "updated_at": "2026-12-19T09:47:25.509Z"
   }
 }
 ```
@@ -2724,8 +2731,8 @@ Example (recorded, ids fake, personal data replaced):
       "name": "Interviewer",
       "gender": "female",
       "age_range": null,
-      "created_at": "2026-12-16T08:24:39.803Z",
-      "updated_at": "2026-12-16T08:24:39.803Z"
+      "created_at": "2026-12-19T09:47:25.656Z",
+      "updated_at": "2026-12-19T09:47:25.656Z"
     },
     {
       "id": "00000000-0000-4000-8000-000000000002",
@@ -2733,8 +2740,8 @@ Example (recorded, ids fake, personal data replaced):
       "name": "Chief Kalonga",
       "gender": null,
       "age_range": "older",
-      "created_at": "2026-12-16T08:24:39.857Z",
-      "updated_at": "2026-12-16T08:24:39.884Z"
+      "created_at": "2026-12-19T09:47:25.707Z",
+      "updated_at": "2026-12-19T09:47:25.731Z"
     }
   ]
 }
@@ -2832,8 +2839,8 @@ Example (recorded, ids fake, personal data replaced):
   "name": "Interviewer",
   "gender": "female",
   "age_range": null,
-  "created_at": "2026-12-16T08:24:39.803Z",
-  "updated_at": "2026-12-16T08:24:39.803Z"
+  "created_at": "2026-12-19T09:47:25.656Z",
+  "updated_at": "2026-12-19T09:47:25.656Z"
 }
 ```
 
@@ -2931,8 +2938,8 @@ Example (recorded, ids fake, personal data replaced):
   "name": "Chief Kalonga",
   "gender": null,
   "age_range": "older",
-  "created_at": "2026-12-16T08:24:39.857Z",
-  "updated_at": "2026-12-16T08:24:39.884Z"
+  "created_at": "2026-12-19T09:47:25.707Z",
+  "updated_at": "2026-12-19T09:47:25.731Z"
 }
 ```
 
@@ -3206,11 +3213,11 @@ Example (recorded, ids fake, personal data replaced):
     "id": "00000000-0000-4000-8000-000000000001",
     "request": {
       "id": "00000000-0000-4000-8000-000000000002",
-      "reference": "REQ-1462"
+      "reference": "REQ-0230"
     },
     "project": {
       "id": "00000000-0000-4000-8000-000000000003",
-      "reference": "PRJ-1587",
+      "reference": "PRJ-0226",
       "title": "Tasks"
     },
     "language": {
@@ -3223,9 +3230,9 @@ Example (recorded, ids fake, personal data replaced):
     "status": "draft",
     "frame_rate": null,
     "media_duration_ms": 600000,
-    "base_version": "2026-12-16T08:22:18.378Z",
-    "created_at": "2026-12-16T08:22:18.378Z",
-    "updated_at": "2026-12-16T08:22:18.378Z"
+    "base_version": "2026-12-19T09:43:37.410Z",
+    "created_at": "2026-12-19T09:43:37.410Z",
+    "updated_at": "2026-12-19T09:43:37.410Z"
   },
   "editable": true,
   "cues": [
@@ -3238,7 +3245,7 @@ Example (recorded, ids fake, personal data replaced):
       "char_count": 18,
       "reading_speed_cps": "9.00",
       "warnings": [],
-      "updated_at": "2026-12-16T08:22:18.378Z"
+      "updated_at": "2026-12-19T09:43:37.410Z"
     },
     {
       "id": "00000000-0000-4000-8000-000000000005",
@@ -3249,11 +3256,11 @@ Example (recorded, ids fake, personal data replaced):
       "char_count": 12,
       "reading_speed_cps": "4.80",
       "warnings": [],
-      "updated_at": "2026-12-16T08:22:18.378Z"
+      "updated_at": "2026-12-19T09:43:37.410Z"
     }
   ],
   "brief": {
-    "instructions": "Revision requested (2026-12-16, error): The second line is too early",
+    "instructions": "Revision requested (2026-12-19, error): The second line starts too early",
     "client_notes": null,
     "glossaries": [],
     "style_guides": []
@@ -3261,7 +3268,7 @@ Example (recorded, ids fake, personal data replaced):
   "media": {
     "file_id": "00000000-0000-4000-8000-000000000006",
     "url": "https://api.example.com/dev-storage/object?signature=…(shortened)",
-    "expires_at": "2026-12-16T08:27:18.406Z"
+    "expires_at": "2026-12-19T09:48:37.427Z"
   }
 }
 ```
@@ -3293,7 +3300,7 @@ Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLO
 <a id="put-work-subtitle-tracks-trackid-cues"></a>
 ### PUT /work/subtitle-tracks/{trackId}/cues
 
-**Purpose:** Save many cues at once (409 TASK_BLOCKED or TASK_NOT_EDITABLE, as for transcript edits)
+**Purpose:** Save many cues at once (Body: base_version, cues: the whole list; ids kept for cues sent with their id, new ids for the rest, cues left out deleted. saved { kept, inserted, deleted, inserted_ids, removed_ids }) (409 TASK_BLOCKED or TASK_NOT_EDITABLE, as for transcript edits)
 
 **Who can call it:** Linguist account. Access: `Linguist`. Scope: Only tasks assigned to the linguist.
 
@@ -3331,7 +3338,7 @@ Example (recorded):
 
 ```json
 {
-  "base_version": "2026-12-16T08:24:27.640Z",
+  "base_version": "2026-12-19T09:46:25.308Z",
   "cues": [
     {
       "start_ms": 0,
@@ -3391,6 +3398,8 @@ Fields (inferred from recorded responses):
 | `saved.kept` | number | no | always |  |
 | `saved.inserted` | number | no | always |  |
 | `saved.deleted` | number | no | always |  |
+| `saved.inserted_ids` | string (uuid)[] | no | always |  |
+| `saved.removed_ids` | string (uuid)[] | no | always |  |
 
 Example (recorded, ids fake, personal data replaced):
 
@@ -3400,11 +3409,11 @@ Example (recorded, ids fake, personal data replaced):
     "id": "00000000-0000-4000-8000-000000000001",
     "request": {
       "id": "00000000-0000-4000-8000-000000000002",
-      "reference": "REQ-1572"
+      "reference": "REQ-0407"
     },
     "project": {
       "id": "00000000-0000-4000-8000-000000000003",
-      "reference": "PRJ-1705",
+      "reference": "PRJ-0409",
       "title": "Tasks"
     },
     "language": {
@@ -3417,9 +3426,9 @@ Example (recorded, ids fake, personal data replaced):
     "status": "draft",
     "frame_rate": null,
     "media_duration_ms": 600000,
-    "base_version": "2026-12-16T08:24:27.687Z",
-    "created_at": "2026-12-16T08:24:27.640Z",
-    "updated_at": "2026-12-16T08:24:27.687Z"
+    "base_version": "2026-12-19T09:46:25.362Z",
+    "created_at": "2026-12-19T09:46:25.308Z",
+    "updated_at": "2026-12-19T09:46:25.362Z"
   },
   "editable": true,
   "cues": [
@@ -3432,7 +3441,7 @@ Example (recorded, ids fake, personal data replaced):
       "char_count": 4,
       "reading_speed_cps": "2.00",
       "warnings": [],
-      "updated_at": "2026-12-16T08:24:27.690Z"
+      "updated_at": "2026-12-19T09:46:25.366Z"
     },
     {
       "id": "00000000-0000-4000-8000-000000000005",
@@ -3445,13 +3454,18 @@ Example (recorded, ids fake, personal data replaced):
       "warnings": [
         "READING_SPEED_HIGH"
       ],
-      "updated_at": "2026-12-16T08:24:27.690Z"
+      "updated_at": "2026-12-19T09:46:25.366Z"
     }
   ],
   "saved": {
     "kept": 0,
     "inserted": 10,
-    "deleted": 0
+    "deleted": 0,
+    "inserted_ids": [
+      "00000000-0000-4000-8000-000000000004",
+      "00000000-0000-4000-8000-000000000005"
+    ],
+    "removed_ids": []
   }
 }
 ```
@@ -3465,7 +3479,7 @@ Example (recorded, ids fake, personal data replaced):
 | 401 | `UNAUTHORIZED` | No or invalid access token | middleware |
 | 403 | `LINGUIST_ONLY` | Only for linguist accounts | middleware |
 | 404 | `NOT_FOUND` | Subtitle track not found | seen in tests |
-| 409 | `TASK_BLOCKED` | This task cannot be edited yet. Waiting for: Intake check (staff), Transcription. | seen in tests |
+| 409 | `TASK_BLOCKED` | This task cannot be edited yet. Waiting for: Transcription. | seen in tests |
 | 409 | `TASK_NOT_EDITABLE` | Start the task before editing (only tasks in progress or returned can be edited) | seen in tests |
 | 409 | `TRACK_NOT_EDITABLE` | This version was delivered and cannot change; open the task again to work on a new version | seen in tests |
 | 409 | `VERSION_CONFLICT` | The subtitles were saved from somewhere else; reload them and apply your changes again | seen in tests |
@@ -3584,17 +3598,17 @@ Example (recorded, ids fake, personal data replaced):
     "warnings": [
       "TOO_SHORT"
     ],
-    "updated_at": "2026-12-16T08:24:27.317Z"
+    "updated_at": "2026-12-19T09:46:24.945Z"
   },
   "track": {
     "id": "00000000-0000-4000-8000-000000000002",
     "request": {
       "id": "00000000-0000-4000-8000-000000000003",
-      "reference": "REQ-1571"
+      "reference": "REQ-0406"
     },
     "project": {
       "id": "00000000-0000-4000-8000-000000000004",
-      "reference": "PRJ-1704",
+      "reference": "PRJ-0408",
       "title": "Tasks"
     },
     "language": {
@@ -3607,9 +3621,9 @@ Example (recorded, ids fake, personal data replaced):
     "status": "draft",
     "frame_rate": null,
     "media_duration_ms": 600000,
-    "base_version": "2026-12-16T08:24:27.317Z",
-    "created_at": "2026-12-16T08:24:27.226Z",
-    "updated_at": "2026-12-16T08:24:27.317Z"
+    "base_version": "2026-12-19T09:46:24.945Z",
+    "created_at": "2026-12-19T09:46:24.791Z",
+    "updated_at": "2026-12-19T09:46:24.945Z"
   }
 }
 ```
@@ -3734,17 +3748,17 @@ Example (recorded, ids fake, personal data replaced):
     "char_count": 7,
     "reading_speed_cps": "7.00",
     "warnings": [],
-    "updated_at": "2026-12-16T08:24:27.372Z"
+    "updated_at": "2026-12-19T09:46:25.011Z"
   },
   "track": {
     "id": "00000000-0000-4000-8000-000000000002",
     "request": {
       "id": "00000000-0000-4000-8000-000000000003",
-      "reference": "REQ-1571"
+      "reference": "REQ-0406"
     },
     "project": {
       "id": "00000000-0000-4000-8000-000000000004",
-      "reference": "PRJ-1704",
+      "reference": "PRJ-0408",
       "title": "Tasks"
     },
     "language": {
@@ -3757,9 +3771,9 @@ Example (recorded, ids fake, personal data replaced):
     "status": "draft",
     "frame_rate": null,
     "media_duration_ms": 600000,
-    "base_version": "2026-12-16T08:24:27.372Z",
-    "created_at": "2026-12-16T08:24:27.226Z",
-    "updated_at": "2026-12-16T08:24:27.372Z"
+    "base_version": "2026-12-19T09:46:25.011Z",
+    "created_at": "2026-12-19T09:46:24.791Z",
+    "updated_at": "2026-12-19T09:46:25.011Z"
   }
 }
 ```
@@ -3853,11 +3867,11 @@ Example (recorded, ids fake, personal data replaced):
     "id": "00000000-0000-4000-8000-000000000002",
     "request": {
       "id": "00000000-0000-4000-8000-000000000003",
-      "reference": "REQ-1571"
+      "reference": "REQ-0406"
     },
     "project": {
       "id": "00000000-0000-4000-8000-000000000004",
-      "reference": "PRJ-1704",
+      "reference": "PRJ-0408",
       "title": "Tasks"
     },
     "language": {
@@ -3870,9 +3884,9 @@ Example (recorded, ids fake, personal data replaced):
     "status": "draft",
     "frame_rate": null,
     "media_duration_ms": 600000,
-    "base_version": "2026-12-16T08:24:27.467Z",
-    "created_at": "2026-12-16T08:24:27.226Z",
-    "updated_at": "2026-12-16T08:24:27.467Z"
+    "base_version": "2026-12-19T09:46:25.117Z",
+    "created_at": "2026-12-19T09:46:24.791Z",
+    "updated_at": "2026-12-19T09:46:25.117Z"
   }
 }
 ```
@@ -3914,7 +3928,7 @@ Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLO
 <a id="post-work-subtitle-tracks-trackid-check"></a>
 ### POST /work/subtitle-tracks/{trackId}/check
 
-**Purpose:** Run quality checks: length, speed, overlaps, spelling
+**Purpose:** Run quality checks: length, speed, overlaps, spelling (limits from settings quality.checks.*, the same the reviewer sees; answered in limits)
 
 **Who can call it:** Linguist account. Access: `Linguist`. Scope: Only tasks assigned to the linguist.
 
@@ -3946,6 +3960,11 @@ Fields (inferred from recorded responses):
 | --- | --- | --- | --- | --- |
 | `cue_count` | number | no | always |  |
 | `passed` | boolean | no | always |  |
+| `limits` | object | no | always |  |
+| `limits.max_cps` | number | no | always |  |
+| `limits.max_chars_per_line` | number | no | always |  |
+| `limits.max_lines_per_cue` | number | no | always |  |
+| `limits.min_gap_ms` | number | no | always |  |
 | `errors` | object[] | no | always |  |
 | `errors[].code` | string | no | always |  |
 | `errors[].message` | string | no | always |  |
@@ -3963,6 +3982,12 @@ Example (recorded, ids fake, personal data replaced):
 {
   "cue_count": 10,
   "passed": false,
+  "limits": {
+    "max_cps": 25,
+    "max_chars_per_line": 42,
+    "max_lines_per_cue": 2,
+    "min_gap_ms": 80
+  },
   "errors": [
     {
       "code": "READING_SPEED_TOO_HIGH",

@@ -46,6 +46,27 @@ Also seeded:
 
   Each submitted round also has its snapshot in storage (`reviews/tasks/{taskId}/round-1.json`).
   The Chichewa transcript text is a placeholder (see docs/translations-todo.md).
+- **Delivery** (`prisma/seed-demo-delivery.ts`), four transcription orders of the individual
+  client, titled "[DEMO] Delivery: interview transcript (...)", English, 20-second silent WAV,
+  each with the full task chain intake_check (officer, approved) -> transcribe (transcriber.demo)
+  -> qa_review (officer) -> deliver, a paid invoice with a confirmed payment, a 4-segment
+  transcript with 2 speakers, the submission snapshot and a txt deliverable made from it:
+  - *ready to deliver*: every step approved except deliver (queued); transcript v1 draft and a
+    **draft** deliverable v1. Publish it from the request page (passes the payment check).
+  - *waiting for the client*: v1 **delivered** with a staff message, transcript final; the
+    client can approve it or ask for a revision.
+  - *revision requested*: v1 delivered, then an **open revision request** from client.demo
+    (summary, a timestamp comment at 0:15 and a comment on segment 4); the transcribe task is
+    **returned** (with the revision in its instructions), qa_review and deliver are queued
+    again; the request is revision_requested. Staff see it in GET /admin/requests/{id}/revisions
+    and can accept or decline it (decline window: 72 hours from the seed run).
+  - *approved*: v1 **approved** by the client; request and project completed.
+- **Delivered files for delivered requests**: every request of a demo client in status
+  delivered that has no delivered deliverable (for example REQ-0021 on the development
+  database) gets one on the next seed run: version = next number, a file rendered from the
+  request's subtitle track or transcript (srt or txt), else a short placeholder; delivered_at
+  from the status history, auto-approval at least 7 days ahead. Requests that already have a
+  delivered deliverable are left alone.
 - **Individual client billing**: a sent quote (the "quote sent" project), a paid invoice
   with a confirmed payment whose receipt can be downloaded (the "queued" project), and an
   extra "awaiting payment" project with an unpaid invoice.
@@ -72,8 +93,10 @@ Also seeded:
   linguist tasks wait for unfinished staff steps such as the intake check.
 - **Waveforms:** the demo source files are short silent WAVs. To make their waveform peaks
   (GET /files/{id}/waveform) run `npm run dev:make-waveforms` (needs ffmpeg).
-- **Notification templates** for task_returned, task_approved and task_unblocked are added by
-  `npm run db:seed:templates` (run it once on an existing database).
+- **Notification templates** for task_returned, task_approved and task_unblocked (Prompt B5)
+  and revision_declined plus the new versions of deliverable_ready, deliverable_approved and
+  revision_requested (Prompt B6) are added by `npm run db:seed:templates` (run it once on an
+  existing database).
 - The seed has no target option (it always uses `DATABASE_URL`), and tests create their own
   users. The idempotency test (`tests/integration/seed-demo.test.ts`) runs the account and
   project part against transcript_test, so the demo accounts exist there too, with a random

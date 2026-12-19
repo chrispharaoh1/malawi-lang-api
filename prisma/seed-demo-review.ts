@@ -477,27 +477,26 @@ async function seedOrder(db: Db, kind: Kind, input: ReviewDemoInput): Promise<bo
     fileId: file.id,
   });
   if (kind === 'subtitles-returned') {
+    const lineComments = [
+      {
+        target_type: 'cue' as const,
+        target_id: cueIds[1],
+        text: 'Too fast to read (26 characters per second): split it into two cues.',
+      },
+      {
+        target_type: 'cue' as const,
+        target_id: cueIds[4],
+        text: 'Starts before the previous cue ends: move the start to 8.3 s.',
+      },
+    ];
     await db.quality_reviews.create({
       data: {
         task_id: reviewedId,
         reviewer_id: input.moderatorId,
         decision: 'returned',
-        comments: encodeReview({
-          round: 1,
-          reason: returnReason,
-          comments: [
-            {
-              target_type: 'cue',
-              target_id: cueIds[1],
-              text: 'Too fast to read (26 characters per second): split it into two cues.',
-            },
-            {
-              target_type: 'cue',
-              target_id: cueIds[4],
-              text: 'Starts before the previous cue ends: move the start to 8.3 s.',
-            },
-          ],
-        }),
+        comments: encodeReview({ round: 1, reason: returnReason, comments: lineComments }),
+        round: 1,
+        line_comments: lineComments,
         reviewed_at: at(0, 3),
       } satisfies Prisma.quality_reviewsUncheckedCreateInput,
     });

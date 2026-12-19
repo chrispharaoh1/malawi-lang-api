@@ -182,6 +182,8 @@ export const NOTIFICATION_EVENTS = {
       'request_reference',
       'version',
       'deliverable_link',
+      'delivery_message',
+      'file_count',
     ],
   },
   deliverable_approved: {
@@ -194,6 +196,10 @@ export const NOTIFICATION_EVENTS = {
       'approved_by',
       'client_name',
       'project_link',
+      'request_link',
+      'request_id',
+      'project_id',
+      'deliverable_id',
     ],
   },
   revision_requested: {
@@ -207,7 +213,16 @@ export const NOTIFICATION_EVENTS = {
       'summary',
       'client_name',
       'project_link',
+      'request_link',
+      'request_id',
+      'project_id',
+      'revision_id',
     ],
+  },
+  revision_declined: {
+    audience: 'client',
+    title: 'Your revision request was declined',
+    variables: ['project_reference', 'request_reference', 'version', 'reason', 'deliverable_link'],
   },
   new_message: {
     audience: 'any',

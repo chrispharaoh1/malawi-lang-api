@@ -325,6 +325,7 @@ export const notificationRepository = {
         version: true,
         service_requests: {
           select: {
+            id: true,
             reference: true,
             projects: {
               select: {
@@ -349,7 +350,7 @@ export const notificationRepository = {
         reason_type: true,
         summary: true,
         deliverable_id: true,
-        users_revision_requests_requested_byTousers: { select: { full_name: true } },
+        users_revision_requests_requested_byTousers: { select: { id: true, full_name: true } },
       },
     });
   },

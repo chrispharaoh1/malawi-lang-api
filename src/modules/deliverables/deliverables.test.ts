@@ -244,7 +244,8 @@ describe('approving', () => {
     expect(history).toHaveLength(2);
     expect(await auditCount(deliverable.id, 'deliverable.approve')).toBe(1);
     await notificationsSettled();
-    expect(await staffAlerts('deliverable_approved', deliverable.id)).toBe(1);
+    // Staff alerts point at the request (Prompt B6: links to /admin/requests/{id}).
+    expect(await staffAlerts('deliverable_approved', requestId)).toBe(1);
 
     expectError(
       await post(owner, `/deliverables/${deliverable.id}/approve`),
@@ -308,7 +309,8 @@ describe('approving', () => {
     expect(history.changed_by).toBeNull();
     expect(await auditCount(deliverable.id, 'deliverable.auto_approve')).toBe(1);
     await notificationsSettled();
-    expect(await staffAlerts('deliverable_approved', deliverable.id)).toBe(1);
+    // Staff alerts point at the request (Prompt B6: links to /admin/requests/{id}).
+    expect(await staffAlerts('deliverable_approved', requestId)).toBe(1);
   });
 });
 
@@ -360,7 +362,7 @@ describe('revisions', () => {
       /^Clean verbatim\.\n\nRevision requested .*Speaker names/s,
     );
     await notificationsSettled();
-    expect(await staffAlerts('revision_requested', res.body.id as string)).toBe(1);
+    expect(await staffAlerts('revision_requested', requestId)).toBe(1);
 
     // Not again while the request is in revision.
     expectError(

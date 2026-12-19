@@ -23,6 +23,8 @@ export interface ExportInput {
   language: string;
   style: TranscriptStyle;
   segments: readonly ExportSegment[];
+  /** TXT and DOCX: start time before each segment (default true). SRT and CSV always have times. */
+  timestamps?: boolean;
 }
 
 export const CONTENT_TYPES: Record<ExportFormat, string> = {
@@ -74,7 +76,8 @@ export function timecode(ms: number, millis?: ',' | '.'): string {
 
 export function toTxt(input: ExportInput): string {
   const lines = prepare(input).map(
-    (s) => `[${timecode(s.start_ms)}] ${s.speaker ? `${s.speaker}: ` : ''}${s.text}`,
+    (s) =>
+      `${input.timestamps === false ? '' : `[${timecode(s.start_ms)}] `}${s.speaker ? `${s.speaker}: ` : ''}${s.text}`,
   );
   return `${input.title}\n\n${lines.join('\n\n')}\n`;
 }
@@ -122,7 +125,9 @@ export async function toDocx(input: ExportInput): Promise<Buffer> {
       new Paragraph({
         spacing: { after: 160 },
         children: [
-          new TextRun({ text: `[${timecode(s.start_ms)}] `, color: '666666' }),
+          ...(input.timestamps === false
+            ? []
+            : [new TextRun({ text: `[${timecode(s.start_ms)}] `, color: '666666' })]),
           ...(s.speaker ? [new TextRun({ text: `${s.speaker}: `, bold: true })] : []),
           new TextRun(s.text),
         ],

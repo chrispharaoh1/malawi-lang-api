@@ -3,7 +3,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { adminGet, adminPost, staffWith } from '../../../../tests/helpers/admin.js';
 import { expectError } from '../../../../tests/helpers/auth.js';
-import { linguistWith } from '../../../../tests/helpers/linguists.js';
+import { clearSetting, linguistWith, setSetting } from '../../../../tests/helpers/linguists.js';
 import {
   newClient,
   sourceFile,
@@ -544,5 +544,304 @@ describe('staff deliverable uploads', () => {
     const res = await api.post('/api/v1/uploads').set(uploader.auth).send(body);
     expect(res.status, JSON.stringify(res.body)).toBe(201);
     expectError(await clientPost(client, '/uploads', body), 400, 'VALIDATION_ERROR');
+  });
+});
+
+/** The text of a stored file. */
+async function storedText(fileId: string): Promise<string> {
+  const file = await prisma.files.findUniqueOrThrow({ where: { id: fileId } });
+  const stream = await storage().getObjectStream(file.storage_key);
+  const chunks: Buffer[] = [];
+  for await (const chunk of stream!) chunks.push(chunk as Buffer);
+  return Buffer.concat(chunks).toString('utf8');
+}
+
+/** A reviewed subtitling order with a draft srt deliverable, ready to publish. */
+async function readyDraft() {
+  const order = await timedOrder();
+  expect((await approve(order.qaId)).status).toBe(200);
+  const draft = await fromTrack(order.requestId, order.trackId);
+  expect(draft.status, JSON.stringify(draft.body)).toBe(201);
+  return { ...order, draftId: draft.body.id as string, fileId: draft.body.file.id as string };
+}
+
+describe('publish: Idempotency-Key and message (Prompt B6)', () => {
+  it('a retry with the same key answers the first result; the message reaches the client', async () => {
+    const o = await readyDraft();
+    const key = randomUUID();
+    const body = { message: 'Here are your subtitles. Thank you!' };
+    const first = await adminPost(staff, `/deliverables/${o.draftId}/publish`, body).set(
+      'Idempotency-Key',
+      key,
+    );
+    expect(first.status, JSON.stringify(first.body)).toBe(200);
+    expect(first.body).toMatchObject({
+      status: 'delivered',
+      delivery_message: 'Here are your subtitles. Thank you!',
+    });
+    const retry = await adminPost(staff, `/deliverables/${o.draftId}/publish`, body).set(
+      'Idempotency-Key',
+      key,
+    );
+    expect(retry.status).toBe(200);
+    expect(retry.headers['idempotent-replayed']).toBe('true');
+    expect(retry.body).toEqual(first.body);
+    expect(await auditCount(o.draftId, 'deliverable.publish')).toBe(1);
+    // Without the key a second publish is still refused.
+    expectError(await publish(o.draftId), 409, 'INVALID_STATUS_TRANSITION');
+    await notificationsSettled();
+    const told = await prisma.notifications.findMany({
+      where: { user_id: client.id, event_type: 'deliverable_ready', entity_id: o.draftId },
+      select: { data: true },
+    });
+    expect(told).toHaveLength(1);
+    expect(told[0].data).toMatchObject({ delivery_message: 'Here are your subtitles. Thank you!' });
+    expectError(await publish(o.draftId, { message: '' }), 400, 'VALIDATION_ERROR');
+  });
+});
+
+describe('POST /admin/requests/{id}/deliverables/publish-all', () => {
+  it('publishes every draft of the request in one go, with one notification', async () => {
+    const o = await readyDraft();
+    const vtt = await fromTrack(o.requestId, o.trackId, 'vtt');
+    expectError(
+      await adminPost(viewer, `/requests/${o.requestId}/deliverables/publish-all`),
+      403,
+      'PERMISSION_DENIED',
+    );
+    expectError(
+      await adminPost(staff, `/requests/${o.requestId}/deliverables/publish-all`, { x: 1 }),
+      400,
+      'VALIDATION_ERROR',
+    );
+    const res = await adminPost(staff, `/requests/${o.requestId}/deliverables/publish-all`, {
+      message: 'Both formats attached.',
+    });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body.count).toBe(2);
+    expect((res.body.results as { id: string; status: string }[]).map((r) => r.status)).toEqual([
+      'delivered',
+      'delivered',
+    ]);
+    expect(await statuses(o.requestId)).toEqual({ request: 'delivered', project: 'delivered' });
+    await notificationsSettled();
+    expect(
+      await prisma.notifications.count({
+        where: {
+          user_id: client.id,
+          event_type: 'deliverable_ready',
+          entity_id: { in: [o.draftId, vtt.body.id as string] },
+        },
+      }),
+    ).toBe(1);
+    expectError(
+      await adminPost(staff, `/requests/${o.requestId}/deliverables/publish-all`),
+      409,
+      'NO_DRAFTS',
+    );
+  });
+});
+
+describe('DELETE /admin/deliverables/{id}', () => {
+  it('deletes a draft (its generated file marked deleted), never a delivered one', async () => {
+    const o = await readyDraft();
+    expectError(
+      await api.delete(`/api/v1/admin/deliverables/${o.draftId}`).set(viewer.auth),
+      403,
+      'PERMISSION_DENIED',
+    );
+    const res = await api.delete(`/api/v1/admin/deliverables/${o.draftId}`).set(staff.auth);
+    expect(res.status, JSON.stringify(res.body)).toBe(204);
+    expect(await prisma.deliverables.findUnique({ where: { id: o.draftId } })).toBeNull();
+    expect(
+      (await prisma.files.findUniqueOrThrow({ where: { id: o.fileId } })).deleted_at,
+    ).not.toBeNull();
+    expect(await auditCount(o.draftId, 'deliverable.delete_draft')).toBe(1);
+    expectError(
+      await api.delete(`/api/v1/admin/deliverables/${o.draftId}`).set(staff.auth),
+      404,
+      'NOT_FOUND',
+    );
+
+    const again = await fromTrack(o.requestId, o.trackId);
+    expect((await publish(again.body.id as string)).status).toBe(200);
+    const refused = expectError(
+      await api.delete(`/api/v1/admin/deliverables/${again.body.id}`).set(staff.auth),
+      409,
+      'DELIVERABLE_NOT_DRAFT',
+    );
+    expect(refused.details).toMatchObject({ status: 'delivered' });
+    expectError(
+      await api.delete('/api/v1/admin/deliverables/not-a-uuid').set(staff.auth),
+      400,
+      'VALIDATION_ERROR',
+    );
+  });
+});
+
+describe('GET /admin/deliverables/{id}/content', () => {
+  it('previews subtitles and text for requests:view; other files get a signed link with files:download', async () => {
+    const o = await readyDraft();
+    const res = await adminGet(viewer, `/deliverables/${o.draftId}/content`);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body).toMatchObject({
+      type: 'subtitles',
+      format: 'srt',
+      status: 'draft',
+      source: { type: 'subtitles', id: o.trackId },
+    });
+    expect((res.body.cues as { text: string }[]).map((c) => c.text)).toEqual([
+      'Moni, muli bwanji?',
+      'Ndili bwino.',
+    ]);
+    expectError(
+      await api.get(`/api/v1/admin/deliverables/${o.draftId}/content`).set(client.auth),
+      403,
+      'PERMISSION_DENIED',
+    );
+    expectError(await adminGet(viewer, `/deliverables/${randomUUID()}/content`), 404, 'NOT_FOUND');
+
+    const pdf = await uploadedDeliverable(o.projectId);
+    const made = await adminPost(staff, `/requests/${o.requestId}/deliverables`, {
+      source: 'upload',
+      file_id: pdf.id,
+    });
+    expect(made.status, JSON.stringify(made.body)).toBe(201);
+    const withLink = await adminGet(staff, `/deliverables/${made.body.id}/content`);
+    expect(withLink.status, JSON.stringify(withLink.body)).toBe(200);
+    expect(withLink.body).toMatchObject({
+      type: 'file',
+      format: 'pdf',
+      link: { url: expect.any(String), disposition: 'attachment' },
+    });
+    expect(await auditCount(pdf.id, 'file.download')).toBeGreaterThanOrEqual(1);
+    const noLink = await adminGet(viewer, `/deliverables/${made.body.id}/content`);
+    expect(noLink.body).toMatchObject({ type: 'file', link: null });
+  });
+});
+
+describe('payment gate (setting delivery.require_payment)', () => {
+  async function unpaidInvoice(projectId: string) {
+    return prisma.invoices.create({
+      data: {
+        project_id: projectId,
+        client_user_id: client.id,
+        status: 'issued',
+        currency: 'MWK',
+        subtotal: '5000.00',
+        total: '5000.00',
+        issued_at: new Date(),
+      },
+      select: { id: true, reference: true },
+    });
+  }
+
+  it('refuses while an issued invoice is unpaid, and publishes once it is paid', async () => {
+    const o = await readyDraft();
+    const invoice = await unpaidInvoice(o.projectId);
+    const err = expectError(await publish(o.draftId), 409, 'PAYMENT_REQUIRED');
+    expect(err.details).toMatchObject({
+      invoices: [{ id: invoice.id, reference: invoice.reference, balance_due: '5000.00' }],
+      setting: 'delivery.require_payment',
+    });
+    await prisma.invoices.update({
+      where: { id: invoice.id },
+      data: { status: 'paid', amount_paid: '5000.00', paid_at: new Date() },
+    });
+    expect((await publish(o.draftId)).status).toBe(200);
+  });
+
+  it('lets a super admin override with a reason (audited), not other staff', async () => {
+    const o = await readyDraft();
+    await unpaidInvoice(o.projectId);
+    expectError(
+      await publish(o.draftId, { payment_override: true }, superAdmin),
+      400,
+      'VALIDATION_ERROR',
+    );
+    expectError(
+      await publish(o.draftId, { payment_override: true, reason: 'Paid in cash' }),
+      403,
+      'FORBIDDEN',
+    );
+    const res = await publish(
+      o.draftId,
+      { payment_override: true, reason: 'Paid in cash at the office' },
+      superAdmin,
+    );
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(await auditCount(o.draftId, 'deliverable.publish_payment_override')).toBe(1);
+  });
+
+  it('does not apply to organisations with payment terms, or when the setting is off', async () => {
+    const terms = await readyDraft();
+    await unpaidInvoice(terms.projectId);
+    const org = await prisma.organisations.create({
+      data: { name: `Terms ${randomUUID().slice(0, 8)}`, payment_terms_days: 30 },
+      select: { id: true },
+    });
+    await prisma.projects.update({
+      where: { id: terms.projectId },
+      data: { organisation_id: org.id },
+    });
+    expect((await publish(terms.draftId)).status).toBe(200);
+
+    const off = await readyDraft();
+    await unpaidInvoice(off.projectId);
+    try {
+      await setSetting('delivery.require_payment', false);
+      expect((await publish(off.draftId)).status).toBe(200);
+    } finally {
+      await clearSetting('delivery.require_payment');
+    }
+  });
+});
+
+describe('export options of new drafts', () => {
+  it('re-wraps subtitle lines (max_line_length) and leaves out transcript timestamps', async () => {
+    const order = await timedOrder();
+    // A cue longer than one 20-character line.
+    await prisma.subtitle_cues.updateMany({
+      where: { track_id: order.trackId, seq: 1 },
+      data: { text: 'Moni, muli bwanji lero bambo?' },
+    });
+    const srt = await adminPost(staff, `/requests/${order.requestId}/deliverables`, {
+      source: 'subtitles',
+      track_id: order.trackId,
+      format: 'srt',
+      max_line_length: 20,
+    });
+    expect(srt.status, JSON.stringify(srt.body)).toBe(201);
+    expect(await storedText(srt.body.file.id as string)).toContain(
+      'Moni, muli bwanji\nlero bambo?',
+    );
+    expectError(
+      await adminPost(staff, `/requests/${order.requestId}/deliverables`, {
+        source: 'subtitles',
+        track_id: order.trackId,
+        format: 'srt',
+        max_line_length: 5,
+      }),
+      400,
+      'VALIDATION_ERROR',
+    );
+
+    const work = await workOrder(client.id, linguist.id);
+    await setTaskStatus(work.taskId, 'in_progress');
+    const t = await openTranscript(linguist, work.taskId);
+    await workPut(linguist, `/transcripts/${t.transcript.id}/segments`, {
+      base_version: t.transcript.base_version,
+      segments: [seg(0, 4000, 'Moni nonse.')],
+    });
+    const txt = await adminPost(staff, `/requests/${work.requestId}/deliverables`, {
+      source: 'transcript',
+      transcript_id: t.transcript.id,
+      format: 'txt',
+      timestamps: false,
+    });
+    expect(txt.status, JSON.stringify(txt.body)).toBe(201);
+    const text = await storedText(txt.body.file.id as string);
+    expect(text).toContain('Moni nonse.');
+    expect(text).not.toContain('[00:00:00]');
   });
 });

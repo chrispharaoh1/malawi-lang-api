@@ -294,4 +294,58 @@ export const adminDeliverablesRepository = {
       data: { status: 'superseded', updated_at: new Date() },
     });
   },
+
+  /** Issued invoices of the project with money still owed (the payment gate of publishing). */
+  unpaidInvoices(tx: Tx, projectId: string) {
+    return tx.invoices.findMany({
+      where: { project_id: projectId, status: { in: ['issued', 'partially_paid', 'overdue'] } },
+      orderBy: { created_at: 'asc' },
+      select: {
+        id: true,
+        reference: true,
+        status: true,
+        currency: true,
+        total: true,
+        amount_paid: true,
+        due_at: true,
+      },
+    });
+  },
+
+  /** The client organisation's payment terms in days (0 when none, or no organisation). */
+  async paymentTermsDays(tx: Tx, projectId: string): Promise<number> {
+    const row = await tx.projects.findUniqueOrThrow({
+      where: { id: projectId },
+      select: { organisations: { select: { payment_terms_days: true } } },
+    });
+    return row.organisations?.payment_terms_days ?? 0;
+  },
+
+  /** Open or accepted revision requests of the request become resolved (a new version went out). */
+  async resolveOpenRevisions(tx: Tx, requestId: string, userId: string, now: Date) {
+    const result = await tx.revision_requests.updateMany({
+      where: {
+        status: { in: ['open', 'in_progress'] },
+        deliverables: { service_request_id: requestId },
+      },
+      data: { status: 'resolved', resolved_at: now, resolved_by: userId, updated_at: now },
+    });
+    return result.count;
+  },
+
+  /** Deletes a deliverable that is still a draft; false when it is not (any more). */
+  async deleteDraft(tx: Tx, deliverableId: string): Promise<boolean> {
+    const result = await tx.deliverables.deleteMany({
+      where: { id: deliverableId, status: 'draft' },
+    });
+    return result.count === 1;
+  },
+
+  /** A generated file no deliverable uses any more: marked deleted (the row stays). */
+  async markFileDeleted(tx: Tx, fileId: string, now: Date) {
+    await tx.files.updateMany({
+      where: { id: fileId, deleted_at: null },
+      data: { deleted_at: now, updated_at: now },
+    });
+  },
 };

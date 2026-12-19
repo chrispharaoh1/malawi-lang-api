@@ -408,7 +408,7 @@ export type ApproveDeliverableResponse = {
     reference: string;
   };
   version: number;
-  /** values seen: txt */
+  /** values seen: srt, txt */
   format: string;
   /** values seen: approved */
   status: string;
@@ -418,7 +418,7 @@ export type ApproveDeliverableResponse = {
     id: string;
     name: string;
     size_bytes: number;
-    /** values seen: text/plain */
+    /** values seen: application/x-subrip, text/plain */
     mime_type: string;
   };
   /** format: date-time */
@@ -428,7 +428,30 @@ export type ApproveDeliverableResponse = {
   auto_complete_at: null;
   /** format: date-time */
   created_at: string;
-  revisions: unknown[];
+  revisions: {
+    /** format: uuid */
+    id: string;
+    /** format: uuid */
+    deliverable_id: string;
+    /** values seen: error */
+    reason_type: string;
+    is_billable: boolean;
+    /** values seen: rejected */
+    status: string;
+    summary: string;
+    requested_by: {
+      /** format: uuid */
+      id: string;
+      name: string;
+    };
+    comment_count: number;
+    /** format: date-time */
+    resolved_at: string;
+    /** format: date-time */
+    created_at: string;
+    /** format: date-time */
+    updated_at: string;
+  }[];
   revision_count: number;
 };
 
@@ -1260,7 +1283,7 @@ export type ListMeConsentsItem = {
   consent_type: string;
   granted: boolean;
   version: null | string;
-  document_id: null | string;
+  document_id: null;
   project_id: null;
   withdraws: null | string;
   /** format: date-time */

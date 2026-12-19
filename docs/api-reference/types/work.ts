@@ -194,6 +194,12 @@ export type WorkUpdateProfileResponse = {
 export type WorkCheckSubtitleTrackResponse = {
   cue_count: number;
   passed: boolean;
+  limits: {
+    max_cps: number;
+    max_chars_per_line: number;
+    max_lines_per_cue: number;
+    min_gap_ms: number;
+  };
   errors: {
     code: string;
     message: string;
@@ -358,6 +364,8 @@ export type WorkSetSubtitleTrackCuesResponse = {
     kept: number;
     inserted: number;
     deleted: number;
+    inserted_ids: string[];
+    removed_ids: string[];
   };
 };
 
@@ -539,11 +547,11 @@ export type WorkListTasksItem = {
     decision_round: null | number;
     reason: null | string;
     comments: {
-      /** values seen: segment */
-      target_type: string;
+      text: string;
       /** format: uuid */
       target_id: string;
-      text: string;
+      /** values seen: segment */
+      target_type: string;
     }[];
     decided_at: null | string;
     decided_by: null | string;
@@ -640,11 +648,11 @@ export type WorkGetTaskResponse = {
     decision_round: null | number;
     reason: null | string;
     comments: {
-      /** values seen: segment */
-      target_type: string;
+      text: string;
       /** format: uuid */
       target_id: string;
-      text: string;
+      /** values seen: segment */
+      target_type: string;
     }[];
     decided_at: null | string;
     decided_by: null | string;
@@ -819,7 +827,7 @@ export type WorkStartTaskResponse = {
   /** format: date-time */
   started_at: string;
   submitted_at: null | string;
-  approved_at: null;
+  approved_at: null | string;
   review: {
     round: number;
     /** values seen: changes_requested, not_submitted */
@@ -828,11 +836,11 @@ export type WorkStartTaskResponse = {
     decision_round: null | number;
     reason: null | string;
     comments: {
-      /** values seen: segment */
-      target_type: string;
+      text: string;
       /** format: uuid */
       target_id: string;
-      text: string;
+      /** values seen: segment */
+      target_type: string;
     }[];
     decided_at: null | string;
     decided_by: null | string;
@@ -905,7 +913,7 @@ export type WorkSubmitTaskResponse = {
   started_at: string;
   /** format: date-time */
   submitted_at: string;
-  approved_at: null;
+  approved_at: null | string;
   review: {
     round: number;
     /** values seen: in_review */
@@ -914,11 +922,11 @@ export type WorkSubmitTaskResponse = {
     decision_round: null | number;
     reason: null | string;
     comments: {
-      /** values seen: segment */
-      target_type: string;
+      text: string;
       /** format: uuid */
       target_id: string;
-      text: string;
+      /** values seen: segment */
+      target_type: string;
     }[];
     decided_at: null | string;
     decided_by: null | string;
@@ -1313,6 +1321,8 @@ export type WorkSetTranscriptSegmentsResponse = {
     updated: number;
     inserted: number;
     deleted: number;
+    inserted_ids: string[];
+    removed_ids: string[];
   };
 };
 

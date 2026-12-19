@@ -438,6 +438,15 @@ export const deliverablesService = {
           task.status,
           task.instructions ? `${task.instructions}\n\n${note}` : note,
         );
+        await recordStatusHistory(
+          tx,
+          'task',
+          task.id,
+          task.status,
+          'returned',
+          user.id,
+          `Revision requested on v${row.version}`,
+        );
       }
       // Quality review and delivery are done again for the new version.
       const reopened = await deliverablesRepository.reopenStaffSteps(tx, request.id);
@@ -464,6 +473,11 @@ export const deliverablesService = {
           request_status: 'revision_requested',
           task_returned: task?.id ?? null,
           staff_steps_reopened: reopened.map((t) => t.task_type),
+          // Read by staff (GET /admin/revisions/{id} tasks_reopened) and undone by a decline.
+          tasks_reopened: [
+            ...(task ? [{ id: task.id, task_type: task.task_type, from: task.status }] : []),
+            ...reopened.map((t) => ({ id: t.id, task_type: t.task_type, from: 'approved' })),
+          ],
         },
         context,
         tx,
@@ -528,7 +542,7 @@ export const deliverablesService = {
 };
 
 /** Reads a stored text file (at most PREVIEW_MAX_BYTES + 1 bytes) as UTF-8. */
-async function readText(storageKey: string): Promise<string> {
+export async function readText(storageKey: string): Promise<string> {
   const stream = await storage().getObjectStream(storageKey);
   if (!stream) throw new AppError(409, 'FILE_NOT_READY', 'The file is not in storage');
   const chunks: Buffer[] = [];

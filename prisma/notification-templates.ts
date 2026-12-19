@@ -17,6 +17,8 @@ export interface SeedTemplate {
   channel: Channel;
   subject: string | null;
   body: string;
+  /** Template version (default 1). A changed text gets the next version, which wins. */
+  version: number;
 }
 
 const p = (text: string) => `<p>${text}</p>`;
@@ -25,7 +27,14 @@ const signOff = p('Thank you,<br>The Malawi Language Services team');
 
 /** Email (HTML body), in-app (title + short text) and SMS (one short line) per event. */
 /** sms is left out for events that are not worth a text message. */
-const CONTENT: Record<EventKey, { subject: string; email: string; inApp: string; sms?: string }> = {
+/**
+ * version: 1 unless a text changed after it was first seeded; the seeder then adds the new
+ * version (the highest active version is used), so existing databases get the change too.
+ */
+const CONTENT: Record<
+  EventKey,
+  { subject: string; email: string; inApp: string; sms?: string; version?: number }
+> = {
   verify_email: {
     subject: 'Please verify your email address',
     email:
@@ -368,11 +377,14 @@ const CONTENT: Record<EventKey, { subject: string; email: string; inApp: string;
       p(
         'Good news: the work on <strong>{{project_title}}</strong> ({{request_reference}}, version {{version}}) is ready.',
       ) +
+      p('{{delivery_message}}') +
       p('Please review it. You can approve it or ask for changes from your project page.') +
       button('deliverable_link', 'Review your files') +
       signOff,
     inApp:
-      'Version {{version}} of {{request_reference}} ({{project_reference}}) is ready to review.',
+      'Version {{version}} of {{request_reference}} ({{project_reference}}) is ready to review. {{delivery_message}}',
+    // v2 (Prompt B6): the staff member's message to the client.
+    version: 2,
     sms: 'Your files for {{project_reference}} are ready: {{deliverable_link}}',
   },
   deliverable_approved: {
@@ -382,8 +394,10 @@ const CONTENT: Record<EventKey, { subject: string; email: string; inApp: string;
       p(
         'Version {{version}} of {{request_reference}} (project {{project_reference}}, {{client_name}}) was approved {{approved_by}}. The request is completed.',
       ) +
-      button('project_link', 'Open the project'),
+      button('request_link', 'Open the request'),
     inApp: 'Version {{version}} of {{request_reference}} was approved {{approved_by}}.',
+    // v2 (Prompt B6): links to the request instead of the project.
+    version: 2,
   },
   revision_requested: {
     subject: 'Revision requested on {{request_reference}}',
@@ -394,8 +408,25 @@ const CONTENT: Record<EventKey, { subject: string; email: string; inApp: string;
       ) +
       p('Type: {{reason_type}}') +
       p('Summary: {{summary}}') +
-      button('project_link', 'Open the project'),
+      button('request_link', 'Open the request'),
     inApp: '{{client_name}} asked for a revision of {{request_reference}}: {{summary}}',
+    // v2 (Prompt B6): links to the request instead of the project.
+    version: 2,
+  },
+  revision_declined: {
+    subject: 'About your revision request for {{request_reference}}',
+    email:
+      p('Hi {{name}},') +
+      p(
+        'We looked at your revision request for version {{version}} of {{request_reference}} (project {{project_reference}}) and could not accept it.',
+      ) +
+      p('Reason: {{reason}}') +
+      p(
+        'The delivered files stay available. You can approve them, or reply to us from your project page if you have questions.',
+      ) +
+      button('deliverable_link', 'Review your files') +
+      signOff,
+    inApp: 'Your revision request for {{request_reference}} was declined: {{reason}}',
   },
   new_message: {
     subject: 'New message: {{subject}}',
@@ -441,9 +472,17 @@ export function templatesToSeed(): SeedTemplate[] {
   return (Object.keys(CONTENT) as EventKey[]).flatMap((code) => {
     const c = CONTENT[code];
     return [
-      { code, channel: 'email' as const, subject: c.subject, body: c.email },
-      { code, channel: 'in_app' as const, subject: NOTIFICATION_EVENTS[code].title, body: c.inApp },
-      ...(c.sms ? [{ code, channel: 'sms' as const, subject: null, body: c.sms }] : []),
+      { code, channel: 'email' as const, subject: c.subject, body: c.email, version: c.version ?? 1 },
+      {
+        code,
+        channel: 'in_app' as const,
+        subject: NOTIFICATION_EVENTS[code].title,
+        body: c.inApp,
+        version: c.version ?? 1,
+      },
+      ...(c.sms
+        ? [{ code, channel: 'sms' as const, subject: null, body: c.sms, version: c.version ?? 1 }]
+        : []),
     ];
   });
 }
@@ -464,7 +503,7 @@ export function checkVariables(templates: readonly SeedTemplate[]): void {
 }
 
 /**
- * Adds the English templates that are missing (code, channel, language en, version 1).
+ * Adds the English templates that are missing (code, channel, language en, version).
  * Existing rows are left exactly as they are. Returns how many were added.
  */
 export async function seedNotificationTemplates(
@@ -481,7 +520,7 @@ export async function seedNotificationTemplates(
   let added = 0;
   for (const t of templates) {
     const variables = templateVariables(`${t.subject ?? ''} ${t.body}`);
-    const key = { code: t.code, channel: t.channel, language_id: english.id, version: 1 };
+    const key = { code: t.code, channel: t.channel, language_id: english.id, version: t.version };
     const existing = await prisma.notification_templates.findUnique({
       where: { code_channel_language_id_version: key },
       select: { id: true },

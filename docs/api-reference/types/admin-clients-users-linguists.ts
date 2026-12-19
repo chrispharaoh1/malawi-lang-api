@@ -452,6 +452,10 @@ export type AdminListLinguistsItem = {
   status: string;
   /** values seen: linguist, staff */
   candidate_type: string;
+  roles?: {
+    slug: string;
+    name: string;
+  }[];
   tier: null | string;
   availability: null | string;
   quality_score: null | string;
@@ -480,10 +484,6 @@ export type AdminListLinguistsItem = {
     rank: number;
     warnings: string[];
   };
-  roles?: {
-    slug: string;
-    name: string;
-  }[];
 };
 
 /**
