@@ -39,7 +39,9 @@ beforeAll(async () => {
   submittedProject = (
     await createProject(owner.id, { organisationId: org.id, status: 'submitted' })
   ).id;
-  fileId = (await createStoredFile({ projectId: draftProject, uploadedBy: owner.id })).id;
+  fileId = (
+    await createStoredFile({ projectId: draftProject, uploadedBy: owner.id, scanStatus: 'clean' })
+  ).id;
 
   // Sign in again so the organisation membership is part of the session's user.
   const relogin = async (who: Who) => {
@@ -55,7 +57,9 @@ beforeAll(async () => {
   await relogin(owner);
   await relogin(orgMate);
 
-  staff = await createUserWithRoles(['officer']);
+  // Staff who see every project (Prompt B8: officers see only projects assigned to them,
+  // tested in admin/project-officers).
+  staff = await createUserWithRoles(['admin']);
   linguist = await createUserWithRoles(['linguist'], 'linguist');
   otherLinguist = await createUserWithRoles(['linguist'], 'linguist');
   await assignLinguistTask(draftProject, fileId, linguist.id);
@@ -93,7 +97,10 @@ describe('GET /files/{fileId}', () => {
       id: fileId,
       name: 'interview.mp3',
       upload_status: 'complete',
-      scan_status: 'pending',
+      scan_status: 'clean',
+      scanned_at: null,
+      scan_error: null,
+      scan_skipped: false,
     });
     expect(res.body).toHaveProperty('duration_seconds');
     expect(res.body).toHaveProperty('size_bytes');

@@ -1,7 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { AppError, NotFoundError, ValidationError } from '../../common/errors.js';
 import type { AuthUser } from '../../common/types.js';
-import { SUBTITLE_SERVICES, SUBTITLE_TASK_TYPES } from '../../config/subtitle-rules.js';
+import {
+  MAX_CUE_DURATION_MS,
+  MIN_CUE_DURATION_MS,
+  SUBTITLE_SERVICES,
+  SUBTITLE_TASK_TYPES,
+} from '../../config/subtitle-rules.js';
 import { auditService, type AuditContext } from '../../services/audit.service.js';
 import { settingsService } from '../../services/settings.service.js';
 import {
@@ -26,6 +31,7 @@ import type {
 } from './subtitles.schema.js';
 import { editorContext } from './editor-context.js';
 import { blockedEditError } from './task-blocked.js';
+import { transcriptToCues } from './transcript-import.js';
 import { workRepository } from './work.repository.js';
 
 /** Task statuses in which the linguist may change the track. */
@@ -237,6 +243,8 @@ export const subtitlesService = {
             message: `Cue ${index + 1} is not part of this track`,
             seq: index + 1,
             cue_id: c.id,
+            limit: null,
+            value: null,
           });
         }
         return {
@@ -347,16 +355,118 @@ export const subtitlesService = {
     });
   },
 
-  /** POST .../check: the quality checks, nothing is changed. */
+  /**
+   * POST .../check: the quality checks, nothing is changed. warnings never stop a submit;
+   * errors are the problems whose rule the setting quality.checks.block_submit lists (none by
+   * default), the same split submit uses. passed: no errors.
+   */
   async check(user: AuthUser, trackId: string) {
     await loadVisible(user, trackId);
-    const [rows, limits] = await Promise.all([
+    const [rows, limits, blocking] = await Promise.all([
       repo.cues(trackId),
       settingsService.qualityCheckLimits(),
+      settingsService.blockingCheckCodes(),
     ]);
     const cues = rows.map(forCheck);
-    const result = checkTrack(cues, limits);
-    return { cue_count: cues.length, passed: result.errors.length === 0, limits, ...result };
+    const result = checkTrack(cues, limits, blocking);
+    return {
+      cue_count: cues.length,
+      passed: result.errors.length === 0,
+      limits,
+      block_submit: [...blocking].sort(),
+      ...result,
+    };
+  },
+
+  /**
+   * GET .../transcript-import (Prompt B8): proposed cues made from the transcript of the
+   * track's own request (the transcribe task's work), nothing is saved. The transcript must be
+   * in the track's language and submitted or approved (the transcribe task is submitted or
+   * approved, or the version is final, i.e. delivered); otherwise 404 NO_TRANSCRIPT_AVAILABLE
+   * with details.reason no_transcript, not_submitted or other_language. Limits: the same as
+   * POST .../check (settings quality.checks.*, and the cue duration limits).
+   */
+  async transcriptImport(user: AuthUser, trackId: string) {
+    const track = await loadVisible(user, trackId);
+    const { tasks, transcripts } = await repo.importSources(track.service_request_id);
+    const unavailable = (reason: string, message: string, details: object = {}) =>
+      new AppError(404, 'NO_TRANSCRIPT_AVAILABLE', message, { reason, ...details });
+
+    if (!transcripts.length) {
+      throw unavailable(
+        'no_transcript',
+        tasks.length
+          ? 'The transcription of this order has not been started, so there is no transcript yet'
+          : 'This order has no transcription step, so there is no transcript to import',
+        { transcribe_task_status: tasks[0]?.status ?? null },
+      );
+    }
+    const inLanguage = transcripts.filter((t) => t.language_id === track.language_id);
+    if (!inLanguage.length) {
+      const other = transcripts[0].languages;
+      throw unavailable(
+        'other_language',
+        `The transcript is in ${other.name}, but these subtitles are in ${track.languages.name}`,
+        { transcript_language: other.code, track_language: track.languages.code },
+      );
+    }
+    const done = tasks.find((t) => t.status === 'submitted' || t.status === 'approved');
+    // The newest version once the transcription is submitted or approved, else the last
+    // delivered (final) one, e.g. while a revision reworks it.
+    const chosen = done ? inLanguage[0] : inLanguage.find((t) => t.status === 'final');
+    if (!chosen) {
+      throw unavailable(
+        'not_submitted',
+        'The transcript has not been submitted yet; import it once the transcription is submitted',
+        { transcribe_task_status: tasks[0]?.status ?? null },
+      );
+    }
+
+    const [{ segments, speakers }, limits, existing] = await Promise.all([
+      repo.transcriptForImport(chosen.id),
+      settingsService.qualityCheckLimits(),
+      repo.cues(track.id),
+    ]);
+    const { cues, warnings } = transcriptToCues(
+      segments.map((s) => ({
+        id: s.id,
+        start_ms: Number(s.start_ms),
+        end_ms: Number(s.end_ms),
+        text: s.text,
+        speaker: s.transcript_speakers?.name?.trim() || s.transcript_speakers?.label || null,
+      })),
+      speakers.flatMap((s) => [s.label, ...(s.name ? [s.name] : [])]),
+      {
+        maxCharsPerLine: limits.max_chars_per_line,
+        maxLinesPerCue: limits.max_lines_per_cue,
+        minDurationMs: MIN_CUE_DURATION_MS,
+        maxDurationMs: MAX_CUE_DURATION_MS,
+        minGapMs: limits.min_gap_ms,
+      },
+    );
+    if (existing.length) {
+      warnings.unshift({
+        code: 'TRACK_HAS_CUES',
+        message: `The track already has ${existing.length} cue(s); saving these cues replaces them`,
+        seq: null,
+        segment_id: null,
+      });
+    }
+    return {
+      track_id: track.id,
+      source_task_id: (done ?? tasks[0])?.id ?? null,
+      source_transcript_id: chosen.id,
+      source_version: chosen.version,
+      language: chosen.languages,
+      cue_count: cues.length,
+      cues,
+      warnings,
+      limits: {
+        ...limits,
+        min_duration_ms: MIN_CUE_DURATION_MS,
+        max_duration_ms: MAX_CUE_DURATION_MS,
+      },
+    };
   },
 
   /** SRT or WebVTT download. Audited. */

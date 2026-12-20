@@ -200,20 +200,25 @@ export type WorkCheckSubtitleTrackResponse = {
     max_lines_per_cue: number;
     min_gap_ms: number;
   };
-  errors: {
+  block_submit: string[];
+  errors: Array<{
     code: string;
     message: string;
     seq: number;
     /** format: uuid */
     cue_id: string;
-  }[];
-  warnings: {
+    limit: null | number;
+    value: null | number;
+  }>;
+  warnings: Array<{
     code: string;
     message: string;
     seq: number;
     /** format: uuid */
     cue_id: string;
-  }[];
+    limit: null | number;
+    value: null | number;
+  }>;
 };
 
 /**
@@ -487,6 +492,46 @@ export type WorkGetSubtitleTrackExportQuery = {
 };
 
 /**
+ * Response of GET /api/v1/work/subtitle-tracks/{trackId}/transcript-import.
+ * @remarks Inferred from recorded responses (fields seen in tests).
+ */
+export type WorkGetSubtitleTrackTranscriptImportResponse = {
+  /** format: uuid */
+  track_id: string;
+  /** format: uuid */
+  source_task_id: string;
+  /** format: uuid */
+  source_transcript_id: string;
+  source_version: number;
+  language: {
+    code: string;
+    name: string;
+  };
+  cue_count: number;
+  cues: {
+    start_ms: number;
+    end_ms: number;
+    text: string;
+    speaker?: string;
+  }[];
+  warnings: {
+    code: string;
+    message: string;
+    seq: null;
+    /** format: uuid */
+    segment_id: string;
+  }[];
+  limits: {
+    max_cps: number;
+    max_chars_per_line: number;
+    max_lines_per_cue: number;
+    min_gap_ms: number;
+    min_duration_ms: number;
+    max_duration_ms: number;
+  };
+};
+
+/**
  * Query parameters of GET /api/v1/work/tasks.
  */
 export type WorkListTasksQuery = {
@@ -501,8 +546,8 @@ export type WorkListTasksQuery = {
   /** pattern ^[a-z0-9_]{1,30}$ */
   service?: string;
   due?: "today" | "overdue" | "week";
-  /** max length 200; default "due_at" */
-  sort?: string;
+  /** default "assigned_at_desc" */
+  sort?: "assigned_at_desc" | "due_at_asc" | "due_at" | "-due_at" | "created_at" | "-created_at";
 };
 
 /**
@@ -801,6 +846,8 @@ export type WorkListTaskFilesResponse = {
       /** format: date-time */
       expires_at: string;
       file_name: string;
+      /** values seen: clean */
+      scan_status: string;
     };
   }[];
 };
@@ -973,13 +1020,17 @@ export type WorkSubmitTaskResponse = {
   created_at: string;
   /** format: date-time */
   updated_at: string;
-  warnings: {
+  warnings: Array<{
     code: string;
     message: string;
     seq?: number;
     /** format: uuid */
     cue_id?: string;
-  }[];
+    limit: null | number;
+    value: null | number;
+    /** format: uuid */
+    segment_id?: string;
+  }>;
 };
 
 /**

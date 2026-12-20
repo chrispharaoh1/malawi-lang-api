@@ -17,6 +17,7 @@ export const requestSelect = {
   line_total: true,
   currency: true,
   due_at: true,
+  deadline_shorter_than_turnaround: true,
   client_notes: true,
   estimated_by_system: true,
   created_at: true,
@@ -46,6 +47,7 @@ const projectForRequest = {
   organisation_id: true,
   status: true,
   currency: true,
+  deadline_at: true,
   deleted_at: true,
 } satisfies Prisma.projectsSelect;
 

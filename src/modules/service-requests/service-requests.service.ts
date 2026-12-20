@@ -6,6 +6,7 @@ import type { AuthUser } from '../../common/types.js';
 import type { Scope } from '../../config/permissions.js';
 import type { Language } from '../../middleware/language.js';
 import { pricingService } from '../../services/pricing.service.js';
+import { requestDue } from '../../services/request-due.js';
 import { publicRepository } from '../public/public.repository.js';
 import { mergeTurnarounds, toEstimateResponse, toTurnaround } from '../public/public.service.js';
 import {
@@ -136,6 +137,8 @@ interface PreparedRequest {
   sourceLanguageId: string;
   targetLanguageId: string | null;
   turnaroundId: string | null;
+  /** Hours of the chosen turnaround (for the due date, services/request-due.ts). */
+  turnaroundHours: number;
 }
 
 /** Validates a request against its service, file and options, and prices it (also used by the admin "add a service request"). */
@@ -199,6 +202,7 @@ export async function prepareRequest(input: {
     sourceLanguageId: languageId(input.sourceLanguage)!,
     targetLanguageId: languageId(input.targetLanguage),
     turnaroundId: turnaround?.id ?? null,
+    turnaroundHours: price.breakdown.turnaround.hours,
   };
 }
 
@@ -325,6 +329,12 @@ export const serviceRequestsService = {
       fallbackDifficulty: 'normal',
     });
 
+    const createdAt = new Date();
+    const due = requestDue({
+      createdAt,
+      turnaroundHours: prepared.turnaroundHours,
+      deadline: project.deadline_at,
+    });
     const row = await serviceRequestsRepository.transaction(async (tx) => {
       const created = await serviceRequestsRepository.create(
         {
@@ -344,6 +354,10 @@ export const serviceRequestsService = {
           currency: project.currency,
           client_notes: body.client_notes ?? null,
           estimated_by_system: true,
+          due_at: due.dueAt,
+          deadline_shorter_than_turnaround: due.deadlineShorterThanTurnaround,
+          created_at: createdAt,
+          updated_at: createdAt,
         },
         tx,
       );
@@ -389,9 +403,17 @@ export const serviceRequestsService = {
       fallbackDifficulty: row.difficulty,
     });
 
+    // A new turnaround moves the due date (same rule as on create).
+    const due = requestDue({
+      createdAt: row.created_at,
+      turnaroundHours: prepared.turnaroundHours,
+      deadline: row.projects.deadline_at,
+    });
     const data: Prisma.service_requestsUncheckedUpdateInput = {
       options: prepared.options,
       turnaround_id: prepared.turnaroundId,
+      due_at: due.dueAt,
+      deadline_shorter_than_turnaround: due.deadlineShorterThanTurnaround,
       difficulty: prepared.difficulty,
       quantity: prepared.quantity,
       unit_price: prepared.price.unitPrice,

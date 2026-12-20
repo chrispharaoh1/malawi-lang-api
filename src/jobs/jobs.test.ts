@@ -172,7 +172,11 @@ describe('payment-poll', () => {
 
 describe('housekeeping', () => {
   it('expires a sent quote, moves the project back to review and alerts staff', async () => {
-    const role = await createCustomRole([{ code: 'quotes:create', scope: 'all' }]);
+    // projects:view_all: staff alerts about a project go to staff who reach it (Prompt B8).
+    const role = await createCustomRole([
+      { code: 'quotes:create', scope: 'all' },
+      { code: 'projects:view_all', scope: 'all' },
+    ]);
     const staff = await createUserWithRoles([role.id]);
     const { projectId, requestId, quote } = await quotedProject(client, serviceCode);
     expect((await prisma.projects.findUniqueOrThrow({ where: { id: projectId } })).status).toBe(

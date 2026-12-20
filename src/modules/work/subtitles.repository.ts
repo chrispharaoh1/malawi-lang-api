@@ -8,6 +8,7 @@ type Db = Tx | typeof prisma;
 export const trackSelect = {
   id: true,
   service_request_id: true,
+  language_id: true,
   track_type: true,
   format: true,
   version: true,
@@ -161,6 +162,58 @@ export const subtitlesRepository = {
         },
       },
     });
+  },
+
+  /**
+   * What the transcript import needs from the track's own request (never another request):
+   * its transcribe tasks and its current transcripts (not superseded), newest version first.
+   */
+  async importSources(requestId: string) {
+    const [tasks, transcripts] = await Promise.all([
+      prisma.tasks.findMany({
+        where: {
+          service_request_id: requestId,
+          task_type: 'transcribe',
+          status: { not: 'cancelled' },
+        },
+        orderBy: [{ sequence: 'asc' }, { created_at: 'asc' }, { id: 'asc' }],
+        select: { id: true, status: true },
+      }),
+      prisma.transcripts.findMany({
+        where: { service_request_id: requestId, status: { not: 'superseded' } },
+        orderBy: [{ version: 'desc' }, { created_at: 'desc' }],
+        select: {
+          id: true,
+          version: true,
+          status: true,
+          language_id: true,
+          languages: { select: { code: true, name: true } },
+        },
+      }),
+    ]);
+    return { tasks, transcripts };
+  },
+
+  /** A transcript's segments in order, with their speakers, and all its speakers. */
+  async transcriptForImport(transcriptId: string) {
+    const [segments, speakers] = await Promise.all([
+      prisma.transcript_segments.findMany({
+        where: { transcript_id: transcriptId },
+        orderBy: [{ seq: 'asc' }],
+        select: {
+          id: true,
+          start_ms: true,
+          end_ms: true,
+          text: true,
+          transcript_speakers: { select: { label: true, name: true } },
+        },
+      }),
+      prisma.transcript_speakers.findMany({
+        where: { transcript_id: transcriptId },
+        select: { label: true, name: true },
+      }),
+    ]);
+    return { segments, speakers };
   },
 
   /** Locks the track row; its updated_at to the millisecond. */

@@ -6,6 +6,7 @@ import {
   adminGet,
   adminPatch,
   adminPost,
+  assignOfficer,
   idsOf,
   rowsOf,
   staffWith,
@@ -549,27 +550,28 @@ describe('listing and detail', () => {
 });
 
 describe('scope own', () => {
-  it('shows an officer only tasks assigned to them or of their requests', async () => {
+  it('shows an officer the tasks of projects assigned to them or where they have a task', async () => {
     const own = await staffWith(ALL, 'own');
     const { requestId, projectId, byType } = await generated();
     expect((await adminGet(own, `/tasks?request=${requestId}`)).body.count).toBe(0);
     expectError(await adminGet(own, `/tasks/${byType('transcribe').id}`), 404, 'NOT_FOUND');
     expectError(await adminPost(own, `/requests/${requestId}/generate-tasks`), 404, 'NOT_FOUND');
 
-    // A staff task assigned to them.
+    // A staff step assigned to them opens its project (Prompt B8): every task in it.
     await prisma.tasks.update({
       where: { id: byType('qa_review').id },
       data: { assignee_id: own.id },
     });
-    expect(idsOf((await adminGet(own, `/tasks?request=${requestId}`)).body.results)).toEqual([
-      byType('qa_review').id,
-    ]);
+    expect((await adminGet(own, `/tasks?request=${requestId}`)).body.count).toBe(5);
+    expect((await adminGet(own, `/tasks/${byType('transcribe').id}`)).status).toBe(200);
 
-    // Their project: every task.
-    await prisma.projects.update({
-      where: { id: projectId },
-      data: { assigned_officer_id: own.id },
+    // Without the step, being one of the project's officers does the same.
+    await prisma.tasks.update({
+      where: { id: byType('qa_review').id },
+      data: { assignee_id: null },
     });
+    expect((await adminGet(own, `/tasks?request=${requestId}`)).body.count).toBe(0);
+    await assignOfficer(projectId, own.id);
     expect((await adminGet(own, `/tasks?request=${requestId}`)).body.count).toBe(5);
   });
 });

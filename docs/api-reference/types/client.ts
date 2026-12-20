@@ -343,7 +343,7 @@ export type GetDeliverableResponse = {
     reference: string;
   };
   version: number;
-  /** values seen: txt */
+  /** values seen: srt, txt */
   format: string;
   /** values seen: delivered, superseded */
   status: string;
@@ -353,9 +353,10 @@ export type GetDeliverableResponse = {
     id: string;
     name: string;
     size_bytes: number;
-    /** values seen: text/plain */
+    /** values seen: application/x-subrip, text/plain */
     mime_type: string;
   };
+  delivery_message: null | string;
   /** format: date-time */
   delivered_at: string;
   approved_at: null;
@@ -421,6 +422,7 @@ export type ApproveDeliverableResponse = {
     /** values seen: application/x-subrip, text/plain */
     mime_type: string;
   };
+  delivery_message: null;
   /** format: date-time */
   delivered_at: string;
   /** format: date-time */
@@ -611,6 +613,7 @@ export type CreateDeliverableRevisionResponse = {
       /** values seen: application/x-subrip, text/plain */
       mime_type: string;
     };
+    delivery_message: null;
     /** format: date-time */
     delivered_at: string;
     approved_at: null;
@@ -662,8 +665,11 @@ export type GetFileResponse = {
   duration_seconds: null;
   /** values seen: complete */
   upload_status: string;
-  /** values seen: clean, pending */
+  /** values seen: clean, failed, pending */
   scan_status: string;
+  scanned_at: null | string;
+  scan_error: null | string;
+  scan_skipped: boolean;
   quality_notes: unknown[];
   /** format: date-time */
   created_at: string;
@@ -699,6 +705,9 @@ export type UpdateFileResponse = {
   upload_status: string;
   /** values seen: pending */
   scan_status: string;
+  scanned_at: null;
+  scan_error: null;
+  scan_skipped: boolean;
   quality_notes: unknown[];
   /** format: date-time */
   created_at: string;
@@ -717,6 +726,8 @@ export type GetFileDownloadResponse = {
   /** format: date-time */
   expires_at: string;
   file_name: string;
+  /** values seen: clean, failed, pending */
+  scan_status: string;
 };
 
 /**
@@ -730,6 +741,8 @@ export type GetFileStreamResponse = {
   /** format: date-time */
   expires_at: string;
   file_name: string;
+  /** values seen: clean, failed, pending */
+  scan_status: string;
 };
 
 /**
@@ -1918,7 +1931,11 @@ export type GetProjectResponse = {
     line_total: string;
     /** values seen: MWK */
     currency: string;
-    due_at: null;
+    /** format: date-time */
+    due_at: string;
+    /** format: date-time */
+    standard_due_at: string;
+    deadline_shorter_than_turnaround: boolean;
     client_notes: null;
     estimated_by_system: boolean;
     /** format: date-time */
@@ -1984,8 +2001,7 @@ export type UpdateProjectResponse = {
   currency: string;
   /** format: decimal */
   total_amount: string;
-  /** format: uuid */
-  organisation_id: string;
+  organisation_id: null | string;
   is_owner: boolean;
   submitted_at: null | string;
   completed_at: null;
@@ -2088,7 +2104,11 @@ export type CancelProjectResponse = {
     line_total: string;
     /** values seen: MWK */
     currency: string;
-    due_at: null;
+    /** format: date-time */
+    due_at: string;
+    /** format: date-time */
+    standard_due_at: string;
+    deadline_shorter_than_turnaround: boolean;
     client_notes: null;
     estimated_by_system: boolean;
     /** format: date-time */
@@ -2184,6 +2204,9 @@ export type ListProjectFilesItem = {
   upload_status: string;
   /** values seen: clean, pending */
   scan_status: string;
+  scanned_at: null;
+  scan_error: null;
+  scan_skipped: boolean;
   quality_notes: unknown[];
   /** format: date-time */
   created_at: string;
@@ -2340,7 +2363,11 @@ export type ListProjectServiceRequestsItem = {
   line_total: string;
   /** values seen: MWK */
   currency: string;
-  due_at: null;
+  /** format: date-time */
+  due_at: string;
+  /** format: date-time */
+  standard_due_at: string;
+  deadline_shorter_than_turnaround: boolean;
   client_notes: null;
   estimated_by_system: boolean;
   /** format: date-time */
@@ -2423,7 +2450,11 @@ export type CreateProjectServiceRequestResponse = {
   line_total: string;
   /** values seen: MWK, USD */
   currency: string;
-  due_at: null;
+  /** format: date-time */
+  due_at: string;
+  /** format: date-time */
+  standard_due_at: string;
+  deadline_shorter_than_turnaround: boolean;
   client_notes: null | string;
   estimated_by_system: boolean;
   /** format: date-time */
@@ -2531,7 +2562,11 @@ export type SubmitProjectResponse = {
     line_total: string;
     /** values seen: MWK, USD */
     currency: string;
-    due_at: null;
+    /** format: date-time */
+    due_at: string;
+    /** format: date-time */
+    standard_due_at: string;
+    deadline_shorter_than_turnaround: boolean;
     client_notes: null;
     estimated_by_system: boolean;
     /** format: date-time */
@@ -2595,7 +2630,8 @@ export type GetProjectSummaryResponse = {
     paid_at?: null;
   };
   deadline_at: null;
-  due_at: null;
+  /** format: date-time */
+  due_at: string;
   assigned_officer: null | {
     name: string;
   };
@@ -2945,6 +2981,7 @@ export type GetRevisionResponse = {
       /** values seen: text/plain */
       mime_type: string;
     };
+    delivery_message: null;
     /** format: date-time */
     delivered_at: string;
     approved_at: null;
@@ -3104,7 +3141,11 @@ export type GetServiceRequestResponse = {
   line_total: string;
   /** values seen: MWK */
   currency: string;
-  due_at: null;
+  /** format: date-time */
+  due_at: string;
+  /** format: date-time */
+  standard_due_at: string;
+  deadline_shorter_than_turnaround: boolean;
   client_notes: null;
   estimated_by_system: boolean;
   /** format: date-time */
@@ -3174,7 +3215,11 @@ export type UpdateServiceRequestResponse = {
   line_total: string;
   /** values seen: MWK */
   currency: string;
-  due_at: null;
+  /** format: date-time */
+  due_at: string;
+  /** format: date-time */
+  standard_due_at: string;
+  deadline_shorter_than_turnaround: boolean;
   client_notes: null;
   estimated_by_system: boolean;
   /** format: date-time */
@@ -3231,6 +3276,7 @@ export type ListServiceRequestDeliverablesItem = {
     /** values seen: application/x-subrip, text/plain */
     mime_type: string;
   };
+  delivery_message: null | string;
   /** format: date-time */
   delivered_at: string;
   approved_at: null;
@@ -3750,6 +3796,9 @@ export type CompleteUploadResponse = {
   upload_status: string;
   /** values seen: pending */
   scan_status: string;
+  scanned_at: null;
+  scan_error: null;
+  scan_skipped: boolean;
   quality_notes: unknown[];
   /** format: date-time */
   created_at: string;

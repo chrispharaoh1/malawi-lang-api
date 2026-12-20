@@ -1812,6 +1812,7 @@ paths:
   /files/{fileId}:
     get:
       summary: File details including duration and quality notes
+      x-changes-b7: "Adds scanned_at, scan_error (when scan_status is failed: scanner_not_configured, scan_mode_off_not_allowed, timeout, scanner_unreachable, scanner_error, file_missing) and scan_skipped (files.scan_mode off)."
       tags:
       - Client Portal
       x-access: Any user (access checked)
@@ -1881,6 +1882,7 @@ paths:
   /files/{fileId}/download:
     get:
       summary: Short-lived signed download URL
+      x-changes-b7: "Answers scan_status. 409 FILE_INFECTED for everyone. A file whose scan is pending or failed: staff only (setting files.staff_access_while_scanning, default true; the audit entry records scan_status); clients and linguists get 409 FILE_NOT_SCANNED (details scan_status, scan_error)."
       tags:
       - Client Portal
       x-access: Any user (access checked)
@@ -1904,6 +1906,7 @@ paths:
   /files/{fileId}/stream:
     get:
       summary: Signed URL for a compressed preview
+      x-changes-b7: "Same virus-scan rules as download (FILE_INFECTED, FILE_NOT_SCANNED); answers scan_status."
       description: 'Reviewers (staff with quality:review or tasks:view) may stream, not download, the source media of a request that has a submitted task in their scope; the same applies to GET /files/{fileId}/waveform.'
       tags:
       - Client Portal
@@ -2700,6 +2703,7 @@ paths:
   /service-requests/{requestId}/deliverables:
     get:
       summary: Versions of the deliverable
+      x-changes-b7: "Each deliverable adds delivery_message (or null)."
       tags:
       - Client Portal
       x-access: Client
@@ -2722,6 +2726,7 @@ paths:
   /deliverables/{deliverableId}:
     get:
       summary: Deliverable detail
+      x-changes-b7: "Adds delivery_message (the staff message sent with the delivery, or null)."
       tags:
       - Client Portal
       x-access: Client
@@ -3612,6 +3617,7 @@ paths:
   /admin/requests/{requestId}:
     get:
       summary: 'Full request: files, specifications, tasks, client, activity'
+      x-changes-b7: "organisation includes payment_terms_days. Adds delivery_checks { require_payment, setting, payment_terms_days, payment_checked, payment_required, unpaid_invoices [] }, the payment check publish applies."
       description: 'Also transcripts [{ id, file_id, version, status, style, word_count, language, updated_at }] and subtitle_tracks [{ id, version, status, track_type, format, cue_count, language, updated_at }] of the request, newest version first (open them with the editors or the deliverable create body), and approval: { approved_at, automatic, approved_by { id, full_name } or null } once the request was approved after delivery (automatic true and approved_by null when housekeeping approved it after the waiting time), else null.'
       tags:
       - Admin and Staff Portal
@@ -3871,6 +3877,7 @@ paths:
   /admin/revisions/{revisionId}:
     get:
       summary: "One revision request with comments"
+      x-changes-b7: "limits adds decline_blocked_reason: null, or DECLINE_WINDOW_PASSED, REVISION_WORK_STARTED, DELIVERABLE_NOT_CURRENT or REVISION_ALREADY_DECIDED; can_decline also accounts for rework already started."
       tags:
         - "Admin and Staff Portal"
       x-access: "requests:view"
@@ -3906,7 +3913,7 @@ paths:
         - "Admin and Staff Portal"
       x-access: "requests:edit"
       x-phase: 1
-      description: "A revision request reopens the work when the client makes it. accept confirms it (status in_progress; billable sets is_billable). decline (reason required) is allowed while the request is still revision_requested, within the setting revisions.decline_window_hours (72) of the request and before the linguist starts the rework (reopened tasks still returned or queued): the reopened tasks go back to approved, the request and project back to delivered, the delivered version's auto-approval clock restarts, the revision becomes rejected and the client is told (revision_declined, with the reason). When other revisions of the request are still open only this one is rejected. Audited as revision.accept or revision.decline. Answers the revision."
+      description: "A revision request reopens the work when the client makes it. accept confirms it (status in_progress; billable sets is_billable). decline (reason required) is allowed while the request is still revision_requested, within the setting revisions.decline_window_hours (72) of the request and before the linguist starts the rework (reopened tasks still returned or queued): the reopened tasks go back to approved, the request and project back to delivered, the delivered version's auto-approval clock restarts, the revision becomes rejected and the client is told (revision_declined, with the reason). When other revisions of the request are still open only this one is rejected. Audited as revision.accept or revision.decline. Answers the revision. Each refusal has details.reason set to its code (the same values as limits.decline_blocked_reason in the revision read). Honours an optional Idempotency-Key: a retry after a lost answer gets the first result instead of 409 REVISION_ALREADY_DECIDED."
       parameters:
         - name: "revisionId"
           in: "path"
@@ -3914,6 +3921,13 @@ paths:
           schema:
             type: "string"
             format: "uuid"
+        - name: "Idempotency-Key"
+          in: "header"
+          required: false
+          description: "Optional. A retry with the same key answers the first successful result, with the header Idempotent-Replayed: true."
+          schema:
+            type: "string"
+            maxLength: 255
       requestBody:
         required: true
         content:
@@ -3954,10 +3968,46 @@ paths:
         - "PERMISSION_DENIED (403)"
         - "VALIDATION_ERROR (400: reason missing to decline)"
         - "NOT_FOUND (404)"
-        - "REVISION_ALREADY_DECIDED (409)"
-        - "DECLINE_WINDOW_PASSED (409)"
-        - "REVISION_WORK_STARTED (409, details.tasks)"
-        - "DELIVERABLE_NOT_CURRENT (409)"
+        - "REVISION_ALREADY_DECIDED (409, details.reason)"
+        - "DECLINE_WINDOW_PASSED (409, details.reason, decline_until)"
+        - "REVISION_WORK_STARTED (409, details.reason, tasks)"
+        - "DELIVERABLE_NOT_CURRENT (409, details.reason)"
+        - "IDEMPOTENCY_KEY_INVALID (400)"
+        - "IDEMPOTENCY_KEY_REUSED (422: the same key with another body)"
+  /admin/files/{fileId}/rescan:
+    post:
+      summary: "Scan a file for viruses again"
+      tags:
+        - "Admin and Staff Portal"
+      x-access: "files:download"
+      x-phase: 1
+      description: "Sets the file's scan_status back to pending and queues the scan-file job (own queue, picked up within seconds). Any scan status may be rescanned (a failed scan once the scanner works, an infected file after a false positive). The file must be one the staff member may download (files:download scope all, or a project in scope). Audited as file.rescan with before { scan_status, scanned_at, scan_error, scan_skipped } and after { scan_status, requested_at }. Answers 202 with the file (as GET /files/{fileId})."
+      parameters:
+        - name: "fileId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "202":
+          description: "The file, scan_status pending"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403)"
+        - "VALIDATION_ERROR (400)"
+        - "NOT_FOUND (404)"
+        - "FILE_NOT_READY (409: upload unfinished or file deleted)"
   /admin/requests/export:
     get:
       summary: Export the filtered list as CSV
@@ -4257,13 +4307,16 @@ paths:
         - "UNAUTHORIZED (401)"
         - "PERMISSION_DENIED (403)"
         - "VALIDATION_ERROR (400)"
-        - "FORBIDDEN (403: override by someone who is not a super admin)"
+        - "FORBIDDEN (403: override by someone who is not a super admin, details.code SUPER_ADMIN_REQUIRED)"
         - "NOT_FOUND (404)"
         - "NO_DRAFTS (409)"
-        - "NOT_READY_TO_DELIVER (409)"
-        - "PAYMENT_REQUIRED (409)"
+        - "NOT_READY_TO_DELIVER (409, details.missing)"
+        - "PAYMENT_REQUIRED (409, details.invoices)"
         - "REQUEST_NOT_ACTIVE (409)"
         - "FILE_NOT_READY (409)"
+        - "INVALID_STATUS_TRANSITION (409)"
+        - "IDEMPOTENCY_KEY_INVALID (400)"
+        - "IDEMPOTENCY_KEY_REUSED (422: the same key with another body)"
   /admin/deliverables/{deliverableId}:
     delete:
       summary: "Delete a draft deliverable"
@@ -4499,6 +4552,166 @@ paths:
           application/json:
             schema:
               type: object
+  /admin/projects/{projectId}/officers:
+    get:
+      summary: "The project's responsible officers"
+      x-changes-b8: "New (Prompt B8)."
+      tags:
+        - "Admin and Staff Portal"
+      x-access: "requests:assign and projects:view_all (admin and super admin)"
+      x-phase: 1
+      description: "Officers assigned to the project, first assigned first: { results: [{ user_id, full_name, email, status, assigned_at, assigned_by { id, full_name } or null }] }. Staff without projects:view_all see a project only while they are one of its officers or a task in it is assigned to them."
+      parameters:
+        - name: "projectId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "200":
+          description: "Success"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "PERMISSION_DENIED (403)"
+        - "NOT_FOUND (404)"
+        - "VALIDATION_ERROR (400)"
+        - "UNAUTHORIZED (401)"
+    post:
+      summary: "Assign a responsible officer"
+      x-changes-b8: "New (Prompt B8)."
+      tags:
+        - "Admin and Staff Portal"
+      x-access: "requests:assign and projects:view_all (admin and super admin)"
+      x-phase: 1
+      description: "Body { user_id }. The user must be active staff with requests:view and without projects:view_all. They join the project conversation, become the project's assigned_officer when it has none, and are notified (project_officer_assigned). 201 { created: true, officer } or 200 { created: false, officer } when already assigned. Audited (project.officer_assign)."
+      parameters:
+        - name: "projectId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              additionalProperties: false
+              required:
+                - "user_id"
+              properties:
+                user_id:
+                  type: "string"
+                  format: "uuid"
+      responses:
+        "200":
+          description: "Success"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "OFFICER_NOT_ELIGIBLE (422: details.reason not_staff, not_active, cannot_view_requests or sees_all_projects)"
+        - "PERMISSION_DENIED (403)"
+        - "NOT_FOUND (404)"
+        - "VALIDATION_ERROR (400)"
+        - "UNAUTHORIZED (401)"
+  /admin/projects/{projectId}/officers/{userId}:
+    delete:
+      summary: "Remove a responsible officer"
+      x-changes-b8: "New (Prompt B8)."
+      tags:
+        - "Admin and Staff Portal"
+      x-access: "requests:assign and projects:view_all (admin and super admin)"
+      x-phase: 1
+      description: "204. The officer loses the project at once (unless a task in it is assigned to them), leaves its conversation and stops being its assigned_officer (the next officer takes over) and the officer of its requests. Audited (project.officer_unassign)."
+      parameters:
+        - name: "projectId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "userId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "204":
+          description: "Removed"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "NOT_FOUND (404: no such project, or the user is not one of its officers)"
+        - "PERMISSION_DENIED (403)"
+        - "VALIDATION_ERROR (400)"
+        - "UNAUTHORIZED (401)"
+  /admin/officers/available:
+    get:
+      summary: "Staff who can be assigned to projects"
+      x-changes-b8: "New (Prompt B8)."
+      tags:
+        - "Admin and Staff Portal"
+      x-access: "requests:assign and projects:view_all (admin and super admin)"
+      x-phase: 1
+      description: "Active staff with requests:view and without projects:view_all. Each: id, full_name, email, roles [{ slug, name }], project_count, assigned_to_project (true or false with project_id, else null)."
+      parameters:
+        - name: "q"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+          description: "Searches name and email"
+        - name: "project_id"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "sort"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+          description: "full_name (default), -full_name, email, -email"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+      responses:
+        "200":
+          description: "Success"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "PERMISSION_DENIED (403)"
+        - "VALIDATION_ERROR (400)"
+        - "UNAUTHORIZED (401)"
   /admin/quotes:
     get:
       summary: List quotes
@@ -4805,6 +5018,7 @@ paths:
   /admin/tasks/{taskId}/work:
     get:
       summary: Submitted work, read only, for review
+      x-changes-b7: "Adds warnings (as stored at the submit, warnings_source submission; or computed with the current limits for older submissions, warnings_source computed). checks are counted from the same rules as the editor."
       description: 'The work of the task''s current submission. kind transcript (transcribe and proofread tasks that use the transcript editor): transcript and segments [{ id, seq, start_ms, end_ms, speaker { id, label, name } or null, text, is_unclear, updated_at }]. kind subtitles (subtitle_timing, proofread and translate tasks of subtitling orders): track (with style) and cues [{ id, seq, start_ms, end_ms, text, char_count, reading_speed_cps, source_text, updated_at }]; source_text is the transcript text spoken during the cue when the subtitles are a translation. Also task (as in the list), round, version, submitted_at, media { file_id, name, mime_type, duration_ms, stream_path, waveform_path } (play it with GET /files/{fileId}/stream and /waveform: reviewers may stream the source media while a task of the request is submitted), previous_submission { round, submitted_at, version, segments, cues } or null (the snapshot stored at the previous submit), checks { limits { max_cps, max_chars_per_line, max_lines_per_cue, min_gap_ms }, total, empty, overlaps, over_max_cps, long_lines, small_gaps, lines_with_problems } with each check { count, ids } (null when it does not apply to transcripts; limits from settings quality.checks.*, defaults 25, 42, 2 and 80), and reviews [{ id, round, decision, reason, comments, reviewer { id, full_name }, decided_at }]. Readable once submitted, also while the linguist reworks it: editing_in_progress is true while the task is returned or back in progress after a return, and then the last submitted snapshot is answered (never the work in progress). 409 WORK_NOT_SUBMITTED before the first submission. 409 NO_REVIEWABLE_WORK for tasks without a transcript or subtitles. Not another task''s work: tasks out of the caller''s scope answer 404.'
       tags:
       - Admin and Staff Portal
@@ -13245,7 +13459,7 @@ paths:
         - "Linguist Workspace"
       x-access: "Linguist"
       x-phase: 1
-      description: "Tasks assigned to me (staff-only steps and cancelled tasks are never shown). Filters: status (comma list), service (code), due (today, overdue, week), q (task or request reference, project title). Sort: due_at (default, empty last) or created_at, prefix - for descending. Each task has blocked, blocked_by and unblock_hint (e.g. \"Waiting for: Intake check (staff)\"); assignee is null for linguists. Each task has review { round, status (not_submitted, in_review, changes_requested, approved), last_decision (returned, approved or null), decision_round, reason, comments [{ target_type, target_id, text }], decided_at, decided_by } where decided_by is \"Reviewer\" or null: the reviewer is never named."
+      description: "Tasks assigned to me (staff-only steps and cancelled tasks are never shown). Filters: status (comma list), service (code), due (today, overdue, week), q (task or request reference, project title). Sort (Prompt B8): assigned_at_desc (default: newest assigned first) or due_at_asc (soonest deadline first, none last), ties by id; the older due_at, -due_at, created_at and -created_at are still accepted. Each task has project { id, reference, title, is_confidential }. Each task has blocked, blocked_by and unblock_hint (e.g. \"Waiting for: Intake check (staff)\"); assignee is null for linguists. Each task has review { round, status (not_submitted, in_review, changes_requested, approved), last_decision (returned, approved or null), decision_round, reason, comments [{ target_type, target_id, text }], decided_at, decided_by } where decided_by is \"Reviewer\" or null: the reviewer is never named."
       parameters:
         - name: "status"
           in: "query"
@@ -13277,7 +13491,7 @@ paths:
           required: false
           schema:
             type: "string"
-          description: "due_at | -due_at | created_at | -created_at"
+          description: "assigned_at_desc (default) | due_at_asc | due_at | -due_at | created_at | -created_at"
         - $ref: "#/components/parameters/Page"
         - $ref: "#/components/parameters/PageSize"
       responses:
@@ -13446,6 +13660,7 @@ paths:
   /work/tasks/{taskId}/submit:
     post:
       summary: "Submit for review"
+      x-changes-b7: "The automatic checks are warnings: the submit goes ahead, answers warnings [{ code, message, seq, cue_id or segment_id, limit, value }] and stores them with the submission. 422 SUBMIT_CHECKS_FAILED only for NO_SUBTITLES, NO_TRANSCRIPT, NO_SEGMENTS or rules listed in quality.checks.block_submit (default false; true restores the rules that blocked before), with details { errors, warnings, block_submit, setting }."
       tags:
         - "Linguist Workspace"
       x-access: "Linguist"
@@ -14799,6 +15014,7 @@ paths:
   /work/subtitle-tracks/{trackId}/check:
     post:
       summary: "Run quality checks: length, speed, overlaps, spelling"
+      x-changes-b7: "Every problem has limit and value. errors holds only rules listed in quality.checks.block_submit (none by default), warnings the rest; block_submit lists those rules; passed means no errors."
       tags:
         - "Linguist Workspace"
       x-access: "Linguist"
@@ -14834,6 +15050,39 @@ paths:
         - "UNAUTHORIZED (401)"
         - "VALIDATION_ERROR (400)"
         - "NOT_FOUND (404: not a subtitle track of a task assigned to you)"
+  /work/subtitle-tracks/{trackId}/transcript-import:
+    get:
+      summary: "Proposed cues from the request's transcript"
+      x-changes-b8: "New (Prompt B8)."
+      tags:
+        - "Linguist Workspace"
+      x-access: "Linguist"
+      x-phase: 1
+      description: "Nothing is saved. Uses only the transcript of the track's own request, in the track's language, once the transcribe task is submitted or approved (or the version is delivered). Returns { track_id, source_task_id, source_transcript_id, source_version, language { code, name }, cue_count, cues [{ start_ms, end_ms, text, speaker? }], warnings [{ code, message, seq, segment_id }], limits }. Segments keep their times; a segment over the check limits (characters per line, lines per cue, longest duration) is split at sentence ends, then commas, then spaces, its time shared by text length; short pieces are lengthened, cues never overlap, gaps under min_gap_ms are closed, empty text is dropped, speaker labels move to speaker. Warning codes: EMPTY_SEGMENT_SKIPPED, LINE_TOO_LONG, TOO_MANY_LINES, TOO_LONG, TOO_SHORT, TRACK_HAS_CUES."
+      parameters:
+        - name: "trackId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "200":
+          description: "Success"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "NO_TRANSCRIPT_AVAILABLE (404: details.reason no_transcript, not_submitted or other_language)"
+        - "NOT_FOUND (404: not a subtitle track of a task assigned to you)"
+        - "LINGUIST_ONLY (403: not a linguist, and not staff with a linguist profile)"
+        - "VALIDATION_ERROR (400)"
+        - "UNAUTHORIZED (401)"
   /work/subtitle-tracks/{trackId}/import:
     post:
       summary: Import an SRT or VTT file

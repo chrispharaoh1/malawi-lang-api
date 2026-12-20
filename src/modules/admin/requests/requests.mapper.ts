@@ -1,5 +1,6 @@
 import { formatDate } from '../../../common/dates.js';
 import { formatMoney } from '../../../common/money.js';
+import { standardDueAt } from '../../../services/request-due.js';
 import { formatQuantity, formatUnitPrice } from '../../invoices/invoices.mapper.js';
 import type {
   AdminRequestDetailRow,
@@ -32,6 +33,10 @@ export function toAdminRequest(row: AdminRequestRow, tags: Tag[] = []) {
       row.due_at !== null &&
       row.due_at < new Date() &&
       !['delivered', 'completed', 'cancelled'].includes(row.status),
+    /** created_at + the turnaround: the due date without the client's requested deadline. */
+    standard_due_at: standardDueAt(row.created_at, row.turnaround_options?.hours),
+    /** The client's requested deadline is earlier than standard_due_at (price unchanged). */
+    deadline_shorter_than_turnaround: row.deadline_shorter_than_turnaround,
     project: {
       id: row.projects.id,
       reference: row.projects.reference,
@@ -56,7 +61,36 @@ type Extra = {
   notesCount: number;
   transcripts?: Awaited<ReturnType<typeof adminRequestsRepository.transcripts>>;
   tracks?: Awaited<ReturnType<typeof adminRequestsRepository.subtitleTracks>>;
+  /** Setting delivery.require_payment (default true). */
+  requirePayment?: boolean;
 };
+
+/** Invoice statuses that still owe money (the payment gate of publishing). */
+const UNPAID_INVOICE = new Set(['issued', 'partially_paid', 'overdue']);
+
+/**
+ * The payment check publishing applies (Prompt B7), so the delivery checklist can block exactly
+ * as POST /admin/deliverables/{id}/publish will: require_payment is the setting
+ * delivery.require_payment; payment_terms_days the organisation's terms (0 when none: such
+ * organisations are not checked); payment_required true when publishing would answer
+ * 409 PAYMENT_REQUIRED now (a super admin may still override with a reason).
+ */
+function toDeliveryChecks(row: AdminRequestDetailRow, extra: Extra) {
+  const requirePayment = extra.requirePayment ?? true;
+  const termsDays = row.projects.organisations?.payment_terms_days ?? 0;
+  const unpaid = extra.invoices
+    .filter((i) => UNPAID_INVOICE.has(i.status) && i.total.greaterThan(i.amount_paid))
+    .map(toInvoiceSummary);
+  const checked = requirePayment && termsDays <= 0;
+  return {
+    require_payment: requirePayment,
+    setting: 'delivery.require_payment',
+    payment_terms_days: termsDays,
+    payment_checked: checked,
+    payment_required: checked && unpaid.length > 0,
+    unpaid_invoices: unpaid,
+  };
+}
 
 /**
  * Who approved the delivered work: the last change of the request to completed. A change made
@@ -189,5 +223,6 @@ export function toAdminRequestDetail(row: AdminRequestDetailRow, extra: Extra) {
       updated_at: t.updated_at,
     })),
     approval: toApproval(extra.history),
+    delivery_checks: toDeliveryChecks(row, extra),
   };
 }

@@ -19,6 +19,7 @@ import { effectiveScope, getUserPermissions } from '../../../services/permission
 import { settingsService } from '../../../services/settings.service.js';
 import { reviewChecks, type CheckItem } from '../../../services/review-checks.js';
 import {
+  computeSubmissionWarnings,
   encodeReview,
   readSubmissionSnapshot,
   roundsOf,
@@ -625,11 +626,12 @@ export const adminTasksService = {
       settingsService.qualityCheckLimits(),
       oneTask(row),
     ]);
-    const [stored, previous] = await Promise.all([
-      // Once decided, later steps may edit the same transcript or track: show what was submitted.
-      row.status === 'submitted' ? null : readSubmissionSnapshot(row.id, round),
+    const [snapshot, previous] = await Promise.all([
+      readSubmissionSnapshot(row.id, round),
       readSubmissionSnapshot(row.id, round - 1),
     ]);
+    // Once decided, later steps may edit the same transcript or track: show what was submitted.
+    const stored = row.status === 'submitted' ? null : snapshot;
     if (reworking && !stored) throw notSubmitted();
     const current = stored ?? live;
     if (!current) {
@@ -641,6 +643,10 @@ export const adminTasksService = {
     }
     const items: CheckItem[] = current.segments ?? current.cues ?? [];
     const file = request.files;
+    const mediaMs =
+      file?.duration_seconds == null ? null : Math.round(Number(file.duration_seconds) * 1000);
+    // The warnings the linguist saw at this submit (stored with it), else computed now.
+    const warnings = snapshot?.warnings ?? computeSubmissionWarnings(current, limits, mediaMs);
     return {
       task,
       kind,
@@ -677,6 +683,11 @@ export const adminTasksService = {
           }
         : null,
       checks: reviewChecks(kind, items, limits),
+      // Since Prompt B7: the editor's check warnings of this submission (code, message, seq,
+      // cue_id or segment_id, limit, value). source "submission": as stored at the submit;
+      // "computed": from the work shown, with the current limits (older submissions).
+      warnings,
+      warnings_source: snapshot?.warnings ? 'submission' : 'computed',
       reviews: reviews.map((r) => ({
         id: r.id,
         round: r.round,

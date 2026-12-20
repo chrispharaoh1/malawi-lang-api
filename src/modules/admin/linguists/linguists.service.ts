@@ -2,7 +2,9 @@ import type { Prisma } from '@prisma/client';
 import { formatDate } from '../../../common/dates.js';
 import { NotFoundError, ValidationError } from '../../../common/errors.js';
 import { buildPage, orderByArgs, pageArgs } from '../../../common/pagination.js';
+import type { AuthUser } from '../../../common/types.js';
 import type { Scope } from '../../../config/permissions.js';
+import { staffTaskWhere } from '../../../services/admin-scope.js';
 import { auditService, type AuditContext } from '../../../services/audit.service.js';
 import { isStaffTaskType, TASK_LANGUAGE_SIDE, type TaskType } from '../../../config/pipelines.js';
 import { formatUnitPrice } from '../../invoices/invoices.mapper.js';
@@ -35,8 +37,9 @@ const MAX_RANKED = 500;
  */
 type MatchingTask = NonNullable<Awaited<ReturnType<typeof repo.findTaskForMatching>>>;
 
-async function matchingTask(taskId: string): Promise<MatchingTask> {
-  const task = await repo.findTaskForMatching(taskId);
+/** The task of suitable_for_task, within the caller's reach (404 otherwise; Prompt B8). */
+async function matchingTask(user: AuthUser, taskId: string): Promise<MatchingTask> {
+  const task = await repo.findTaskForMatching(taskId, staffTaskWhere(user));
   if (!task) throw new NotFoundError('Task not found');
   return task;
 }
@@ -208,8 +211,8 @@ const skillKey = (s: { service_id: string; language_id: string }) =>
   `${s.service_id}/${s.language_id}`;
 
 export const adminLinguistsService = {
-  async list(scope: Scope, query: ListLinguistsQuery, url: string) {
-    const task = query.suitable_for_task ? await matchingTask(query.suitable_for_task) : null;
+  async list(scope: Scope, query: ListLinguistsQuery, url: string, user: AuthUser) {
+    const task = query.suitable_for_task ? await matchingTask(user, query.suitable_for_task) : null;
     if (task && isStaffTaskType(task.task_type)) return staffCandidatesPage(query, url);
     const suitable = task ? suitableFor(task) : null;
     const contains = query.q ? { contains: query.q, mode: 'insensitive' as const } : undefined;

@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedNotificationTemplates } from '../../../../prisma/notification-templates.js';
 import {
   adminGet,
+  assignOfficer,
   adminPatch,
   adminPost,
   rowsOf,
@@ -428,26 +429,24 @@ describe('bulk actions', () => {
 });
 
 describe('scope own', () => {
-  it('shows an officer only work assigned to them (or to their project)', async () => {
+  it('shows an officer only the requests of projects assigned to them', async () => {
     const { projectId, requestIds } = await submittedProject(client, serviceCode, { requests: 2 });
     const [a, b] = requestIds as [string, string];
     expect((await adminGet(officerOwn, `/requests?project=${projectId}`)).body.count).toBe(0);
     expectError(await adminGet(officerOwn, `/requests/${a}`), 404, 'NOT_FOUND');
     expectError(await status(officerOwn, a, 'under_review', 'x'), 404, 'NOT_FOUND');
 
+    // Naming them on a request alone no longer opens it (Prompt B8: project_officers does).
     await prisma.service_requests.update({
       where: { id: a },
       data: { assigned_officer_id: officerOwn.id },
     });
-    expect(ids((await adminGet(officerOwn, `/requests?project=${projectId}`)).body)).toEqual([a]);
-    expect((await adminGet(officerOwn, `/requests/${a}`)).status).toBe(200);
+    expectError(await adminGet(officerOwn, `/requests/${a}`), 404, 'NOT_FOUND');
 
     // Assigned the project: all its requests are in scope.
-    await prisma.projects.update({
-      where: { id: projectId },
-      data: { assigned_officer_id: officerOwn.id },
-    });
+    await assignOfficer(projectId, officerOwn.id);
     expect((await adminGet(officerOwn, `/requests?project=${projectId}`)).body.count).toBe(2);
+    expect((await adminGet(officerOwn, `/requests/${a}`)).status).toBe(200);
     expect((await adminGet(officerOwn, `/requests/${b}/history`)).status).toBe(200);
   });
 });

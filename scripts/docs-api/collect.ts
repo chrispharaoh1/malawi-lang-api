@@ -42,7 +42,10 @@ export interface CodeRoute {
   outsideApi: boolean;
   schemas: { params?: JsonSchema; query?: JsonSchema; body?: JsonSchema };
   authenticated: boolean;
+  /** Idempotency-Key required (money endpoints). */
   idempotencyKey: boolean;
+  /** Idempotency-Key honoured when sent (optionalIdempotency). */
+  optionalIdempotencyKey: boolean;
   rateLimits: { name: string; limit: number; window_seconds: number; per: string }[];
   multipart: boolean;
   rawBody: boolean;
@@ -101,6 +104,7 @@ export async function loadApp() {
   const { VALIDATES } = await import('../../src/middleware/validate.js');
   const { authenticate } = await import('../../src/middleware/authenticate.js');
   const { requireIdempotencyKey } = await import('../../src/middleware/idempotency-key.js');
+  const { OPTIONAL_IDEMPOTENCY } = await import('../../src/middleware/idempotency.js');
   const limiters = (await import('../../src/middleware/rate-limit.js')) as Record<string, unknown>;
   const { RATE_LIMITS } = await import('../../src/config/rate-limits.js');
 
@@ -149,6 +153,9 @@ export async function loadApp() {
       schemas,
       authenticated: r.handlers.includes(authenticate as unknown as Fn),
       idempotencyKey: r.handlers.includes(requireIdempotencyKey as unknown as Fn),
+      optionalIdempotencyKey: r.handlers.some(
+        (h) => (h as unknown as Record<symbol, unknown>)[OPTIONAL_IDEMPOTENCY] !== undefined,
+      ),
       rateLimits: limits,
       multipart: r.handlers.some((h) => String(h).includes('MulterError')),
       rawBody: r.path.startsWith(`${API_PREFIX}/webhooks/`),

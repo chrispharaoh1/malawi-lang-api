@@ -4,6 +4,9 @@ import { usesTranscriptEditor } from '../config/transcripts.js';
 import { logger } from '../lib/logger.js';
 import { storage } from '../lib/storage.js';
 import { taskReviewRepository as repo, type ReviewRow } from './task-review.repository.js';
+import { checkTrack } from '../modules/work/subtitle-checks.js';
+import { submitChecks } from '../modules/work/transcript-checks.js';
+import type { QualityCheckLimits } from './settings.service.js';
 
 /*
  * Quality review of linguist work (Prompt B5), shared by the admin tasks module (staff read
@@ -300,9 +303,25 @@ export async function submissionContent(input: {
 /* Snapshots of each submission (storage)                                    */
 /* ------------------------------------------------------------------------- */
 
+/**
+ * A warning of the automatic checks, as the linguist saw it at submit (subtitle cue or
+ * transcript segment; limit and value null when the rule has no number).
+ */
+export interface SubmissionWarning {
+  code: string;
+  message: string;
+  seq?: number;
+  cue_id?: string | null;
+  segment_id?: string | null;
+  limit?: number | null;
+  value?: number | null;
+}
+
 export interface SubmissionSnapshot extends SubmissionContent {
   round: number;
   submitted_at: string;
+  /** The submit's warnings (Prompt B7); absent in snapshots stored before. */
+  warnings?: SubmissionWarning[];
 }
 
 export const snapshotKey = (taskId: string, round: number) =>
@@ -317,6 +336,8 @@ export async function saveSubmissionSnapshot(input: {
   kind: WorkKind;
   requestId: string;
   fileId: string | null;
+  /** The automatic checks' warnings at this submit, shown to the reviewer. */
+  warnings?: SubmissionWarning[];
 }): Promise<void> {
   try {
     const [content, times] = await Promise.all([
@@ -328,6 +349,7 @@ export async function saveSubmissionSnapshot(input: {
       ...content,
       round: times.length,
       submitted_at: times[times.length - 1].toISOString(),
+      ...(input.warnings && { warnings: input.warnings }),
     };
     await storage().putObject(
       snapshotKey(input.taskId, snapshot.round),
@@ -361,6 +383,39 @@ export async function readSubmissionSnapshot(
     );
     return null;
   }
+}
+
+/**
+ * The automatic checks' warnings of submitted work, for snapshots stored before Prompt B7 (or
+ * a submit whose snapshot could not be stored): computed with the editor's checks and the
+ * current limits, every problem listed (none blocks here). New submissions keep the list the
+ * linguist saw (SubmissionSnapshot.warnings).
+ */
+export function computeSubmissionWarnings(
+  content: Pick<SubmissionContent, 'segments' | 'cues'>,
+  limits: QualityCheckLimits,
+  mediaDurationMs: number | null,
+): SubmissionWarning[] {
+  if (content.cues) {
+    const { errors, warnings } = checkTrack(content.cues, limits);
+    return [...errors, ...warnings];
+  }
+  const segments = (content.segments ?? []).map((s) => ({
+    id: s.id,
+    seq: s.seq,
+    start_ms: s.start_ms,
+    end_ms: s.end_ms,
+    text: s.text,
+    speaker_id: s.speaker?.id ?? null,
+    is_unclear: s.is_unclear,
+  }));
+  const speakers = new Set(segments.map((s) => s.speaker_id).filter(Boolean)).size;
+  const { errors, warnings } = submitChecks({
+    segments,
+    speakerCount: speakers,
+    durationMs: mediaDurationMs,
+  });
+  return [...errors, ...warnings];
 }
 
 export const taskReviewService = {

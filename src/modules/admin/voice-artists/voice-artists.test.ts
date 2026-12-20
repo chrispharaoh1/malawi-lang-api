@@ -185,6 +185,13 @@ describe('voice artists', () => {
       changed: true,
       artist: { is_public: true, listed_publicly: true },
     });
+    // The staff list shows the samples and the linked account (also records their shape).
+    const staffList = await adminGet(editor, '/voice-artists?page_size=100');
+    const mine = (
+      staffList.body.results as { id: string; samples: unknown[]; user: unknown }[]
+    ).find((a) => a.id === artist.id);
+    expect(mine?.samples).toHaveLength(1);
+    expect(mine?.user).toMatchObject({ id: linguist.id });
     const listed = await catalogue(artist.display_name);
     expect(listed.body.results).toEqual([
       expect.objectContaining({ id: artist.id, sample_count: 1 }),

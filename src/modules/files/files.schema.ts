@@ -39,7 +39,14 @@ export interface FileResponse {
   size_bytes: number;
   duration_seconds: number | null;
   upload_status: string;
+  /** pending, clean, infected or failed (could not be scanned: see scan_error). */
   scan_status: string;
+  /** When the last scan ended; null while pending and for files from before scanning. */
+  scanned_at: string | null;
+  /** Why the scan failed (scan_status failed), else null. */
+  scan_error: string | null;
+  /** true when scanning was off (files.scan_mode "off", development only). */
+  scan_skipped: boolean;
   quality_notes: string[];
   created_at: string;
   updated_at: string;
@@ -50,6 +57,8 @@ export interface SignedUrlResponse {
   expires_in: number;
   expires_at: string;
   file_name: string;
+  /** The file's virus scan status: staff may get a pending or failed file (B7). */
+  scan_status: string;
 }
 
 /**

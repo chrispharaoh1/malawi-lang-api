@@ -47,6 +47,8 @@ export const OPEN_FIELDS = new Set([
   'evidence',
   'bill_to',
   'content',
+  // Portfolio item body: free-form page content (blocks, cover_alt; older rows have intro).
+  'body',
   'blocks',
   'variables',
   'value',

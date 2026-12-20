@@ -266,7 +266,14 @@ export function renderReadme(endpoints: Endpoint[]): string {
   p(
     'Money endpoints need an `Idempotency-Key` header (8 to 64 characters; use a new UUID per payment attempt). If the network fails, send the same request with the same key: you get the first result and no second payment. The same key with a different body gives **422 `IDEMPOTENCY_KEY_REUSED`**; no key gives **400 `IDEMPOTENCY_KEY_REQUIRED`**. Endpoints:',
     '',
-    ...endpoints.filter((e) => e.idempotency_key).map((e) => `- ${link(e)}`),
+    ...endpoints.filter((e) => e.idempotency_key_required).map((e) => `- ${link(e)}`),
+  );
+  p(
+    'Other actions that must not happen twice honour an **optional** `Idempotency-Key` (same rules: 8 to 64 characters, a new value per action, the same value when retrying after a lost answer). With a key, a retry gets the first answer again (header `Idempotent-Replayed: true`) instead of doing the action twice or failing because it was already done; without one, the endpoint works as usual. An invalid key gives **400 `IDEMPOTENCY_KEY_INVALID`**, the same key with a different body **422 `IDEMPOTENCY_KEY_REUSED`**, and a retry while the first request is still running **409 `IDEMPOTENCY_REQUEST_IN_PROGRESS`**. In api-reference.json these endpoints have `idempotency_key: true` and `idempotency_key_required: false`. Endpoints:',
+    '',
+    ...endpoints
+      .filter((e) => e.idempotency_key && !e.idempotency_key_required)
+      .map((e) => `- ${link(e)}`),
   );
 
   p('## Requests and responses');

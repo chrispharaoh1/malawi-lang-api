@@ -4,9 +4,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   adminDelete,
   adminGet,
+  adminPost,
+  assignOfficer,
   idsOf,
   rowsOf,
-  adminPost,
   staffWith,
   submittedProject,
 } from '../../../../tests/helpers/admin.js';
@@ -220,10 +221,7 @@ describe('entity types and scope', () => {
     expectError(await adminGet(own, `/projects/${projectId}/notes`), 404, 'NOT_FOUND');
     expectError(await adminGet(own, `/requests/${requestId}/notes`), 404, 'NOT_FOUND');
     expectError(await adminGet(own, `/clients/${ownClient.id}/notes`), 404, 'NOT_FOUND');
-    await prisma.projects.update({
-      where: { id: projectId },
-      data: { assigned_officer_id: own.id },
-    });
+    await assignOfficer(projectId, own.id);
     expect((await adminGet(own, `/projects/${projectId}/notes`)).status).toBe(200);
     expect((await adminGet(own, `/requests/${requestId}/notes`)).status).toBe(200);
     expect((await adminGet(own, `/clients/${ownClient.id}/notes`)).status).toBe(200);

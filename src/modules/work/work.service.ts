@@ -2,7 +2,7 @@ import type { Prisma } from '@prisma/client';
 import { AppError, ConflictError, NotFoundError } from '../../common/errors.js';
 import { todayIso } from '../../common/dates.js';
 import { formatMoney } from '../../common/money.js';
-import { buildPage, orderByArgs, pageArgs } from '../../common/pagination.js';
+import { buildPage, pageArgs } from '../../common/pagination.js';
 import type { AuthUser } from '../../common/types.js';
 import { usesTranscriptEditor } from '../../config/transcripts.js';
 import { auditService, type AuditContext } from '../../services/audit.service.js';
@@ -11,6 +11,7 @@ import { settingsService } from '../../services/settings.service.js';
 import {
   linguistReviews,
   saveSubmissionSnapshot,
+  type SubmissionWarning,
   workKind,
   type LinguistReview,
 } from '../../services/task-review.service.js';
@@ -33,6 +34,7 @@ import {
   OPEN_WORK_STATUSES,
   type ListWorkTasksQuery,
   type PatchProfileBody,
+  type WorkTaskSort,
 } from './work.schema.js';
 import {
   ownTasksWhere,
@@ -219,6 +221,30 @@ export const hasTranscript = (row: {
 /** The automatic transcript checks run when a transcribe task is submitted. */
 const usesTranscript = (row: WorkTaskRow) => row.task_type === 'transcribe' && hasTranscript(row);
 
+/**
+ * ORDER BY of the task list: newest assigned first by default; tasks without a deadline (or
+ * never assigned) last; id breaks ties so pages never repeat or skip a task.
+ */
+function workTaskOrder(sort: WorkTaskSort): Prisma.tasksOrderByWithRelationInput[] {
+  switch (sort) {
+    case 'assigned_at_desc':
+      return [{ assigned_at: { sort: 'desc', nulls: 'last' } }, { id: 'desc' }];
+    case 'due_at_asc':
+    case 'due_at':
+      return [
+        { due_at: { sort: 'asc', nulls: 'last' } },
+        { assigned_at: { sort: 'desc', nulls: 'last' } },
+        { id: 'desc' },
+      ];
+    case '-due_at':
+      return [{ due_at: { sort: 'desc', nulls: 'last' } }, { id: 'asc' }];
+    case 'created_at':
+      return [{ created_at: 'asc' }, { id: 'asc' }];
+    case '-created_at':
+      return [{ created_at: 'desc' }, { id: 'asc' }];
+  }
+}
+
 export const workService = {
   async dashboard(user: AuthUser) {
     const own = ownTasksWhere(user.id);
@@ -283,13 +309,7 @@ export const workService = {
           : []),
       ],
     };
-    // Tasks without a deadline last.
-    const orderBy = orderByArgs<Prisma.tasksOrderByWithRelationInput>(query.sort).map(
-      (o): Prisma.tasksOrderByWithRelationInput =>
-        o.due_at === 'asc' || o.due_at === 'desc'
-          ? { due_at: { sort: o.due_at, nulls: 'last' } }
-          : o,
-    );
+    const orderBy = workTaskOrder(query.sort);
     const { rows, count } = await repo.list({ where, orderBy, ...pageArgs(query) });
     return buildPage(await withBlocks(rows, language), count, query, url);
   },
@@ -408,50 +428,69 @@ export const workService = {
 
   /**
    * Submits for review after the automatic checks (transcript checks for transcribe tasks,
-   * subtitle checks for subtitle_timing tasks): blocking errors give
-   * 422 SUBMIT_CHECKS_FAILED with errors and warnings; warnings alone do not stop it.
+   * subtitle checks for subtitle_timing tasks). Since Prompt B7 the checks are warnings: the
+   * submit goes ahead, answers them in `warnings` and stores them with the submission
+   * snapshot, so the reviewer (GET /admin/tasks/{id}/work) sees the same list. Only rules the
+   * setting quality.checks.block_submit lists (none by default), and work with nothing in it
+   * (NO_SUBTITLES, NO_TRANSCRIPT, NO_SEGMENTS), give 422 SUBMIT_CHECKS_FAILED.
    */
   async submit(user: AuthUser, taskId: string, context: AuditContext) {
     const row = await loadOwn(user, taskId);
     if (!canTransitionTask(row.status, 'submitted', 'linguist')) {
       throw invalidMove(row, 'submitted');
     }
-    let warnings: { code: string; message: string }[] = [];
+    let warnings: SubmissionWarning[] = [];
+    const refuse = (
+      result: { errors: unknown[]; warnings: unknown[] },
+      blocking: ReadonlySet<string>,
+    ) =>
+      new AppError(422, 'SUBMIT_CHECKS_FAILED', 'The automatic checks found problems', {
+        errors: result.errors,
+        warnings: result.warnings,
+        block_submit: [...blocking].sort(),
+        setting: 'quality.checks.block_submit',
+      });
     if (row.task_type === 'subtitle_timing' && hasSubtitles(row)) {
       // Subtitle timing: the subtitle quality checks instead of the transcript ones.
-      const cues = await subtitlesService.checkInput(row.service_requests.id);
+      const [cues, limits, blocking] = await Promise.all([
+        subtitlesService.checkInput(row.service_requests.id),
+        settingsService.qualityCheckLimits(),
+        settingsService.blockingCheckCodes(),
+      ]);
       const result = cues?.length
-        ? checkTrack(cues, await settingsService.qualityCheckLimits())
-        : {
-            errors: [{ code: 'NO_SUBTITLES', message: 'Open the subtitles and add cues first' }],
-            warnings: [],
-          };
-      if (result.errors.length) {
-        throw new AppError(422, 'SUBMIT_CHECKS_FAILED', 'The automatic checks found problems', {
-          errors: result.errors,
-          warnings: result.warnings,
-        });
-      }
-      warnings = result.warnings;
-    } else if (usesTranscript(row)) {
-      const input = await transcriptsService.checkInput(
-        row.service_requests.id,
-        row.service_requests.file_id,
-      );
-      const result = input
-        ? submitChecks(input)
+        ? checkTrack(cues, limits, blocking)
         : {
             errors: [
-              { code: 'NO_TRANSCRIPT', message: 'Open the transcript and add segments first' },
+              {
+                code: 'NO_SUBTITLES',
+                message: 'Open the subtitles and add cues first',
+                limit: null,
+                value: null,
+              },
             ],
             warnings: [],
           };
-      if (result.errors.length) {
-        throw new AppError(422, 'SUBMIT_CHECKS_FAILED', 'The automatic checks found problems', {
-          errors: result.errors,
-          warnings: result.warnings,
-        });
-      }
+      if (result.errors.length) throw refuse(result, blocking);
+      warnings = result.warnings;
+    } else if (usesTranscript(row)) {
+      const [input, blocking] = await Promise.all([
+        transcriptsService.checkInput(row.service_requests.id, row.service_requests.file_id),
+        settingsService.blockingCheckCodes(),
+      ]);
+      const result = input
+        ? submitChecks(input, blocking)
+        : {
+            errors: [
+              {
+                code: 'NO_TRANSCRIPT',
+                message: 'Open the transcript and add segments first',
+                limit: null,
+                value: null,
+              },
+            ],
+            warnings: [],
+          };
+      if (result.errors.length) throw refuse(result, blocking);
       warnings = result.warnings;
     }
     const updated = await repo.transaction(async (tx) => {
@@ -482,6 +521,7 @@ export const workService = {
         kind,
         requestId: row.service_requests.id,
         fileId: row.service_requests.file_id,
+        warnings,
       });
     }
     notificationService.notifyTaskSubmitted({ taskId: row.id, linguistId: user.id });

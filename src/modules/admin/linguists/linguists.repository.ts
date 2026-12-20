@@ -79,9 +79,9 @@ export const linguistsRepository = {
   },
 
   /** The facts of a task that decide who can take it (suitable_for_task). */
-  findTaskForMatching(taskId: string) {
-    return prisma.tasks.findUnique({
-      where: { id: taskId },
+  findTaskForMatching(taskId: string, scope: Prisma.tasksWhereInput = {}) {
+    return prisma.tasks.findFirst({
+      where: { AND: [{ id: taskId }, scope] },
       select: {
         id: true,
         task_type: true,

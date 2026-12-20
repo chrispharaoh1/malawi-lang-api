@@ -365,8 +365,15 @@ describe('failures never break the request', () => {
   });
 
   it('confirms the submission to the client and alerts staff', async () => {
-    const role = await createCustomRole([{ code: 'requests:assign', scope: 'all' }]);
+    const role = await createCustomRole([
+      { code: 'requests:assign', scope: 'all' },
+      { code: 'projects:view_all', scope: 'all' },
+    ]);
     const staff = await createUserWithRoles([role.id]);
+    // Prompt B8: staff who cannot open the project are not alerted about it.
+    const limited = await createUserWithRoles([
+      (await createCustomRole([{ code: 'requests:assign', scope: 'all' }])).id,
+    ]);
     const client = await newClient();
     const { code } = await pricedService();
     const { projectId } = await quotedProject(client, code);
@@ -381,6 +388,11 @@ describe('failures never break the request', () => {
         where: { user_id: staff.id, event_type: 'project_submitted_staff', entity_id: projectId },
       }),
     ).not.toBeNull();
+    expect(
+      await prisma.notifications.count({
+        where: { user_id: limited.id, event_type: 'project_submitted_staff', entity_id: projectId },
+      }),
+    ).toBe(0);
   });
 });
 

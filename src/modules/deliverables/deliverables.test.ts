@@ -45,7 +45,11 @@ beforeAll(async () => {
   await setOrgRole(member.id, 'member');
   await Promise.all([relogin(owner), relogin(billing), relogin(member)]);
   serviceCode = (await pricedService()).code;
-  const role = await createCustomRole([{ code: 'tasks:assign', scope: 'all' }]);
+  // projects:view_all: staff alerts about a project go to staff who reach it (Prompt B8).
+  const role = await createCustomRole([
+    { code: 'tasks:assign', scope: 'all' },
+    { code: 'projects:view_all', scope: 'all' },
+  ]);
   staff = await createUserWithRoles([role.id]);
 });
 afterAll(async () => {

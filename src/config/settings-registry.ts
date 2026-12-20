@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { CURRENCIES } from '../common/money.js';
 import { DEFAULT_PIPELINES, pipelineSchema, STAFF_TASK_TYPES, TASK_TYPES } from './pipelines.js';
-import { QUALITY_CHECK_DEFAULTS } from './subtitle-rules.js';
+import { CHECK_CODES, QUALITY_CHECK_DEFAULTS } from './subtitle-rules.js';
 
 /*
  * Every setting the API knows (settings.setting_key). GET /admin/settings lists these and
@@ -35,6 +35,11 @@ export interface SettingDefinition {
   alertSuperAdmins?: boolean;
   /** Pattern entries: the key is `${key}.<service_code>`. */
   perService?: boolean;
+  /**
+   * Values the schema accepts but this environment refuses (422 SETTING_NOT_ALLOWED): the
+   * reason, or null when allowed.
+   */
+  refuse?: (value: unknown, nodeEnv: string) => string | null;
 }
 
 const days = (max: number, min = 1) => z.number().int().min(min).max(max);
@@ -223,6 +228,31 @@ const DEFINITIONS: SettingDefinition[] = [
       'Allow submitting a project whose files are not virus-scanned yet (scan pending or failed). Default: on in development and test, off in production. Infected files are always refused.',
     schema: z.boolean(),
     default: null,
+    requiresReauth: true,
+  },
+  {
+    key: 'files.scan_mode',
+    group: 'files',
+    type: 'string',
+    description:
+      'How uploads are virus-scanned (scan-file job, right after the upload). "clamav": scanned by clamd (CLAMAV_HOST); without CLAMAV_HOST each scan ends in "failed" (scanner_not_configured). "off": not scanned, marked clean with scan_skipped true (development and test only; refused in production, where a stored "off" also counts as failed). Default: "off" in development and test, "clamav" in production.',
+    schema: z.enum(['off', 'clamav']),
+    default: null,
+    requiresReauth: true,
+    alertSuperAdmins: true,
+    refuse: (value, nodeEnv) =>
+      value === 'off' && nodeEnv === 'production'
+        ? 'Virus scanning cannot be turned off in production'
+        : null,
+  },
+  {
+    key: 'files.staff_access_while_scanning',
+    group: 'files',
+    type: 'boolean',
+    description:
+      'true (default): staff who may open a file can download or stream it while its scan is pending or failed (audited with the scan status). Clients and linguists only get clean files; infected files are never served.',
+    schema: z.boolean(),
+    default: true,
     requiresReauth: true,
   },
   {
@@ -451,6 +481,15 @@ const DEFINITIONS: SettingDefinition[] = [
       'Automatic review check: the smallest gap between two cues in milliseconds; touching cues (gap 0) are allowed (default 80)',
     schema: z.number().int().min(0).max(10_000),
     default: QUALITY_CHECK_DEFAULTS.min_gap_ms,
+  },
+  {
+    key: 'quality.checks.block_submit',
+    group: 'quality',
+    type: 'array',
+    description:
+      'Which automatic checks stop a linguist from submitting. false (default): none; every check is a warning, stored with the submission and shown to the reviewer. true: the checks that blocked before Prompt B7 (EMPTY_TEXT, TOO_MANY_LINES, LINE_TOO_LONG, READING_SPEED_TOO_HIGH, TOO_SHORT, TOO_LONG, OVERLAP, GAP_TOO_SMALL, BEYOND_MEDIA_END, UNCLEAR_WITHOUT_MARKER, MISSING_SPEAKER). Or a list of check codes: only those block.',
+    schema: z.union([z.boolean(), z.array(z.enum(CHECK_CODES)).max(CHECK_CODES.length)]),
+    default: false,
   },
   /* Per service --------------------------------------------------------------------- */
   {

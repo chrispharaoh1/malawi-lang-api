@@ -3,9 +3,9 @@ import { formatMoney, ZERO } from '../../../common/money.js';
 import type { AuthUser } from '../../../common/types.js';
 import type { Scope } from '../../../config/permissions.js';
 import {
-  scopedOfficerId,
   staffProjectWhere,
   staffRequestWhere,
+  staffTaskWhere,
 } from '../../../services/admin-scope.js';
 import { effectiveScope, scopeWhere } from '../../../services/permission.service.js';
 import { malawiDayStart } from '../requests/requests.service.js';
@@ -13,7 +13,7 @@ import { dashboardRepository as repo, FINISHED } from './dashboard.repository.js
 
 /*
  * Admin > Dashboard (API_Endpoints.md, Phase 1). Every number respects the caller's scope
- * (services/admin-scope.ts): an officer with scope own sees their own work only.
+ * (services/admin-scope.ts): staff without projects:view_all count only their assigned projects.
  * Days, weeks (Monday to Sunday) and months are Malawi time.
  */
 
@@ -206,12 +206,14 @@ export const dashboardService = {
     };
   },
 
-  /** Open requests per officer and open tasks per assignee (tasks:view scope). */
+  /**
+   * Open requests per officer and open tasks per assignee, counted over the projects the staff
+   * member can see (projects:view_all, or the projects assigned to them).
+   */
   async workload(user: AuthUser, scope: Scope) {
-    const officerId = scopedOfficerId(user, scope);
     const [requests, tasks] = await Promise.all([
-      repo.openRequestsPerOfficer(officerId ? { assigned_officer_id: officerId } : {}),
-      repo.openTasksPerAssignee(officerId ? { assignee_id: officerId } : {}),
+      repo.openRequestsPerOfficer(staffRequestWhere(user, scope)),
+      repo.openTasksPerAssignee(staffTaskWhere(user, scope)),
     ]);
     const ids = [...requests, ...tasks].flatMap((r) => (r.userId ? [r.userId] : []));
     const names = new Map(

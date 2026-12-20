@@ -16,6 +16,10 @@ export const subtitlesController = {
     res.json(await service.openForTask(requireUser(req), params(req).taskId, auditContext(req)));
   }) satisfies RequestHandler,
 
+  transcriptImport: (async (req, res) => {
+    res.json(await service.transcriptImport(requireUser(req), params(req).trackId));
+  }) satisfies RequestHandler,
+
   bulkSave: (async (req, res) => {
     res.json(
       await service.bulkSave(requireUser(req), params(req).trackId, req.body as BulkCuesBody),

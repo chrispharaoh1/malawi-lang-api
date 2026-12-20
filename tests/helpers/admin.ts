@@ -17,13 +17,30 @@ const api = request(app);
 
 type Caller = { auth: { Authorization: string } };
 
-/** A staff member with a custom role holding exactly these permissions. */
+/**
+ * A staff member with a custom role holding these permissions. With scope "all" the role also
+ * holds projects:view_all (Prompt B8: without it staff see only projects assigned to them), so
+ * "all" still means every project; any narrower scope leaves it out (assigned projects only:
+ * see assignOfficer).
+ */
 export async function staffWith(
   codes: readonly string[],
   scope: Scope = 'all',
 ): Promise<SignedInUser> {
-  const role = await createCustomRole(codes.map((code) => ({ code, scope })));
+  const all = scope === 'all' && !codes.includes('projects:view_all');
+  const role = await createCustomRole([
+    ...codes.map((code) => ({ code, scope })),
+    ...(all ? [{ code: 'projects:view_all', scope: 'all' as const }] : []),
+  ]);
   return createUserWithRoles([role.id]);
+}
+
+/** Makes a staff member one of the project's officers (project_officers), as an admin would. */
+export async function assignOfficer(projectId: string, userId: string): Promise<void> {
+  await prisma.project_officers.createMany({
+    data: [{ project_id: projectId, user_id: userId }],
+    skipDuplicates: true,
+  });
 }
 
 export const adminGet = (user: Caller, path: string) =>

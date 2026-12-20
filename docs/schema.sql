@@ -439,7 +439,20 @@ CREATE TABLE service_requests (
   client_notes text,
   estimated_by_system boolean NOT NULL DEFAULT true,
   created_at timestamptz NOT NULL DEFAULT now(),
-  updated_at timestamptz NOT NULL DEFAULT now()
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  -- The client's requested deadline is earlier than created_at + the turnaround (Prompt B8).
+  deadline_shorter_than_turnaround boolean NOT NULL DEFAULT false
+);
+
+-- Officers an admin made responsible for a project (many per project). Staff without
+-- projects:view_all see only these projects and projects where a task is assigned to them
+-- (Prompt B8).
+CREATE TABLE project_officers (
+  project_id uuid NOT NULL,
+  user_id uuid NOT NULL,
+  assigned_by uuid,
+  assigned_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (project_id, user_id)
 );
 
 -- One row per status change, for any entity with a lifecycle (project, request, task, ticket, quote, invoice, payment).
@@ -1657,6 +1670,7 @@ CREATE INDEX ix_users_user_type ON users (user_type);
 CREATE INDEX ix_users_status ON users (status);
 CREATE INDEX ix_permissions_module ON permissions (module);
 CREATE INDEX ix_user_roles_user_id ON user_roles (user_id);
+CREATE INDEX ix_project_officers_user_id ON project_officers (user_id);
 CREATE INDEX ix_organisations_name ON organisations (name);
 CREATE INDEX ix_organisation_members_organisation_id ON organisation_members (organisation_id);
 CREATE INDEX ix_organisation_members_user_id ON organisation_members (user_id);
@@ -1774,6 +1788,9 @@ ALTER TABLE role_permissions ADD CONSTRAINT fk_role_permissions_permission_id FO
 ALTER TABLE user_roles ADD CONSTRAINT fk_user_roles_user_id FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE;
 ALTER TABLE user_roles ADD CONSTRAINT fk_user_roles_role_id FOREIGN KEY (role_id) REFERENCES roles (id) ON DELETE RESTRICT;
 ALTER TABLE user_roles ADD CONSTRAINT fk_user_roles_assigned_by FOREIGN KEY (assigned_by) REFERENCES users (id) ON DELETE SET NULL;
+ALTER TABLE project_officers ADD CONSTRAINT fk_project_officers_project_id FOREIGN KEY (project_id) REFERENCES projects (id) ON DELETE CASCADE;
+ALTER TABLE project_officers ADD CONSTRAINT fk_project_officers_user_id FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE;
+ALTER TABLE project_officers ADD CONSTRAINT fk_project_officers_assigned_by FOREIGN KEY (assigned_by) REFERENCES users (id) ON DELETE SET NULL;
 ALTER TABLE organisations ADD CONSTRAINT fk_organisations_owner_user_id FOREIGN KEY (owner_user_id) REFERENCES users (id) ON DELETE SET NULL;
 ALTER TABLE organisations ADD CONSTRAINT fk_organisations_account_manager_id FOREIGN KEY (account_manager_id) REFERENCES users (id) ON DELETE SET NULL;
 ALTER TABLE organisation_members ADD CONSTRAINT fk_organisation_members_organisation_id FOREIGN KEY (organisation_id) REFERENCES organisations (id) ON DELETE CASCADE;
@@ -2139,7 +2156,8 @@ INSERT INTO permissions (code, module, action, is_sensitive) VALUES
   ('support:view', 'support', 'view', false),
   ('support:reply', 'support', 'reply', false),
   ('support:assign', 'support', 'assign', false),
-  ('files:download', 'files', 'download', false);
+  ('files:download', 'files', 'download', false),
+  ('projects:view_all', 'projects', 'view_all', false);
 
 INSERT INTO role_permissions (role_id, permission_id, scope)
 SELECT r.id, p.id, 'all' FROM roles r, permissions p WHERE r.slug = 'super_admin' AND p.code IN ('requests:view', 'requests:create', 'requests:edit', 'requests:assign', 'requests:change_status', 'requests:delete', 'quotes:view', 'quotes:create', 'quotes:send', 'quotes:approve', 'tasks:view', 'tasks:create', 'tasks:edit', 'tasks:assign', 'tasks:work', 'quality:view', 'quality:review', 'quality:approve', 'clients:view', 'clients:create', 'clients:edit', 'clients:delete', 'users:view', 'users:create', 'users:edit', 'users:suspend', 'users:delete', 'roles:view', 'roles:manage', 'finance:view', 'finance:confirm_payment', 'finance:refund', 'finance:payout', 'finance:export', 'pricing:view', 'pricing:edit', 'content:view', 'content:edit', 'content:publish', 'reports:view', 'reports:export', 'audit:view', 'settings:view', 'settings:edit', 'support:view', 'support:reply', 'support:assign', 'files:download');
@@ -2153,6 +2171,8 @@ INSERT INTO role_permissions (role_id, permission_id, scope)
 SELECT r.id, p.id, 'all' FROM roles r, permissions p WHERE r.slug = 'officer' AND p.code IN ('requests:view', 'requests:create', 'requests:edit', 'requests:assign', 'requests:change_status', 'requests:delete', 'tasks:view', 'tasks:create', 'tasks:edit', 'tasks:assign', 'tasks:work', 'support:view', 'support:reply', 'support:assign', 'quotes:view', 'quotes:create', 'quotes:send', 'clients:view', 'clients:create', 'clients:edit', 'finance:view', 'files:download', 'quality:view');
 INSERT INTO role_permissions (role_id, permission_id, scope)
 SELECT r.id, p.id, 'team' FROM roles r, permissions p WHERE r.slug = 'officer' AND p.code IN ('users:view', 'reports:view');
+INSERT INTO role_permissions (role_id, permission_id, scope)
+SELECT r.id, p.id, 'all' FROM roles r, permissions p WHERE r.slug IN ('super_admin', 'admin', 'moderator') AND p.code IN ('projects:view_all');
 INSERT INTO role_permissions (role_id, permission_id, scope)
 SELECT r.id, p.id, 'own' FROM roles r, permissions p WHERE r.slug = 'linguist' AND p.code IN ('requests:view', 'tasks:view', 'tasks:work', 'files:download', 'reports:view');
 INSERT INTO role_permissions (role_id, permission_id, scope)

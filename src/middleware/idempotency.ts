@@ -7,6 +7,9 @@ import { idempotencyService } from '../services/idempotency.service.js';
 /** 8 to 64 visible ASCII characters (a UUID is a good choice), as for payments. */
 const VALID_KEY = /^[\x21-\x7e]{8,64}$/;
 
+/** Marks the handlers optionalIdempotency() makes (read by the API reference generator). */
+export const OPTIONAL_IDEMPOTENCY = Symbol.for('malawi-lang-api.optionalIdempotency');
+
 /**
  * Optional Idempotency-Key support (services/idempotency.service.ts) for one endpoint.
  * `scope` names the endpoint (e.g. "POST /projects/{projectId}/submit"); path parameters and
@@ -14,7 +17,7 @@ const VALID_KEY = /^[\x21-\x7e]{8,64}$/;
  * authenticate and validate, so invalid requests never use a key.
  */
 export function optionalIdempotency(scope: string): RequestHandler {
-  return async (req, res, next) => {
+  const handler: RequestHandler = async (req, res, next) => {
     const key = req.get('Idempotency-Key');
     if (key === undefined) {
       next();
@@ -67,4 +70,6 @@ export function optionalIdempotency(scope: string): RequestHandler {
     });
     next();
   };
+  Object.defineProperty(handler, OPTIONAL_IDEMPOTENCY, { value: scope });
+  return handler;
 }

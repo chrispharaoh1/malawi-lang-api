@@ -1,11 +1,14 @@
-import { OVERLAP_TOLERANCE_MS } from '../config/transcripts.js';
+import { cueRules } from '../modules/work/subtitle-checks.js';
+import { overlaps } from '../modules/work/transcript-checks.js';
 import type { QualityCheckLimits } from './settings.service.js';
 
 /*
  * The automatic checks shown to reviewers next to submitted work (GET /admin/tasks/{id}/work).
  * Pure functions, no database. Limits come from the settings quality.checks.* (see
  * settingsService.qualityCheckLimits). Each check counts the lines that fail it and lists
- * their ids, so the review screen can jump to them.
+ * their ids, so the review screen can jump to them. Since Prompt B7 the counts come from the
+ * editor's own rules (cueRules for subtitles, overlaps for transcripts), so the reviewer and
+ * the linguist always see the same problems.
  */
 
 export interface CheckItem {
@@ -39,12 +42,12 @@ export interface ChecksSummary {
   lines_with_problems: number;
 }
 
-const lines = (text: string) =>
+const chars = (text: string) =>
   text
     .replace(/\r\n?/g, '\n')
     .split('\n')
-    .map((l) => l.trim());
-const chars = (text: string) => lines(text).join('').length;
+    .map((l) => l.trim())
+    .join('').length;
 
 /** Characters per second, two decimals (0 for a cue with no duration). */
 export function cps(item: CheckItem): number {
@@ -59,45 +62,54 @@ function collect(items: readonly CheckItem[], test: (item: CheckItem, i: number)
 }
 
 /**
- * Checks in time order. Transcripts get the empty and overlap checks (with the editor's
- * overlap tolerance); subtitles get every check, with a strict overlap.
+ * Checks in the given order. Transcripts get the empty and overlap checks (with the editor's
+ * overlap tolerance); subtitles get every check, from the editor's rules with a strict overlap.
  */
 export function reviewChecks(
   kind: 'transcript' | 'subtitles',
   items: readonly CheckItem[],
   limits: QualityCheckLimits,
 ): ChecksSummary {
-  const tolerance = kind === 'transcript' ? OVERLAP_TOLERANCE_MS : 0;
   const empty = collect(items, (item) => chars(item.text) === 0);
-  const overlaps = collect(
-    items,
-    (item, i) => i > 0 && item.start_ms < items[i - 1].end_ms - tolerance,
-  );
-  const subtitle = kind === 'subtitles';
-  const overMaxCps = subtitle ? collect(items, (item) => cps(item) > limits.max_cps) : null;
-  const longLines = subtitle
-    ? collect(
-        items,
-        (item) =>
-          lines(item.text).length > limits.max_lines_per_cue ||
-          lines(item.text).some((l) => l.length > limits.max_chars_per_line),
-      )
-    : null;
-  const smallGaps = subtitle
-    ? collect(items, (item, i) => {
-        if (i === 0) return false;
-        const gap = item.start_ms - items[i - 1].end_ms;
-        return gap > 0 && gap < limits.min_gap_ms;
-      })
-    : null;
+  let overlapping: CheckResult;
+  let overMaxCps: CheckResult | null = null;
+  let longLines: CheckResult | null = null;
+  let smallGaps: CheckResult | null = null;
+  if (kind === 'transcript') {
+    const found = new Set(
+      overlaps(
+        items.map((item, i) => ({
+          ...item,
+          seq: i + 1,
+          speaker_id: null,
+          is_unclear: false,
+        })),
+      ).map((issue) => issue.segment_id),
+    );
+    overlapping = collect(items, (item) => found.has(item.id));
+  } else {
+    const codes = items.map((item, i) =>
+      cueRules(
+        { ...item, seq: i + 1 },
+        i > 0 ? { ...items[i - 1], seq: i } : undefined,
+        limits,
+      ).map((r) => r.code),
+    );
+    const has = (...wanted: string[]) =>
+      collect(items, (_, i) => codes[i].some((code) => wanted.includes(code)));
+    overlapping = has('OVERLAP');
+    overMaxCps = has('READING_SPEED_TOO_HIGH');
+    longLines = has('LINE_TOO_LONG', 'TOO_MANY_LINES');
+    smallGaps = has('GAP_TOO_SMALL');
+  }
   const flagged = new Set(
-    [empty, overlaps, overMaxCps, longLines, smallGaps].flatMap((r) => r?.ids ?? []),
+    [empty, overlapping, overMaxCps, longLines, smallGaps].flatMap((r) => r?.ids ?? []),
   );
   return {
     limits,
     total: items.length,
     empty,
-    overlaps,
+    overlaps: overlapping,
     over_max_cps: overMaxCps,
     long_lines: longLines,
     small_gaps: smallGaps,

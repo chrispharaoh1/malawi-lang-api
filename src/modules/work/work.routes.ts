@@ -140,6 +140,11 @@ workRouter.post(
   st.check,
 );
 workRouter.get(
+  '/subtitle-tracks/:trackId/transcript-import',
+  validate({ params: trackIdParams }),
+  st.transcriptImport,
+);
+workRouter.get(
   '/subtitle-tracks/:trackId/export',
   validate({ params: trackIdParams, query: subtitleExportQuery }),
   st.export,

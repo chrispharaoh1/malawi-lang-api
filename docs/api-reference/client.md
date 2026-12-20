@@ -81,7 +81,7 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000001",
-  "email": "transcriber.demo@example.com",
+  "email": "admin.demo@example.com",
   "phone": null,
   "full_name": "Limbani Gondwe",
   "display_name": null,
@@ -94,8 +94,8 @@ Example (recorded, ids fake, personal data replaced):
   "two_factor_enabled": false,
   "marketing_opt_in": false,
   "avatar_file_id": null,
-  "last_login_at": "2026-12-19T09:44:48.354Z",
-  "created_at": "2026-12-19T09:44:48.108Z",
+  "last_login_at": "2026-12-20T10:06:17.725Z",
+  "created_at": "2026-12-20T10:06:17.487Z",
   "roles": [
     "client"
   ],
@@ -111,7 +111,7 @@ Example (recorded, ids fake, personal data replaced):
   ],
   "organisation": {
     "id": "00000000-0000-4000-8000-000000000002",
-    "name": "[DEMO] Lilongwe Media Ltd",
+    "name": "[DEMO] Blantyre Radio",
     "org_role": "member"
   },
   "unread_counts": {
@@ -209,7 +209,7 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000001",
-  "email": "officer.demo@example.com",
+  "email": "client.demo@example.com",
   "phone": "+26599*****67",
   "full_name": "Thokozani Phiri",
   "display_name": null,
@@ -222,8 +222,8 @@ Example (recorded, ids fake, personal data replaced):
   "two_factor_enabled": false,
   "marketing_opt_in": false,
   "avatar_file_id": null,
-  "last_login_at": "2026-12-19T09:47:36.992Z",
-  "created_at": "2026-12-19T09:47:36.993Z"
+  "last_login_at": "2026-12-20T10:07:32.046Z",
+  "created_at": "2026-12-20T10:07:32.051Z"
 }
 ```
 
@@ -300,7 +300,7 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000001",
-  "email": "admin.demo@example.com",
+  "email": "orgclient.demo@example.com",
   "phone": null,
   "full_name": "Takondwa Mbewe",
   "display_name": null,
@@ -313,8 +313,8 @@ Example (recorded, ids fake, personal data replaced):
   "two_factor_enabled": false,
   "marketing_opt_in": false,
   "avatar_file_id": "00000000-0000-4000-8000-000000000002",
-  "last_login_at": "2026-12-19T09:47:39.385Z",
-  "created_at": "2026-12-19T09:47:39.386Z"
+  "last_login_at": "2026-12-20T10:07:34.512Z",
+  "created_at": "2026-12-20T10:07:34.517Z"
 }
 ```
 
@@ -333,6 +333,7 @@ Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLO
 #### Side effects
 
 - Background job: `analyse-media`
+- Background job: `scan-file`
 - Storage: deletes a stored file
 - Storage: stores a file
 
@@ -602,7 +603,7 @@ Example (recorded, ids fake, personal data replaced):
       "document_id": null,
       "project_id": null,
       "withdraws": null,
-      "granted_at": "2026-12-19T09:47:39.954Z",
+      "granted_at": "2026-12-20T10:07:35.078Z",
       "withdrawn_at": null
     },
     {
@@ -613,7 +614,7 @@ Example (recorded, ids fake, personal data replaced):
       "document_id": null,
       "project_id": null,
       "withdraws": null,
-      "granted_at": "2026-12-19T09:47:39.952Z",
+      "granted_at": "2026-12-20T10:07:35.076Z",
       "withdrawn_at": null
     }
   ]
@@ -702,7 +703,7 @@ Example (recorded, ids fake, personal data replaced):
   "document_id": null,
   "project_id": null,
   "withdraws": null,
-  "granted_at": "2026-12-19T09:47:40.014Z",
+  "granted_at": "2026-12-20T10:07:35.130Z",
   "withdrawn_at": null
 }
 ```
@@ -780,8 +781,8 @@ Example (recorded, ids fake, personal data replaced):
   "document_id": null,
   "project_id": null,
   "withdraws": "00000000-0000-4000-8000-000000000002",
-  "granted_at": "2026-12-19T09:47:40.043Z",
-  "withdrawn_at": "2026-12-19T09:47:40.041Z"
+  "granted_at": "2026-12-20T10:07:35.151Z",
+  "withdrawn_at": "2026-12-20T10:07:35.145Z"
 }
 ```
 
@@ -992,7 +993,7 @@ Example (recorded, ids fake, personal data replaced):
   "active_projects": [
     {
       "id": "00000000-0000-4000-8000-000000000001",
-      "reference": "PRJ-0482",
+      "reference": "PRJ-0379",
       "title": "Radio interviews",
       "status": "quote_sent",
       "status_label": "Quote sent",
@@ -1000,12 +1001,12 @@ Example (recorded, ids fake, personal data replaced):
       "currency": "MWK",
       "total_amount": "0.00",
       "deadline_at": null,
-      "created_at": "2026-12-19T09:48:35.041Z",
-      "updated_at": "2026-12-19T09:48:35.047Z"
+      "created_at": "2026-12-20T10:08:52.105Z",
+      "updated_at": "2026-12-20T10:08:52.112Z"
     },
     {
       "id": "00000000-0000-4000-8000-000000000002",
-      "reference": "PRJ-0479",
+      "reference": "PRJ-0376",
       "title": "Radio interviews",
       "status": "in_progress",
       "status_label": "In progress",
@@ -1013,14 +1014,14 @@ Example (recorded, ids fake, personal data replaced):
       "currency": "MWK",
       "total_amount": "0.00",
       "deadline_at": null,
-      "created_at": "2026-12-19T09:48:34.975Z",
-      "updated_at": "2026-12-19T09:48:34.981Z"
+      "created_at": "2026-12-20T10:08:52.018Z",
+      "updated_at": "2026-12-20T10:08:52.038Z"
     }
   ],
   "recent_projects": [
     {
       "id": "00000000-0000-4000-8000-000000000001",
-      "reference": "PRJ-0482",
+      "reference": "PRJ-0379",
       "title": "Radio interviews",
       "status": "quote_sent",
       "status_label": "Quote sent",
@@ -1028,12 +1029,12 @@ Example (recorded, ids fake, personal data replaced):
       "currency": "MWK",
       "total_amount": "0.00",
       "deadline_at": null,
-      "created_at": "2026-12-19T09:48:35.041Z",
-      "updated_at": "2026-12-19T09:48:35.047Z"
+      "created_at": "2026-12-20T10:08:52.105Z",
+      "updated_at": "2026-12-20T10:08:52.112Z"
     },
     {
       "id": "00000000-0000-4000-8000-000000000003",
-      "reference": "PRJ-0481",
+      "reference": "PRJ-0378",
       "title": "Radio interviews",
       "status": "cancelled",
       "status_label": "Cancelled",
@@ -1041,23 +1042,23 @@ Example (recorded, ids fake, personal data replaced):
       "currency": "MWK",
       "total_amount": "0.00",
       "deadline_at": null,
-      "created_at": "2026-12-19T09:48:35.023Z",
-      "updated_at": "2026-12-19T09:48:35.028Z"
+      "created_at": "2026-12-20T10:08:52.082Z",
+      "updated_at": "2026-12-20T10:08:52.089Z"
     }
   ],
   "attention": {
     "quotes_awaiting_decision": [
       {
         "id": "00000000-0000-4000-8000-000000000004",
-        "reference": "QUO-0238",
+        "reference": "QUO-0139",
         "version": 1,
         "currency": "MWK",
         "total": "5000.00",
         "valid_until": null,
-        "sent_at": "2026-12-19T09:48:35.080Z",
+        "sent_at": "2026-12-20T10:08:52.148Z",
         "project": {
           "id": "00000000-0000-4000-8000-000000000001",
-          "reference": "PRJ-0482",
+          "reference": "PRJ-0379",
           "title": "Radio interviews"
         }
       }
@@ -1065,7 +1066,7 @@ Example (recorded, ids fake, personal data replaced):
     "unpaid_invoices": [
       {
         "id": "00000000-0000-4000-8000-000000000005",
-        "reference": "INV-0134",
+        "reference": "INV-0082",
         "status": "issued",
         "currency": "MWK",
         "total": "3000.00",
@@ -1074,7 +1075,7 @@ Example (recorded, ids fake, personal data replaced):
         "due_at": null,
         "project": {
           "id": "00000000-0000-4000-8000-000000000002",
-          "reference": "PRJ-0479",
+          "reference": "PRJ-0376",
           "title": "Radio interviews"
         }
       }
@@ -1085,7 +1086,7 @@ Example (recorded, ids fake, personal data replaced):
         "id": "00000000-0000-4000-8000-000000000006",
         "version": 1,
         "format": "docx",
-        "delivered_at": "2026-12-19T09:48:35.112Z",
+        "delivered_at": "2026-12-20T10:08:52.181Z",
         "auto_complete_at": null,
         "service_request": {
           "id": "00000000-0000-4000-8000-000000000007",
@@ -1200,7 +1201,7 @@ Example (recorded, ids fake, personal data replaced):
   "results": [
     {
       "id": "00000000-0000-4000-8000-000000000001",
-      "reference": "PRJ-0281",
+      "reference": "PRJ-0292",
       "title": "Radio interviews",
       "description": null,
       "purpose": null,
@@ -1215,12 +1216,12 @@ Example (recorded, ids fake, personal data replaced):
       "total_amount": "1000.00",
       "organisation_id": null,
       "is_owner": true,
-      "submitted_at": "2026-12-19T09:44:21.782Z",
+      "submitted_at": "2026-12-20T10:06:45.396Z",
       "completed_at": null,
       "cancelled_at": null,
       "cancel_reason": null,
-      "created_at": "2026-12-19T09:44:21.672Z",
-      "updated_at": "2026-12-19T09:44:21.898Z",
+      "created_at": "2026-12-20T10:06:45.291Z",
+      "updated_at": "2026-12-20T10:06:45.672Z",
       "services": [
         {
           "code": "transcription",
@@ -1235,7 +1236,7 @@ Example (recorded, ids fake, personal data replaced):
     },
     {
       "id": "00000000-0000-4000-8000-000000000002",
-      "reference": "PRJ-0280",
+      "reference": "PRJ-0291",
       "title": "Radio interviews",
       "description": null,
       "purpose": null,
@@ -1250,12 +1251,12 @@ Example (recorded, ids fake, personal data replaced):
       "total_amount": "1000.00",
       "organisation_id": null,
       "is_owner": true,
-      "submitted_at": "2026-12-19T09:44:21.411Z",
+      "submitted_at": "2026-12-20T10:06:45.151Z",
       "completed_at": null,
       "cancelled_at": null,
       "cancel_reason": null,
-      "created_at": "2026-12-19T09:44:21.279Z",
-      "updated_at": "2026-12-19T09:44:21.572Z",
+      "created_at": "2026-12-20T10:06:45.034Z",
+      "updated_at": "2026-12-20T10:06:45.218Z",
       "services": [
         {
           "code": "transcription",
@@ -1310,6 +1311,7 @@ Headers:
 | Header | Required | Value |
 | --- | --- | --- |
 | Authorization | yes | Bearer <access token> |
+| Idempotency-Key | no | Optional. 8 to 64 characters, a new value (e.g. a UUID) per action; repeat it when retrying after a lost answer to get the first result instead of a second action |
 
 Body (JSON):
 
@@ -1330,7 +1332,7 @@ Example (recorded):
   "title": "Radio interviews",
   "description": "Ten interviews",
   "purpose": "media",
-  "deadline_at": "2026-12-26T09:45:37.107Z",
+  "deadline_at": "2026-12-27T10:06:35.476Z",
   "is_confidential": true,
   "contact_preference": "whatsapp",
   "currency": "USD"
@@ -1373,14 +1375,14 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000001",
-  "reference": "PRJ-0359",
+  "reference": "PRJ-0273",
   "title": "Radio interviews",
   "description": "Ten interviews",
   "purpose": "media",
   "status": "draft",
   "status_label": "Draft",
   "progress": 0,
-  "deadline_at": "2026-12-26T09:45:37.107Z",
+  "deadline_at": "2026-12-27T10:06:35.476Z",
   "is_confidential": true,
   "contact_preference": "whatsapp",
   "source": "web",
@@ -1392,8 +1394,8 @@ Example (recorded, ids fake, personal data replaced):
   "completed_at": null,
   "cancelled_at": null,
   "cancel_reason": null,
-  "created_at": "2026-12-19T09:45:37.274Z",
-  "updated_at": "2026-12-19T09:45:37.274Z"
+  "created_at": "2026-12-20T10:06:35.611Z",
+  "updated_at": "2026-12-20T10:06:35.611Z"
 }
 ```
 
@@ -1406,6 +1408,7 @@ Example (recorded, ids fake, personal data replaced):
 | 401 | `TOKEN_EXPIRED` | The access token has expired: refresh it | middleware |
 | 401 | `UNAUTHORIZED` | Authentication is required | seen in tests |
 | 403 | `CLIENT_ONLY` | This is only available to client accounts | seen in tests |
+| 409 | `IDEMPOTENCY_REQUEST_IN_PROGRESS` | A request with the same key is still running: retry shortly | middleware |
 | 422 | `IDEMPOTENCY_KEY_REUSED` | This Idempotency-Key was already used for a different request; use a new key | seen in tests |
 
 Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLOAD_TOO_LARGE or 400 JSON_TOO_DEEP for a bad JSON body. See [README](README.md#errors).
@@ -1511,7 +1514,9 @@ Fields (inferred from recorded responses):
 | `service_requests[].unit_price` | string | no | always |  |
 | `service_requests[].line_total` | string (decimal) | no | always |  |
 | `service_requests[].currency` | string | no | always | seen: MWK |
-| `service_requests[].due_at` | null (only null seen) | yes | always |  |
+| `service_requests[].due_at` | string (date-time) | no | always |  |
+| `service_requests[].standard_due_at` | string (date-time) | no | always |  |
+| `service_requests[].deadline_shorter_than_turnaround` | boolean | no | always |  |
 | `service_requests[].client_notes` | null (only null seen) | yes | always |  |
 | `service_requests[].estimated_by_system` | boolean | no | always |  |
 | `service_requests[].created_at` | string (date-time) | no | always |  |
@@ -1535,7 +1540,7 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000001",
-  "reference": "PRJ-0375",
+  "reference": "PRJ-0289",
   "title": "Radio interviews",
   "description": null,
   "purpose": null,
@@ -1550,12 +1555,12 @@ Example (recorded, ids fake, personal data replaced):
   "total_amount": "1000.00",
   "organisation_id": null,
   "is_owner": true,
-  "submitted_at": "2026-12-19T09:45:43.068Z",
+  "submitted_at": "2026-12-20T10:06:40.323Z",
   "completed_at": null,
   "cancelled_at": null,
   "cancel_reason": null,
-  "created_at": "2026-12-19T09:45:42.949Z",
-  "updated_at": "2026-12-19T09:45:43.124Z",
+  "created_at": "2026-12-20T10:06:40.222Z",
+  "updated_at": "2026-12-20T10:06:40.364Z",
   "services": [
     {
       "code": "transcription",
@@ -1570,7 +1575,7 @@ Example (recorded, ids fake, personal data replaced):
   "service_requests": [
     {
       "id": "00000000-0000-4000-8000-000000000002",
-      "reference": "REQ-0376",
+      "reference": "REQ-0288",
       "project_id": "00000000-0000-4000-8000-000000000001",
       "status": "submitted",
       "status_label": "Submitted",
@@ -1606,19 +1611,21 @@ Example (recorded, ids fake, personal data replaced):
       "unit_price": "100",
       "line_total": "1000.00",
       "currency": "MWK",
-      "due_at": null,
+      "due_at": "2026-12-23T10:06:40.255Z",
+      "standard_due_at": "2026-12-23T10:06:40.255Z",
+      "deadline_shorter_than_turnaround": false,
       "client_notes": null,
       "estimated_by_system": true,
-      "created_at": "2026-12-19T09:45:42.997Z",
-      "updated_at": "2026-12-19T09:45:43.037Z"
+      "created_at": "2026-12-20T10:06:40.255Z",
+      "updated_at": "2026-12-20T10:06:40.291Z"
     }
   ],
   "timeline": [
     {
-      "id": "2995",
+      "id": "1853",
       "entity_type": "project",
       "entity_id": "00000000-0000-4000-8000-000000000001",
-      "reference": "PRJ-0375",
+      "reference": "PRJ-0289",
       "label": "Project: On hold",
       "from_status": "under_review",
       "from_label": "Under review",
@@ -1626,13 +1633,13 @@ Example (recorded, ids fake, personal data replaced):
       "to_label": "On hold",
       "reason": null,
       "changed_by": "system",
-      "changed_at": "2026-12-19T09:45:43.145Z"
+      "changed_at": "2026-12-20T10:06:40.384Z"
     },
     {
-      "id": "2994",
+      "id": "1852",
       "entity_type": "project",
       "entity_id": "00000000-0000-4000-8000-000000000001",
-      "reference": "PRJ-0375",
+      "reference": "PRJ-0289",
       "label": "Project: Under review",
       "from_status": "submitted",
       "from_label": "Submitted",
@@ -1640,7 +1647,7 @@ Example (recorded, ids fake, personal data replaced):
       "to_label": "Under review",
       "reason": null,
       "changed_by": "system",
-      "changed_at": "2026-12-19T09:45:43.133Z"
+      "changed_at": "2026-12-20T10:06:40.373Z"
     }
   ]
 }
@@ -1671,7 +1678,7 @@ Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLO
 <a id="patch-projects-projectid"></a>
 ### PATCH /projects/{projectId}
 
-**Purpose:** Update title, description, purpose, deadline, confidentiality (Limited fields after submit)
+**Purpose:** Update title, description, purpose, deadline, confidentiality (Limited fields after submit) (A new deadline_at becomes the due_at of every request of the draft)
 
 **Who can call it:** Client account. Access: `Client`. Scope: Own records, or the organisation's records for organisation members.
 
@@ -1713,7 +1720,7 @@ Example (recorded):
   "purpose": "research",
   "is_confidential": true,
   "currency": "USD",
-  "deadline_at": "2026-12-26T09:45:39.178Z"
+  "deadline_at": "2026-12-27T10:06:37.155Z"
 }
 ```
 
@@ -1739,7 +1746,7 @@ Fields (inferred from recorded responses):
 | `source` | string | no | always | seen: web |
 | `currency` | string | no | always | seen: MWK, USD |
 | `total_amount` | string (decimal) | no | always |  |
-| `organisation_id` | string (uuid) | no | always |  |
+| `organisation_id` | string (uuid) | yes | always |  |
 | `is_owner` | boolean | no | always |  |
 | `submitted_at` | string (date-time) | yes | always |  |
 | `completed_at` | null (only null seen) | yes | always |  |
@@ -1753,14 +1760,14 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000001",
-  "reference": "PRJ-0362",
+  "reference": "PRJ-0276",
   "title": "New title",
   "description": null,
   "purpose": "research",
   "status": "draft",
   "status_label": "Draft",
   "progress": 0,
-  "deadline_at": "2026-12-26T09:45:39.178Z",
+  "deadline_at": "2026-12-27T10:06:37.155Z",
   "is_confidential": true,
   "contact_preference": "email",
   "source": "web",
@@ -1772,8 +1779,8 @@ Example (recorded, ids fake, personal data replaced):
   "completed_at": null,
   "cancelled_at": null,
   "cancel_reason": null,
-  "created_at": "2026-12-19T09:45:39.098Z",
-  "updated_at": "2026-12-19T09:45:39.198Z"
+  "created_at": "2026-12-20T10:06:37.084Z",
+  "updated_at": "2026-12-20T10:06:37.173Z"
 }
 ```
 
@@ -1856,7 +1863,7 @@ Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLO
 <a id="post-projects-projectid-submit"></a>
 ### POST /projects/{projectId}/submit
 
-**Purpose:** Submit the project for review (Validates files, services and terms) (422 FILES_PENDING_SCAN while a file is not virus-scanned yet, unless files.allow_unscanned_submit allows it; optional Idempotency-Key header)
+**Purpose:** Submit the project for review (Validates files, services and terms) (422 FILES_PENDING_SCAN while a file's scan is pending or failed, unless files.allow_unscanned_submit allows it (default: allowed in development and test, refused in production); infected files are always refused. With files.scan_mode off (development) files are clean seconds after upload, so the setting rarely matters there; optional Idempotency-Key header)
 
 **Who can call it:** Client account. Access: `Client`. Scope: Own records, or the organisation's records for organisation members.
 
@@ -1871,6 +1878,7 @@ Headers:
 | Header | Required | Value |
 | --- | --- | --- |
 | Authorization | yes | Bearer <access token> |
+| Idempotency-Key | no | Optional. 8 to 64 characters, a new value (e.g. a UUID) per action; repeat it when retrying after a lost answer to get the first result instead of a second action |
 
 Path parameters:
 
@@ -1960,7 +1968,9 @@ Fields (inferred from recorded responses):
 | `service_requests[].unit_price` | string | no | always |  |
 | `service_requests[].line_total` | string (decimal) | no | always |  |
 | `service_requests[].currency` | string | no | always | seen: MWK, USD |
-| `service_requests[].due_at` | null (only null seen) | yes | always |  |
+| `service_requests[].due_at` | string (date-time) | no | always |  |
+| `service_requests[].standard_due_at` | string (date-time) | no | always |  |
+| `service_requests[].deadline_shorter_than_turnaround` | boolean | no | always |  |
 | `service_requests[].client_notes` | null (only null seen) | yes | always |  |
 | `service_requests[].estimated_by_system` | boolean | no | always |  |
 | `service_requests[].created_at` | string (date-time) | no | always |  |
@@ -1984,7 +1994,7 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000001",
-  "reference": "PRJ-0209",
+  "reference": "PRJ-0057",
   "title": "Radio interviews",
   "description": null,
   "purpose": null,
@@ -1999,12 +2009,12 @@ Example (recorded, ids fake, personal data replaced):
   "total_amount": "2000.00",
   "organisation_id": "00000000-0000-4000-8000-000000000002",
   "is_owner": true,
-  "submitted_at": "2026-12-19T09:43:12.388Z",
+  "submitted_at": "2026-12-20T10:03:00.228Z",
   "completed_at": null,
   "cancelled_at": null,
   "cancel_reason": null,
-  "created_at": "2026-12-19T09:43:12.245Z",
-  "updated_at": "2026-12-19T09:43:12.360Z",
+  "created_at": "2026-12-20T10:03:00.060Z",
+  "updated_at": "2026-12-20T10:03:00.188Z",
   "services": [
     {
       "code": "transcription",
@@ -2019,7 +2029,7 @@ Example (recorded, ids fake, personal data replaced):
   "service_requests": [
     {
       "id": "00000000-0000-4000-8000-000000000003",
-      "reference": "REQ-0212",
+      "reference": "REQ-0053",
       "project_id": "00000000-0000-4000-8000-000000000001",
       "status": "submitted",
       "status_label": "Submitted",
@@ -2055,15 +2065,17 @@ Example (recorded, ids fake, personal data replaced):
       "unit_price": "100",
       "line_total": "1000.00",
       "currency": "MWK",
-      "due_at": null,
+      "due_at": "2026-12-23T10:03:00.093Z",
+      "standard_due_at": "2026-12-23T10:03:00.093Z",
+      "deadline_shorter_than_turnaround": false,
       "client_notes": null,
       "estimated_by_system": true,
-      "created_at": "2026-12-19T09:43:12.293Z",
-      "updated_at": "2026-12-19T09:43:12.360Z"
+      "created_at": "2026-12-20T10:03:00.093Z",
+      "updated_at": "2026-12-20T10:03:00.188Z"
     },
     {
       "id": "00000000-0000-4000-8000-000000000005",
-      "reference": "REQ-0213",
+      "reference": "REQ-0054",
       "project_id": "00000000-0000-4000-8000-000000000001",
       "status": "submitted",
       "status_label": "Submitted",
@@ -2099,9 +2111,7 @@ Example (recorded, ids fake, personal data replaced):
       "unit_price": "100",
       "line_total": "1000.00",
       "currency": "MWK",
-      "due_at": null,
-      "client_notes": null,
-      "estimated_by_system": true,
+      "due_at": "2026-12-23T10:03:00.141Z",
   … (shortened)
 ```
 
@@ -2109,6 +2119,7 @@ Example (recorded, ids fake, personal data replaced):
 
 | Status | Code | When | Source |
 | --- | --- | --- | --- |
+| 400 | `IDEMPOTENCY_KEY_INVALID` | The Idempotency-Key header is not 8 to 64 characters | middleware |
 | 400 | `VALIDATION_ERROR` | The request is not valid | seen in tests |
 | 401 | `TOKEN_EXPIRED` | The access token has expired: refresh it | middleware |
 | 401 | `UNAUTHORIZED` | Authentication is required | seen in tests |
@@ -2116,9 +2127,11 @@ Example (recorded, ids fake, personal data replaced):
 | 403 | `EMAIL_NOT_VERIFIED` | Verify your email address before submitting a project | seen in tests |
 | 403 | `PROJECT_OWNER_ONLY` | Only the person who created this project can change it | seen in tests |
 | 404 | `NOT_FOUND` | The record does not exist or is not visible to this user | middleware |
+| 409 | `IDEMPOTENCY_REQUEST_IN_PROGRESS` | A request with the same key is still running: retry shortly | middleware |
 | 409 | `INVALID_STATUS_TRANSITION` | Cannot change status from "submitted" to "submitted" | seen in tests |
 | 422 | `FILES_NOT_READY` | Some files have not finished uploading or failed the virus check | seen in tests |
 | 422 | `FILES_PENDING_SCAN` | Some files are still being checked for viruses. Please try again in a few minutes. | seen in tests |
+| 422 | `IDEMPOTENCY_KEY_REUSED` | The key was used for a different request | middleware |
 | 422 | `PROJECT_HAS_NO_REQUESTS` | Add at least one service before submitting | seen in tests |
 
 Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLOAD_TOO_LARGE or 400 JSON_TOO_DEEP for a bad JSON body. See [README](README.md#errors).
@@ -2237,7 +2250,9 @@ Fields (inferred from recorded responses):
 | `service_requests[].unit_price` | string | no | always |  |
 | `service_requests[].line_total` | string (decimal) | no | always |  |
 | `service_requests[].currency` | string | no | always | seen: MWK |
-| `service_requests[].due_at` | null (only null seen) | yes | always |  |
+| `service_requests[].due_at` | string (date-time) | no | always |  |
+| `service_requests[].standard_due_at` | string (date-time) | no | always |  |
+| `service_requests[].deadline_shorter_than_turnaround` | boolean | no | always |  |
 | `service_requests[].client_notes` | null (only null seen) | yes | always |  |
 | `service_requests[].estimated_by_system` | boolean | no | always |  |
 | `service_requests[].created_at` | string (date-time) | no | always |  |
@@ -2261,7 +2276,7 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000001",
-  "reference": "PRJ-0373",
+  "reference": "PRJ-0287",
   "title": "Radio interviews",
   "description": null,
   "purpose": null,
@@ -2276,19 +2291,19 @@ Example (recorded, ids fake, personal data replaced):
   "total_amount": "1000.00",
   "organisation_id": null,
   "is_owner": true,
-  "submitted_at": "2026-12-19T09:45:42.176Z",
+  "submitted_at": "2026-12-20T10:06:39.608Z",
   "completed_at": null,
-  "cancelled_at": "2026-12-19T09:45:42.247Z",
+  "cancelled_at": "2026-12-20T10:06:39.659Z",
   "cancel_reason": "Changed plans",
-  "created_at": "2026-12-19T09:45:42.045Z",
-  "updated_at": "2026-12-19T09:45:42.247Z",
+  "created_at": "2026-12-20T10:06:39.520Z",
+  "updated_at": "2026-12-20T10:06:39.660Z",
   "services": [],
   "unread_message_count": 0,
   "allowed_actions": [],
   "service_requests": [
     {
       "id": "00000000-0000-4000-8000-000000000002",
-      "reference": "REQ-0374",
+      "reference": "REQ-0286",
       "project_id": "00000000-0000-4000-8000-000000000001",
       "status": "cancelled",
       "status_label": "Cancelled",
@@ -2324,19 +2339,21 @@ Example (recorded, ids fake, personal data replaced):
       "unit_price": "100",
       "line_total": "1000.00",
       "currency": "MWK",
-      "due_at": null,
+      "due_at": "2026-12-23T10:06:39.556Z",
+      "standard_due_at": "2026-12-23T10:06:39.556Z",
+      "deadline_shorter_than_turnaround": false,
       "client_notes": null,
       "estimated_by_system": true,
-      "created_at": "2026-12-19T09:45:42.096Z",
-      "updated_at": "2026-12-19T09:45:42.247Z"
+      "created_at": "2026-12-20T10:06:39.556Z",
+      "updated_at": "2026-12-20T10:06:39.660Z"
     }
   ],
   "timeline": [
     {
-      "id": "2992",
+      "id": "1850",
       "entity_type": "service_request",
       "entity_id": "00000000-0000-4000-8000-000000000002",
-      "reference": "REQ-0374",
+      "reference": "REQ-0286",
       "label": "Service request: Cancelled",
       "from_status": "submitted",
       "from_label": "Submitted",
@@ -2344,13 +2361,13 @@ Example (recorded, ids fake, personal data replaced):
       "to_label": "Cancelled",
       "reason": "Changed plans",
       "changed_by": "you",
-      "changed_at": "2026-12-19T09:45:42.267Z"
+      "changed_at": "2026-12-20T10:06:39.687Z"
     },
     {
-      "id": "2991",
+      "id": "1849",
       "entity_type": "project",
       "entity_id": "00000000-0000-4000-8000-000000000001",
-      "reference": "PRJ-0373",
+      "reference": "PRJ-0287",
       "label": "Project: Cancelled",
       "from_status": "submitted",
       "from_label": "Submitted",
@@ -2358,7 +2375,7 @@ Example (recorded, ids fake, personal data replaced):
       "to_label": "Cancelled",
       "reason": "Changed plans",
       "changed_by": "you",
-      "changed_at": "2026-12-19T09:45:42.252Z"
+      "changed_at": "2026-12-20T10:06:39.669Z"
     }
   ]
 }
@@ -2455,10 +2472,10 @@ Example (recorded, ids fake, personal data replaced):
 {
   "results": [
     {
-      "id": "2992",
+      "id": "1850",
       "entity_type": "service_request",
       "entity_id": "00000000-0000-4000-8000-000000000001",
-      "reference": "REQ-0374",
+      "reference": "REQ-0286",
       "label": "Service request: Cancelled",
       "from_status": "submitted",
       "from_label": "Submitted",
@@ -2466,13 +2483,13 @@ Example (recorded, ids fake, personal data replaced):
       "to_label": "Cancelled",
       "reason": "Changed plans",
       "changed_by": "you",
-      "changed_at": "2026-12-19T09:45:42.267Z"
+      "changed_at": "2026-12-20T10:06:39.687Z"
     },
     {
-      "id": "2991",
+      "id": "1849",
       "entity_type": "project",
       "entity_id": "00000000-0000-4000-8000-000000000002",
-      "reference": "PRJ-0373",
+      "reference": "PRJ-0287",
       "label": "Project: Cancelled",
       "from_status": "submitted",
       "from_label": "Submitted",
@@ -2480,7 +2497,7 @@ Example (recorded, ids fake, personal data replaced):
       "to_label": "Cancelled",
       "reason": "Changed plans",
       "changed_by": "you",
-      "changed_at": "2026-12-19T09:45:42.252Z"
+      "changed_at": "2026-12-20T10:06:39.669Z"
     }
   ]
 }
@@ -2558,7 +2575,7 @@ Fields (inferred from recorded responses):
 | `payment.due_at` | null (only null seen) | yes | sometimes |  |
 | `payment.paid_at` | null (only null seen) | yes | sometimes |  |
 | `deadline_at` | null (only null seen) | yes | always |  |
-| `due_at` | null (only null seen) | yes | always |  |
+| `due_at` | string (date-time) | no | always |  |
 | `assigned_officer` | object | yes | always |  |
 | `assigned_officer.name` | string | no | always |  |
 
@@ -2567,7 +2584,7 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "project_id": "00000000-0000-4000-8000-000000000001",
-  "reference": "PRJ-0374",
+  "reference": "PRJ-0288",
   "status": "draft",
   "status_label": "Draft",
   "price": {
@@ -2577,7 +2594,7 @@ Example (recorded, ids fake, personal data replaced):
   "payment": {
     "state": "partially_paid",
     "invoice_id": "00000000-0000-4000-8000-000000000002",
-    "invoice_reference": "INV-0123",
+    "invoice_reference": "INV-0075",
     "currency": "MWK",
     "total": "1000.00",
     "amount_paid": "400.00",
@@ -2586,7 +2603,7 @@ Example (recorded, ids fake, personal data replaced):
     "paid_at": null
   },
   "deadline_at": null,
-  "due_at": null,
+  "due_at": "2026-12-23T10:06:39.803Z",
   "assigned_officer": {
     "name": "Mphatso Chirwa"
   }
@@ -2922,7 +2939,7 @@ Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLO
 <a id="post-uploads-uploadid-complete"></a>
 ### POST /uploads/{uploadId}/complete
 
-**Purpose:** Finish the upload and start scanning and analysis
+**Purpose:** Finish the upload and start scanning and analysis (The scan-file job runs within seconds on its own queue and always ends in clean, infected or failed; see files.scan_mode)
 
 **Who can call it:** Any signed-in user (client, staff or linguist). Access: `Any user`. Scope: The signed-in user.
 
@@ -2983,6 +3000,9 @@ Fields (inferred from recorded responses):
 | `duration_seconds` | null (only null seen) | yes | always |  |
 | `upload_status` | string | no | always | seen: complete |
 | `scan_status` | string | no | always | seen: pending |
+| `scanned_at` | null (only null seen) | yes | always |  |
+| `scan_error` | null (only null seen) | yes | always |  |
+| `scan_skipped` | boolean | no | always |  |
 | `quality_notes` | array | no | always |  |
 | `created_at` | string (date-time) | no | always |  |
 | `updated_at` | string (date-time) | no | always |  |
@@ -3000,9 +3020,12 @@ Example (recorded, ids fake, personal data replaced):
   "duration_seconds": null,
   "upload_status": "complete",
   "scan_status": "pending",
+  "scanned_at": null,
+  "scan_error": null,
+  "scan_skipped": false,
   "quality_notes": [],
-  "created_at": "2026-12-19T09:45:19.097Z",
-  "updated_at": "2026-12-19T09:45:19.153Z"
+  "created_at": "2026-12-20T10:05:38.840Z",
+  "updated_at": "2026-12-20T10:05:38.906Z"
 }
 ```
 
@@ -3023,6 +3046,7 @@ Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLO
 #### Side effects
 
 - Background job: `analyse-media`
+- Background job: `scan-file`
 - Storage: completes a multipart upload
 
 #### UI notes
@@ -3151,6 +3175,9 @@ Fields (inferred from recorded responses):
 | `results[].duration_seconds` | null (only null seen) | yes | always |  |
 | `results[].upload_status` | string | no | always | seen: complete |
 | `results[].scan_status` | string | no | always | seen: clean, pending |
+| `results[].scanned_at` | null (only null seen) | yes | always |  |
+| `results[].scan_error` | null (only null seen) | yes | always |  |
+| `results[].scan_skipped` | boolean | no | always |  |
 | `results[].quality_notes` | array | no | always |  |
 | `results[].created_at` | string (date-time) | no | always |  |
 | `results[].updated_at` | string (date-time) | no | always |  |
@@ -3173,9 +3200,12 @@ Example (recorded, ids fake, personal data replaced):
       "duration_seconds": null,
       "upload_status": "complete",
       "scan_status": "pending",
+      "scanned_at": null,
+      "scan_error": null,
+      "scan_skipped": false,
       "quality_notes": [],
-      "created_at": "2026-12-19T09:48:21.338Z",
-      "updated_at": "2026-12-19T09:48:21.359Z"
+      "created_at": "2026-12-20T10:08:37.866Z",
+      "updated_at": "2026-12-20T10:08:37.886Z"
     },
     {
       "id": "00000000-0000-4000-8000-000000000003",
@@ -3186,10 +3216,13 @@ Example (recorded, ids fake, personal data replaced):
       "size_bytes": 17,
       "duration_seconds": null,
       "upload_status": "complete",
-      "scan_status": "pending",
+      "scan_status": "clean",
+      "scanned_at": null,
+      "scan_error": null,
+      "scan_skipped": false,
       "quality_notes": [],
-      "created_at": "2026-12-19T09:48:20.256Z",
-      "updated_at": "2026-12-19T09:48:20.256Z"
+      "created_at": "2026-12-20T10:08:36.418Z",
+      "updated_at": "2026-12-20T10:08:36.418Z"
     }
   ]
 }
@@ -3220,7 +3253,7 @@ Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLO
 <a id="get-files-fileid"></a>
 ### GET /files/{fileId}
 
-**Purpose:** File details including duration and quality notes
+**Purpose:** File details including duration and quality notes (Virus scan: scan_status pending, clean, infected or failed; scanned_at; scan_error when failed: scanner_not_configured, scan_mode_off_not_allowed, timeout, scanner_unreachable, scanner_error, file_missing; scan_skipped true when files.scan_mode is off)
 
 **Who can call it:** Any signed-in user (client, staff or linguist). Access: `Any user (access checked)`. Scope: Checked per record (access checked).
 
@@ -3258,7 +3291,10 @@ Fields (inferred from recorded responses):
 | `size_bytes` | number | no | always |  |
 | `duration_seconds` | null (only null seen) | yes | always |  |
 | `upload_status` | string | no | always | seen: complete |
-| `scan_status` | string | no | always | seen: clean, pending |
+| `scan_status` | string | no | always | seen: clean, failed, pending |
+| `scanned_at` | string (date-time) | yes | always |  |
+| `scan_error` | string | yes | always |  |
+| `scan_skipped` | boolean | no | always |  |
 | `quality_notes` | array | no | always |  |
 | `created_at` | string (date-time) | no | always |  |
 | `updated_at` | string (date-time) | no | always |  |
@@ -3270,15 +3306,18 @@ Example (recorded, ids fake, personal data replaced):
   "id": "00000000-0000-4000-8000-000000000001",
   "project_id": "00000000-0000-4000-8000-000000000002",
   "kind": "source",
-  "name": "Phone interview.mp3",
+  "name": "interview.mp3",
   "mime_type": "audio/mpeg",
-  "size_bytes": 11,
+  "size_bytes": 17,
   "duration_seconds": null,
   "upload_status": "complete",
-  "scan_status": "pending",
+  "scan_status": "failed",
+  "scanned_at": "2026-12-20T10:07:25.944Z",
+  "scan_error": "scanner_not_configured",
+  "scan_skipped": false,
   "quality_notes": [],
-  "created_at": "2026-12-19T09:45:19.097Z",
-  "updated_at": "2026-12-19T09:45:19.153Z"
+  "created_at": "2026-12-20T10:07:25.945Z",
+  "updated_at": "2026-12-20T10:07:25.951Z"
 }
 ```
 
@@ -3358,6 +3397,9 @@ Fields (inferred from recorded responses):
 | `duration_seconds` | null (only null seen) | yes | always |  |
 | `upload_status` | string | no | always | seen: complete |
 | `scan_status` | string | no | always | seen: pending |
+| `scanned_at` | null (only null seen) | yes | always |  |
+| `scan_error` | null (only null seen) | yes | always |  |
+| `scan_skipped` | boolean | no | always |  |
 | `quality_notes` | array | no | always |  |
 | `created_at` | string (date-time) | no | always |  |
 | `updated_at` | string (date-time) | no | always |  |
@@ -3375,9 +3417,12 @@ Example (recorded, ids fake, personal data replaced):
   "duration_seconds": null,
   "upload_status": "complete",
   "scan_status": "pending",
+  "scanned_at": null,
+  "scan_error": null,
+  "scan_skipped": false,
   "quality_notes": [],
-  "created_at": "2026-12-19T09:48:21.338Z",
-  "updated_at": "2026-12-19T09:48:21.359Z"
+  "created_at": "2026-12-20T10:08:37.866Z",
+  "updated_at": "2026-12-20T10:08:37.886Z"
 }
 ```
 
@@ -3455,7 +3500,7 @@ Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLO
 <a id="get-files-fileid-download"></a>
 ### GET /files/{fileId}/download
 
-**Purpose:** Short-lived signed download URL (Logged in the audit log)
+**Purpose:** Short-lived signed download URL (Logged in the audit log with the scan status; answers scan_status. 409 FILE_INFECTED for everyone. While the file is not clean (scan pending or failed) only staff get it, controlled by files.staff_access_while_scanning (default true); clients and linguists get 409 FILE_NOT_SCANNED with details scan_status and scan_error)
 
 **Who can call it:** Any signed-in user (client, staff or linguist). Access: `Any user (access checked)`. Scope: Checked per record (access checked).
 
@@ -3489,6 +3534,7 @@ Fields (inferred from recorded responses):
 | `expires_in` | number | no | always |  |
 | `expires_at` | string (date-time) | no | always |  |
 | `file_name` | string | no | always |  |
+| `scan_status` | string | no | always | seen: clean, failed, pending |
 
 Example (recorded, ids fake, personal data replaced):
 
@@ -3496,8 +3542,9 @@ Example (recorded, ids fake, personal data replaced):
 {
   "url": "https://api.example.com/dev-storage/object?signature=…(shortened)",
   "expires_in": 300,
-  "expires_at": "2026-12-19T09:53:21.546Z",
-  "file_name": "Chikondi Banda"
+  "expires_at": "2026-12-20T10:12:27.869Z",
+  "file_name": "Chikondi Banda",
+  "scan_status": "pending"
 }
 ```
 
@@ -3511,6 +3558,7 @@ Example (recorded, ids fake, personal data replaced):
 | 404 | `NOT_FOUND` | File not found | seen in tests |
 | 409 | `FILE_INFECTED` | This file failed the virus check and cannot be downloaded | seen in tests |
 | 409 | `FILE_NOT_READY` | This file has not finished uploading | seen in tests |
+| 409 | `FILE_NOT_SCANNED` | This file is still being checked for viruses; try again in a moment | seen in tests |
 
 Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLOAD_TOO_LARGE or 400 JSON_TOO_DEEP for a bad JSON body. See [README](README.md#errors).
 
@@ -3527,7 +3575,7 @@ Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLO
 <a id="get-files-fileid-stream"></a>
 ### GET /files/{fileId}/stream
 
-**Purpose:** Signed URL for a compressed preview (Low-data playback) (Reviewers, staff with quality:review or tasks:view, may stream the source media of a request with a submitted task in their scope; not download it)
+**Purpose:** Signed URL for a compressed preview (Low-data playback) (Reviewers, staff with quality:review or tasks:view, may stream the source media of a request with a submitted task in their scope; not download it. Same virus-scan rules as download)
 
 **Who can call it:** Any signed-in user (client, staff or linguist). Access: `Any user (access checked)`. Scope: Checked per record (access checked).
 
@@ -3561,6 +3609,7 @@ Fields (inferred from recorded responses):
 | `expires_in` | number | no | always |  |
 | `expires_at` | string (date-time) | no | always |  |
 | `file_name` | string | no | always |  |
+| `scan_status` | string | no | always | seen: clean, failed, pending |
 
 Example (recorded, ids fake, personal data replaced):
 
@@ -3568,8 +3617,9 @@ Example (recorded, ids fake, personal data replaced):
 {
   "url": "https://api.example.com/dev-storage/object?signature=…(shortened)",
   "expires_in": 300,
-  "expires_at": "2026-12-19T09:50:59.500Z",
-  "file_name": "Chikondi Banda"
+  "expires_at": "2026-12-20T10:12:27.899Z",
+  "file_name": "Chikondi Banda",
+  "scan_status": "pending"
 }
 ```
 
@@ -3582,6 +3632,7 @@ Example (recorded, ids fake, personal data replaced):
 | 401 | `UNAUTHORIZED` | Authentication is required | seen in tests |
 | 404 | `NOT_FOUND` | File not found | seen in tests |
 | 409 | `FILE_INFECTED` | This file failed the virus check and cannot be downloaded | seen in tests |
+| 409 | `FILE_NOT_SCANNED` | This file is still being checked for viruses; try again in a moment | seen in tests |
 
 Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLOAD_TOO_LARGE or 400 JSON_TOO_DEEP for a bad JSON body. See [README](README.md#errors).
 
@@ -3662,7 +3713,7 @@ Example (recorded, ids fake, personal data replaced):
     "duration_ms": 1000,
     "url": "https://api.example.com/dev-storage/object?signature=…(shortened)",
     "expires_in": 300,
-    "expires_at": "2026-12-19T09:53:57.342Z"
+    "expires_at": "2026-12-20T10:14:06.316Z"
   }
 }
 ```
@@ -4093,7 +4144,9 @@ Fields (inferred from recorded responses):
 | `results[].unit_price` | string | no | always |  |
 | `results[].line_total` | string (decimal) | no | always |  |
 | `results[].currency` | string | no | always | seen: MWK |
-| `results[].due_at` | null (only null seen) | yes | always |  |
+| `results[].due_at` | string (date-time) | no | always |  |
+| `results[].standard_due_at` | string (date-time) | no | always |  |
+| `results[].deadline_shorter_than_turnaround` | boolean | no | always |  |
 | `results[].client_notes` | null (only null seen) | yes | always |  |
 | `results[].estimated_by_system` | boolean | no | always |  |
 | `results[].created_at` | string (date-time) | no | always |  |
@@ -4109,7 +4162,7 @@ Example (recorded, ids fake, personal data replaced):
   "results": [
     {
       "id": "00000000-0000-4000-8000-000000000001",
-      "reference": "REQ-0460",
+      "reference": "REQ-0344",
       "project_id": "00000000-0000-4000-8000-000000000002",
       "status": "draft",
       "status_label": "Draft",
@@ -4145,11 +4198,13 @@ Example (recorded, ids fake, personal data replaced):
       "unit_price": "100",
       "line_total": "1000.00",
       "currency": "MWK",
-      "due_at": null,
+      "due_at": "2026-12-23T10:08:31.719Z",
+      "standard_due_at": "2026-12-23T10:08:31.719Z",
+      "deadline_shorter_than_turnaround": false,
       "client_notes": null,
       "estimated_by_system": true,
-      "created_at": "2026-12-19T09:48:26.226Z",
-      "updated_at": "2026-12-19T09:48:26.226Z"
+      "created_at": "2026-12-20T10:08:31.719Z",
+      "updated_at": "2026-12-20T10:08:31.719Z"
     }
   ]
 }
@@ -4196,6 +4251,7 @@ Headers:
 | Header | Required | Value |
 | --- | --- | --- |
 | Authorization | yes | Bearer <access token> |
+| Idempotency-Key | no | Optional. 8 to 64 characters, a new value (e.g. a UUID) per action; repeat it when retrying after a lost answer to get the first result instead of a second action |
 
 Path parameters:
 
@@ -4270,7 +4326,9 @@ Fields (inferred from recorded responses):
 | `unit_price` | string | no | always |  |
 | `line_total` | string (decimal) | no | always |  |
 | `currency` | string | no | always | seen: MWK, USD |
-| `due_at` | null (only null seen) | yes | always |  |
+| `due_at` | string (date-time) | no | always |  |
+| `standard_due_at` | string (date-time) | no | always |  |
+| `deadline_shorter_than_turnaround` | boolean | no | always |  |
 | `client_notes` | string | yes | always |  |
 | `estimated_by_system` | boolean | no | always |  |
 | `created_at` | string (date-time) | no | always |  |
@@ -4284,7 +4342,7 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000002",
-  "reference": "REQ-0457",
+  "reference": "REQ-0341",
   "project_id": "00000000-0000-4000-8000-000000000003",
   "status": "draft",
   "status_label": "Draft",
@@ -4320,11 +4378,13 @@ Example (recorded, ids fake, personal data replaced):
   "unit_price": "100",
   "line_total": "1000.00",
   "currency": "MWK",
-  "due_at": null,
+  "due_at": "2026-12-23T10:08:31.038Z",
+  "standard_due_at": "2026-12-23T10:08:31.038Z",
+  "deadline_shorter_than_turnaround": false,
   "client_notes": "Two hosts",
   "estimated_by_system": true,
-  "created_at": "2026-12-19T09:48:25.611Z",
-  "updated_at": "2026-12-19T09:48:25.611Z",
+  "created_at": "2026-12-20T10:08:31.038Z",
+  "updated_at": "2026-12-20T10:08:31.038Z",
   "warnings": []
 }
 ```
@@ -4333,12 +4393,15 @@ Example (recorded, ids fake, personal data replaced):
 
 | Status | Code | When | Source |
 | --- | --- | --- | --- |
+| 400 | `IDEMPOTENCY_KEY_INVALID` | The Idempotency-Key header is not 8 to 64 characters | middleware |
 | 400 | `VALIDATION_ERROR` | The request is not valid | seen in tests |
 | 401 | `TOKEN_EXPIRED` | The access token has expired: refresh it | middleware |
 | 401 | `UNAUTHORIZED` | Authentication is required | seen in tests |
 | 403 | `CLIENT_ONLY` | Only for client accounts | middleware |
 | 404 | `NOT_FOUND` | Project not found | seen in tests |
+| 409 | `IDEMPOTENCY_REQUEST_IN_PROGRESS` | A request with the same key is still running: retry shortly | middleware |
 | 409 | `PROJECT_NOT_DRAFT` | This can only be done while the project is a draft | seen in tests |
+| 422 | `IDEMPOTENCY_KEY_REUSED` | The key was used for a different request | middleware |
 | 422 | `LANGUAGE_PAIR_NOT_SUPPORTED` | This service is not offered for the chosen languages | seen in tests |
 | 422 | `SERVICE_NOT_AVAILABLE` | The service "transcription" is not available | seen in tests |
 | 422 | `TURNAROUND_NOT_AVAILABLE` | Turnaround "yesterday" is not available for this service | seen in tests |
@@ -4359,7 +4422,7 @@ Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLO
 <a id="get-service-requests-requestid"></a>
 ### GET /service-requests/{requestId}
 
-**Purpose:** Request detail with status and progress
+**Purpose:** Request detail with status and progress (due_at is the requested deadline (the project's deadline_at) when given, else created_at + the turnaround's hours; standard_due_at is created_at + the turnaround's hours; deadline_shorter_than_turnaround is true when the requested deadline is earlier than standard_due_at (the price does not change). The same fields on every request in lists and on create and update)
 
 **Who can call it:** Client account. Access: `Client`. Scope: Own records, or the organisation's records for organisation members.
 
@@ -4419,7 +4482,9 @@ Fields (inferred from recorded responses):
 | `unit_price` | string | no | always |  |
 | `line_total` | string (decimal) | no | always |  |
 | `currency` | string | no | always | seen: MWK |
-| `due_at` | null (only null seen) | yes | always |  |
+| `due_at` | string (date-time) | no | always |  |
+| `standard_due_at` | string (date-time) | no | always |  |
+| `deadline_shorter_than_turnaround` | boolean | no | always |  |
 | `client_notes` | null (only null seen) | yes | always |  |
 | `estimated_by_system` | boolean | no | always |  |
 | `created_at` | string (date-time) | no | always |  |
@@ -4430,7 +4495,7 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000001",
-  "reference": "REQ-0460",
+  "reference": "REQ-0344",
   "project_id": "00000000-0000-4000-8000-000000000002",
   "status": "draft",
   "status_label": "Draft",
@@ -4466,11 +4531,13 @@ Example (recorded, ids fake, personal data replaced):
   "unit_price": "100",
   "line_total": "1000.00",
   "currency": "MWK",
-  "due_at": null,
+  "due_at": "2026-12-23T10:08:31.719Z",
+  "standard_due_at": "2026-12-23T10:08:31.719Z",
+  "deadline_shorter_than_turnaround": false,
   "client_notes": null,
   "estimated_by_system": true,
-  "created_at": "2026-12-19T09:48:26.226Z",
-  "updated_at": "2026-12-19T09:48:26.226Z"
+  "created_at": "2026-12-20T10:08:31.719Z",
+  "updated_at": "2026-12-20T10:08:31.719Z"
 }
 ```
 
@@ -4579,7 +4646,9 @@ Fields (inferred from recorded responses):
 | `unit_price` | string | no | always |  |
 | `line_total` | string (decimal) | no | always |  |
 | `currency` | string | no | always | seen: MWK |
-| `due_at` | null (only null seen) | yes | always |  |
+| `due_at` | string (date-time) | no | always |  |
+| `standard_due_at` | string (date-time) | no | always |  |
+| `deadline_shorter_than_turnaround` | boolean | no | always |  |
 | `client_notes` | null (only null seen) | yes | always |  |
 | `estimated_by_system` | boolean | no | always |  |
 | `created_at` | string (date-time) | no | always |  |
@@ -4591,7 +4660,7 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000001",
-  "reference": "REQ-0460",
+  "reference": "REQ-0344",
   "project_id": "00000000-0000-4000-8000-000000000002",
   "status": "draft",
   "status_label": "Draft",
@@ -4627,11 +4696,13 @@ Example (recorded, ids fake, personal data replaced):
   "unit_price": "100",
   "line_total": "2400.00",
   "currency": "MWK",
-  "due_at": null,
+  "due_at": "2026-12-23T10:08:31.719Z",
+  "standard_due_at": "2026-12-23T10:08:31.719Z",
+  "deadline_shorter_than_turnaround": false,
   "client_notes": null,
   "estimated_by_system": true,
-  "created_at": "2026-12-19T09:48:26.226Z",
-  "updated_at": "2026-12-19T09:48:26.329Z",
+  "created_at": "2026-12-20T10:08:31.719Z",
+  "updated_at": "2026-12-20T10:08:31.831Z",
   "warnings": []
 }
 ```
@@ -4798,10 +4869,10 @@ Example (recorded, ids fake, personal data replaced):
   "results": [
     {
       "id": "00000000-0000-4000-8000-000000000001",
-      "reference": "QUO-0209",
+      "reference": "QUO-0078",
       "project": {
         "id": "00000000-0000-4000-8000-000000000002",
-        "reference": "PRJ-0328",
+        "reference": "PRJ-0130",
         "title": "Radio interviews"
       },
       "version": 1,
@@ -4833,13 +4904,13 @@ Example (recorded, ids fake, personal data replaced):
       "discount_total": "0.00",
       "tax_total": "0.00",
       "total": "2000.00",
-      "valid_until": "2027-01-02",
+      "valid_until": "2027-01-03",
       "is_expired": false,
-      "sent_at": "2026-12-19T09:44:44.130Z",
+      "sent_at": "2026-12-20T10:04:00.754Z",
       "accepted_at": null,
       "terms_version": null,
       "notes": null,
-      "created_at": "2026-12-19T09:44:44.057Z"
+      "created_at": "2026-12-20T10:04:00.683Z"
     }
   ]
 }
@@ -4935,10 +5006,10 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000001",
-  "reference": "QUO-0177",
+  "reference": "QUO-0114",
   "project": {
     "id": "00000000-0000-4000-8000-000000000002",
-    "reference": "PRJ-0269",
+    "reference": "PRJ-0256",
     "title": "Radio interviews"
   },
   "version": 1,
@@ -4948,7 +5019,7 @@ Example (recorded, ids fake, personal data replaced):
     {
       "id": "00000000-0000-4000-8000-000000000003",
       "service_request_id": "00000000-0000-4000-8000-000000000004",
-      "description": "Audio transcription (ny), REQ-0273",
+      "description": "Audio transcription (ny), REQ-0259",
       "quantity": "10",
       "unit": "audio_minute",
       "unit_price": "100.00",
@@ -4960,13 +5031,13 @@ Example (recorded, ids fake, personal data replaced):
   "discount_total": "0.00",
   "tax_total": "165.00",
   "total": "1165.00",
-  "valid_until": "2027-01-02",
+  "valid_until": "2027-01-03",
   "is_expired": false,
-  "sent_at": "2026-12-19T09:44:13.464Z",
+  "sent_at": "2026-12-20T10:06:09.810Z",
   "accepted_at": null,
   "terms_version": null,
   "notes": "Development quote (dev:make-quote).",
-  "created_at": "2026-12-19T09:44:13.471Z"
+  "created_at": "2026-12-20T10:06:09.813Z"
 }
 ```
 
@@ -5011,6 +5082,7 @@ Headers:
 | Header | Required | Value |
 | --- | --- | --- |
 | Authorization | yes | Bearer <access token> |
+| Idempotency-Key | no | Optional. 8 to 64 characters, a new value (e.g. a UUID) per action; repeat it when retrying after a lost answer to get the first result instead of a second action |
 
 Path parameters:
 
@@ -5086,10 +5158,10 @@ Example (recorded, ids fake, personal data replaced):
 {
   "quote": {
     "id": "00000000-0000-4000-8000-000000000001",
-    "reference": "QUO-0209",
+    "reference": "QUO-0078",
     "project": {
       "id": "00000000-0000-4000-8000-000000000002",
-      "reference": "PRJ-0328",
+      "reference": "PRJ-0130",
       "title": "Radio interviews"
     },
     "version": 1,
@@ -5121,21 +5193,21 @@ Example (recorded, ids fake, personal data replaced):
     "discount_total": "0.00",
     "tax_total": "0.00",
     "total": "2000.00",
-    "valid_until": "2027-01-02",
+    "valid_until": "2027-01-03",
     "is_expired": false,
-    "sent_at": "2026-12-19T09:44:44.130Z",
-    "accepted_at": "2026-12-19T09:44:44.224Z",
+    "sent_at": "2026-12-20T10:04:00.754Z",
+    "accepted_at": "2026-12-20T10:04:00.856Z",
     "terms_version": "2026-01",
     "notes": null,
-    "created_at": "2026-12-19T09:44:44.057Z"
+    "created_at": "2026-12-20T10:04:00.683Z"
   },
   "invoice": {
     "id": "00000000-0000-4000-8000-000000000007",
-    "reference": "INV-0108",
+    "reference": "INV-0037",
     "status": "issued",
     "currency": "MWK",
     "total": "2000.00",
-    "due_at": "2026-12-26"
+    "due_at": "2026-12-27"
   }
 }
 ```
@@ -5144,6 +5216,7 @@ Example (recorded, ids fake, personal data replaced):
 
 | Status | Code | When | Source |
 | --- | --- | --- | --- |
+| 400 | `IDEMPOTENCY_KEY_INVALID` | The Idempotency-Key header is not 8 to 64 characters | middleware |
 | 400 | `VALIDATION_ERROR` | The request is not valid | seen in tests |
 | 401 | `TOKEN_EXPIRED` | The access token has expired: refresh it | middleware |
 | 401 | `UNAUTHORIZED` | Authentication is required | seen in tests |
@@ -5151,7 +5224,9 @@ Example (recorded, ids fake, personal data replaced):
 | 403 | `EMAIL_NOT_VERIFIED` | Verify your email address before accepting a quote | seen in tests |
 | 403 | `PROJECT_OWNER_ONLY` | Only the project creator or an organisation owner, manager or billing contact can do this | seen in tests |
 | 404 | `NOT_FOUND` | Quote not found | seen in tests |
+| 409 | `IDEMPOTENCY_REQUEST_IN_PROGRESS` | A request with the same key is still running: retry shortly | middleware |
 | 409 | `QUOTE_NOT_OPEN` | This quote was already answered | seen in tests |
+| 422 | `IDEMPOTENCY_KEY_REUSED` | The key was used for a different request | middleware |
 | 422 | `QUOTE_EXPIRED` | This quote has expired; ask us for a new one | seen in tests |
 
 Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLOAD_TOO_LARGE or 400 JSON_TOO_DEEP for a bad JSON body. See [README](README.md#errors).
@@ -5188,6 +5263,7 @@ Headers:
 | Header | Required | Value |
 | --- | --- | --- |
 | Authorization | yes | Bearer <access token> |
+| Idempotency-Key | no | Optional. 8 to 64 characters, a new value (e.g. a UUID) per action; repeat it when retrying after a lost answer to get the first result instead of a second action |
 
 Path parameters:
 
@@ -5252,10 +5328,10 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000001",
-  "reference": "QUO-0186",
+  "reference": "QUO-0129",
   "project": {
     "id": "00000000-0000-4000-8000-000000000002",
-    "reference": "PRJ-0277",
+    "reference": "PRJ-0296",
     "title": "Radio interviews"
   },
   "version": 1,
@@ -5265,7 +5341,7 @@ Example (recorded, ids fake, personal data replaced):
     {
       "id": "00000000-0000-4000-8000-000000000003",
       "service_request_id": "00000000-0000-4000-8000-000000000004",
-      "description": "Audio transcription (ny), REQ-0281",
+      "description": "Audio transcription (ny), REQ-0292",
       "quantity": "10",
       "unit": "audio_minute",
       "unit_price": "100.00",
@@ -5277,13 +5353,13 @@ Example (recorded, ids fake, personal data replaced):
   "discount_total": "0.00",
   "tax_total": "165.00",
   "total": "1165.00",
-  "valid_until": "2027-01-02",
+  "valid_until": "2027-01-03",
   "is_expired": false,
-  "sent_at": "2026-12-19T09:44:16.471Z",
+  "sent_at": "2026-12-20T10:06:46.205Z",
   "accepted_at": null,
   "terms_version": null,
   "notes": "Development quote (dev:make-quote).",
-  "created_at": "2026-12-19T09:44:16.477Z"
+  "created_at": "2026-12-20T10:06:46.211Z"
 }
 ```
 
@@ -5291,13 +5367,16 @@ Example (recorded, ids fake, personal data replaced):
 
 | Status | Code | When | Source |
 | --- | --- | --- | --- |
+| 400 | `IDEMPOTENCY_KEY_INVALID` | The Idempotency-Key header is not 8 to 64 characters | middleware |
 | 400 | `VALIDATION_ERROR` | The request is not valid | seen in tests |
 | 401 | `TOKEN_EXPIRED` | The access token has expired: refresh it | middleware |
 | 401 | `UNAUTHORIZED` | Authentication is required | seen in tests |
 | 403 | `CLIENT_ONLY` | Only for client accounts | middleware |
 | 403 | `PROJECT_OWNER_ONLY` | Only the project creator or an organisation owner, manager or billing contact can do this | seen in tests |
 | 404 | `NOT_FOUND` | The record does not exist or is not visible to this user | middleware |
+| 409 | `IDEMPOTENCY_REQUEST_IN_PROGRESS` | A request with the same key is still running: retry shortly | middleware |
 | 409 | `QUOTE_NOT_OPEN` | This quote is declined | seen in tests |
+| 422 | `IDEMPOTENCY_KEY_REUSED` | The key was used for a different request | middleware |
 
 Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLOAD_TOO_LARGE or 400 JSON_TOO_DEEP for a bad JSON body. See [README](README.md#errors).
 
@@ -5401,10 +5480,10 @@ Example (recorded, ids fake, personal data replaced):
 {
   "quote": {
     "id": "00000000-0000-4000-8000-000000000001",
-    "reference": "QUO-0191",
+    "reference": "QUO-0130",
     "project": {
       "id": "00000000-0000-4000-8000-000000000002",
-      "reference": "PRJ-0287",
+      "reference": "PRJ-0298",
       "title": "Radio interviews"
     },
     "version": 1,
@@ -5414,7 +5493,7 @@ Example (recorded, ids fake, personal data replaced):
       {
         "id": "00000000-0000-4000-8000-000000000003",
         "service_request_id": "00000000-0000-4000-8000-000000000004",
-        "description": "Audio transcription (ny), REQ-0288",
+        "description": "Audio transcription (ny), REQ-0294",
         "quantity": "10",
         "unit": "audio_minute",
         "unit_price": "100.00",
@@ -5426,17 +5505,17 @@ Example (recorded, ids fake, personal data replaced):
     "discount_total": "0.00",
     "tax_total": "165.00",
     "total": "1165.00",
-    "valid_until": "2027-01-02",
+    "valid_until": "2027-01-03",
     "is_expired": false,
-    "sent_at": "2026-12-19T09:44:23.005Z",
+    "sent_at": "2026-12-20T10:06:46.737Z",
     "accepted_at": null,
     "terms_version": null,
     "notes": "Development quote (dev:make-quote).",
-    "created_at": "2026-12-19T09:44:23.007Z"
+    "created_at": "2026-12-20T10:06:46.743Z"
   },
   "change_request": {
     "message": "Please split the cost per file.",
-    "requested_at": "2026-12-19T09:44:23.064Z"
+    "requested_at": "2026-12-20T10:06:46.796Z"
   }
 }
 ```
@@ -5528,8 +5607,8 @@ Example (recorded, ids fake, personal data replaced):
   "id": "00000000-0000-4000-8000-000000000001",
   "enquiry_type": "quote",
   "status": "new",
-  "subject": "Custom quote for PRJ-0278: Radio interviews",
-  "created_at": "2026-12-19T09:44:16.843Z",
+  "subject": "Custom quote for PRJ-0265: Radio interviews",
+  "created_at": "2026-12-20T10:06:13.484Z",
   "project_id": "00000000-0000-4000-8000-000000000002"
 }
 ```
@@ -5687,10 +5766,10 @@ Example (recorded, ids fake, personal data replaced):
   "results": [
     {
       "id": "00000000-0000-4000-8000-000000000001",
-      "reference": "INV-0111",
+      "reference": "INV-0041",
       "project": {
         "id": "00000000-0000-4000-8000-000000000002",
-        "reference": "PRJ-0332",
+        "reference": "PRJ-0155",
         "title": "Radio interviews"
       },
       "quote_id": "00000000-0000-4000-8000-000000000003",
@@ -5703,10 +5782,10 @@ Example (recorded, ids fake, personal data replaced):
       "amount_paid": "0.00",
       "balance": "1165.00",
       "promo_code": null,
-      "issued_at": "2026-12-19T09:45:07.562Z",
-      "due_at": "2026-12-26",
+      "issued_at": "2026-12-20T10:04:55.989Z",
+      "due_at": "2026-12-27",
       "paid_at": null,
-      "created_at": "2026-12-19T09:45:07.564Z"
+      "created_at": "2026-12-20T10:04:55.992Z"
     }
   ]
 }
@@ -5803,10 +5882,10 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000001",
-  "reference": "INV-0067",
+  "reference": "INV-0014",
   "project": {
     "id": "00000000-0000-4000-8000-000000000002",
-    "reference": "PRJ-0179",
+    "reference": "PRJ-0039",
     "title": "Radio interviews"
   },
   "quote_id": null,
@@ -5819,34 +5898,34 @@ Example (recorded, ids fake, personal data replaced):
   "amount_paid": "0.00",
   "balance": "601.10",
   "promo_code": null,
-  "issued_at": "2026-12-19T09:42:51.791Z",
-  "due_at": "2026-12-26",
+  "issued_at": "2026-12-20T10:02:47.275Z",
+  "due_at": "2026-12-27",
   "paid_at": null,
-  "created_at": "2026-12-19T09:42:51.739Z",
+  "created_at": "2026-12-20T10:02:47.207Z",
   "tax_rate_percent": "0.00",
   "promo": null,
   "bill_to": {
     "name": "Takondwa Mbewe",
     "type": "individual",
-    "email": "admin.demo@example.com",
+    "email": "translator.demo@example.com",
     "phone": null
   },
   "items": [
     {
       "id": "00000000-0000-4000-8000-000000000003",
-      "service_request_id": "00000000-0000-4000-8000-000000000004",
-      "description": "Extra speaker",
-      "quantity": "1",
-      "unit_price": "99.99",
-      "line_total": "99.99"
-    },
-    {
-      "id": "00000000-0000-4000-8000-000000000005",
       "service_request_id": null,
       "description": "Rush surcharge",
       "quantity": "2",
       "unit_price": "250.555",
       "line_total": "501.11"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000004",
+      "service_request_id": "00000000-0000-4000-8000-000000000005",
+      "description": "Extra speaker",
+      "quantity": "1",
+      "unit_price": "99.99",
+      "line_total": "99.99"
     }
   ],
   "payments": []
@@ -5943,7 +6022,7 @@ Example (recorded, ids fake, personal data replaced):
 {
   "invoice": {
     "id": "00000000-0000-4000-8000-000000000001",
-    "reference": "INV-0078",
+    "reference": "INV-0055",
     "status": "issued",
     "currency": "MWK",
     "total": "1165.00",
@@ -6105,7 +6184,7 @@ Example (recorded):
 
 ```json
 {
-  "code": "tf9bb45383c2e"
+  "code": "tcf1b05e7700c"
 }
 ```
 
@@ -6156,10 +6235,10 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000001",
-  "reference": "INV-0114",
+  "reference": "INV-0044",
   "project": {
     "id": "00000000-0000-4000-8000-000000000002",
-    "reference": "PRJ-0335",
+    "reference": "PRJ-0158",
     "title": "Radio interviews"
   },
   "quote_id": "00000000-0000-4000-8000-000000000003",
@@ -6171,20 +6250,20 @@ Example (recorded, ids fake, personal data replaced):
   "total": "1048.50",
   "amount_paid": "0.00",
   "balance": "1048.50",
-  "promo_code": "TF9BB45383C2E",
-  "issued_at": "2026-12-19T09:45:09.069Z",
-  "due_at": "2026-12-26",
+  "promo_code": "TCF1B05E7700C",
+  "issued_at": "2026-12-20T10:04:57.545Z",
+  "due_at": "2026-12-27",
   "paid_at": null,
-  "created_at": "2026-12-19T09:45:09.071Z",
+  "created_at": "2026-12-20T10:04:57.547Z",
   "tax_rate_percent": "16.50",
   "promo": {
-    "code": "TF9BB45383C2E",
+    "code": "TCF1B05E7700C",
     "description": "Demo promo"
   },
   "bill_to": {
     "name": "[DEMO] Lilongwe Media Ltd",
     "type": "organisation",
-    "email": "translator.demo@example.com",
+    "email": "admin.demo@example.com",
     "phone": null,
     "tax_no": null,
     "address": null,
@@ -6195,7 +6274,7 @@ Example (recorded, ids fake, personal data replaced):
     {
       "id": "00000000-0000-4000-8000-000000000004",
       "service_request_id": "00000000-0000-4000-8000-000000000005",
-      "description": "Audio transcription (ny), REQ-0340",
+      "description": "Audio transcription (ny), REQ-0161",
       "quantity": "10",
       "unit_price": "100.00",
       "line_total": "1000.00"
@@ -6216,7 +6295,7 @@ Example (recorded, ids fake, personal data replaced):
 | 403 | `PROJECT_OWNER_ONLY` | Only the project creator or an organisation owner, manager or billing contact can do this | seen in tests |
 | 404 | `NOT_FOUND` | Invoice not found | seen in tests |
 | 409 | `PROMO_NOT_ALLOWED` | This invoice already has a promo code; remove it first | seen in tests |
-| 422 | `PROMO_NOT_VALID` | Promo code T5657730AE0BA is not active. | seen in tests |
+| 422 | `PROMO_NOT_VALID` | Promo code TC07C7F941FCC is not active. | seen in tests |
 
 Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLOAD_TOO_LARGE or 400 JSON_TOO_DEEP for a bad JSON body. See [README](README.md#errors).
 
@@ -6300,10 +6379,10 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000001",
-  "reference": "INV-0119",
+  "reference": "INV-0049",
   "project": {
     "id": "00000000-0000-4000-8000-000000000002",
-    "reference": "PRJ-0340",
+    "reference": "PRJ-0163",
     "title": "Radio interviews"
   },
   "quote_id": "00000000-0000-4000-8000-000000000003",
@@ -6316,16 +6395,16 @@ Example (recorded, ids fake, personal data replaced):
   "amount_paid": "0.00",
   "balance": "1165.00",
   "promo_code": null,
-  "issued_at": "2026-12-19T09:45:10.965Z",
-  "due_at": "2026-12-26",
+  "issued_at": "2026-12-20T10:04:59.633Z",
+  "due_at": "2026-12-27",
   "paid_at": null,
-  "created_at": "2026-12-19T09:45:10.967Z",
+  "created_at": "2026-12-20T10:04:59.635Z",
   "tax_rate_percent": "16.50",
   "promo": null,
   "bill_to": {
     "name": "[DEMO] Lilongwe Media Ltd",
     "type": "organisation",
-    "email": "translator.demo@example.com",
+    "email": "admin.demo@example.com",
     "phone": null,
     "tax_no": null,
     "address": null,
@@ -6336,7 +6415,7 @@ Example (recorded, ids fake, personal data replaced):
     {
       "id": "00000000-0000-4000-8000-000000000004",
       "service_request_id": "00000000-0000-4000-8000-000000000005",
-      "description": "Audio transcription (ny), REQ-0345",
+      "description": "Audio transcription (ny), REQ-0166",
       "quantity": "10",
       "unit_price": "100.00",
       "line_total": "1000.00"
@@ -6465,10 +6544,10 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000001",
-  "reference": "PAY-0073",
+  "reference": "PAY-0025",
   "invoice": {
     "id": "00000000-0000-4000-8000-000000000002",
-    "reference": "INV-0096",
+    "reference": "INV-0031",
     "status": "issued",
     "total": "1165.00",
     "amount_paid": "0.00",
@@ -6476,34 +6555,34 @@ Example (recorded, ids fake, personal data replaced):
   },
   "project": {
     "id": "00000000-0000-4000-8000-000000000003",
-    "reference": "PRJ-0250",
+    "reference": "PRJ-0110",
     "title": "Radio interviews"
   },
   "method": "card",
   "provider": "simulator",
-  "provider_reference": "SIM-c-1797673439376-S-",
+  "provider_reference": "SIM-c-1797761028003-S-",
   "amount": "1165.00",
   "currency": "MWK",
   "invoice_amount": "1165.00",
   "invoice_currency": "MWK",
   "exchange_rate": null,
   "status": "pending",
-  "expires_at": "2026-12-19T10:43:59.368Z",
+  "expires_at": "2026-12-20T11:03:47.992Z",
   "payer_phone": null,
-  "checkout_url": "https://simulator.invalid/checkout/SIM-c-1797673439376-S-",
+  "checkout_url": "https://simulator.invalid/checkout/SIM-c-1797761028003-S-",
   "instructions": "Open the checkout page to pay by card.",
   "next_action": {
     "type": "redirect",
-    "url": "https://simulator.invalid/checkout/SIM-c-1797673439376-S-",
-    "poll_url": "/api/v1/payments/-0089-47da-b278-",
+    "url": "https://simulator.invalid/checkout/SIM-c-1797761028003-S-",
+    "poll_url": "/api/v1/payments/-9aec-4ec9-bbe9-",
     "poll_after_seconds": 3
   },
   "bank_transfer": null,
   "proofs": [],
-  "initiated_at": "2026-12-19T09:43:59.374Z",
+  "initiated_at": "2026-12-20T10:03:47.997Z",
   "confirmed_at": null,
   "failure_reason": null,
-  "created_at": "2026-12-19T09:43:59.374Z"
+  "created_at": "2026-12-20T10:03:47.997Z"
 }
 ```
 
@@ -6631,10 +6710,10 @@ Example (recorded, ids fake, personal data replaced):
   "results": [
     {
       "id": "00000000-0000-4000-8000-000000000002",
-      "reference": "PAY-0074",
+      "reference": "PAY-0026",
       "invoice": {
         "id": "00000000-0000-4000-8000-000000000001",
-        "reference": "INV-0097",
+        "reference": "INV-0032",
         "status": "issued",
         "total": "1165.00",
         "amount_paid": "0.00",
@@ -6642,34 +6721,34 @@ Example (recorded, ids fake, personal data replaced):
       },
       "project": {
         "id": "00000000-0000-4000-8000-000000000003",
-        "reference": "PRJ-0251",
+        "reference": "PRJ-0111",
         "title": "Radio interviews"
       },
       "method": "airtel_money",
       "provider": "simulator",
-      "provider_reference": "SIM-m-1797673439755-S-",
+      "provider_reference": "SIM-m-1797761028324-S-",
       "amount": "1165.00",
       "currency": "MWK",
       "invoice_amount": "1165.00",
       "invoice_currency": "MWK",
       "exchange_rate": null,
       "status": "pending",
-      "expires_at": "2026-12-19T10:13:59.746Z",
+      "expires_at": "2026-12-20T10:33:48.315Z",
       "payer_phone": "**********567",
       "checkout_url": null,
       "instructions": "Approve the payment of 1165.00 MWK on your phone. This page updates when it is confirmed.",
       "next_action": {
         "type": "approve_on_phone",
         "url": null,
-        "poll_url": "/api/v1/payments/-9b63-4441-89ce-",
+        "poll_url": "/api/v1/payments/-3d0d-4e70-bc8a-",
         "poll_after_seconds": 3
       },
       "bank_transfer": null,
       "proofs": [],
-      "initiated_at": "2026-12-19T09:43:59.753Z",
+      "initiated_at": "2026-12-20T10:03:48.320Z",
       "confirmed_at": null,
       "failure_reason": null,
-      "created_at": "2026-12-19T09:43:59.753Z"
+      "created_at": "2026-12-20T10:03:48.320Z"
     }
   ]
 }
@@ -6779,10 +6858,10 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000001",
-  "reference": "PAY-0076",
+  "reference": "PAY-0028",
   "invoice": {
     "id": "00000000-0000-4000-8000-000000000002",
-    "reference": "INV-0099",
+    "reference": "INV-0034",
     "status": "issued",
     "total": "1165.00",
     "amount_paid": "0.00",
@@ -6790,7 +6869,7 @@ Example (recorded, ids fake, personal data replaced):
   },
   "project": {
     "id": "00000000-0000-4000-8000-000000000003",
-    "reference": "PRJ-0253",
+    "reference": "PRJ-0113",
     "title": "Radio interviews"
   },
   "method": "bank_transfer",
@@ -6802,18 +6881,18 @@ Example (recorded, ids fake, personal data replaced):
   "invoice_currency": "MWK",
   "exchange_rate": null,
   "status": "pending",
-  "expires_at": "2026-12-26T09:44:00.670Z",
+  "expires_at": "2026-12-27T10:03:49.342Z",
   "payer_phone": null,
   "checkout_url": null,
-  "instructions": "Transfer 1165.00 MWK to the account below and write PAY-0076 as the payment reference, then upload the proof of payment.",
+  "instructions": "Transfer 1165.00 MWK to the account below and write PAY-0028 as the payment reference, then upload the proof of payment.",
   "next_action": {
     "type": "wait",
     "url": null,
-    "poll_url": "/api/v1/payments/-095c-4786-bc2a-",
+    "poll_url": "/api/v1/payments/-563b-4ba1-9839-",
     "poll_after_seconds": 3
   },
   "bank_transfer": {
-    "payment_reference": "PAY-0076",
+    "payment_reference": "PAY-0028",
     "bank_details": null
   },
   "proofs": [
@@ -6822,13 +6901,13 @@ Example (recorded, ids fake, personal data replaced):
       "file_id": "00000000-0000-4000-8000-000000000005",
       "status": "pending",
       "reject_reason": null,
-      "created_at": "2026-12-19T09:44:00.805Z"
+      "created_at": "2026-12-20T10:03:49.503Z"
     }
   ],
-  "initiated_at": "2026-12-19T09:44:00.677Z",
+  "initiated_at": "2026-12-20T10:03:49.347Z",
   "confirmed_at": null,
   "failure_reason": null,
-  "created_at": "2026-12-19T09:44:00.677Z"
+  "created_at": "2026-12-20T10:03:49.347Z"
 }
 ```
 
@@ -6973,14 +7052,14 @@ Example (recorded, ids fake, personal data replaced):
   "proof": {
     "id": "00000000-0000-4000-8000-000000000002",
     "status": "pending",
-    "created_at": "2026-12-19T09:44:00.805Z"
+    "created_at": "2026-12-20T10:03:49.503Z"
   },
   "payment": {
     "id": "00000000-0000-4000-8000-000000000003",
-    "reference": "PAY-0076",
+    "reference": "PAY-0028",
     "invoice": {
       "id": "00000000-0000-4000-8000-000000000004",
-      "reference": "INV-0099",
+      "reference": "INV-0034",
       "status": "issued",
       "total": "1165.00",
       "amount_paid": "0.00",
@@ -6988,7 +7067,7 @@ Example (recorded, ids fake, personal data replaced):
     },
     "project": {
       "id": "00000000-0000-4000-8000-000000000005",
-      "reference": "PRJ-0253",
+      "reference": "PRJ-0113",
       "title": "Radio interviews"
     },
     "method": "bank_transfer",
@@ -7000,18 +7079,18 @@ Example (recorded, ids fake, personal data replaced):
     "invoice_currency": "MWK",
     "exchange_rate": null,
     "status": "pending",
-    "expires_at": "2026-12-26T09:44:00.670Z",
+    "expires_at": "2026-12-27T10:03:49.342Z",
     "payer_phone": null,
     "checkout_url": null,
-    "instructions": "Transfer 1165.00 MWK to the account below and write PAY-0076 as the payment reference, then upload the proof of payment.",
+    "instructions": "Transfer 1165.00 MWK to the account below and write PAY-0028 as the payment reference, then upload the proof of payment.",
     "next_action": {
       "type": "wait",
       "url": null,
-      "poll_url": "/api/v1/payments/-095c-4786-bc2a-",
+      "poll_url": "/api/v1/payments/-563b-4ba1-9839-",
       "poll_after_seconds": 3
     },
     "bank_transfer": {
-      "payment_reference": "PAY-0076",
+      "payment_reference": "PAY-0028",
       "bank_details": null
     },
     "proofs": [
@@ -7020,13 +7099,13 @@ Example (recorded, ids fake, personal data replaced):
         "file_id": "00000000-0000-4000-8000-000000000001",
         "status": "pending",
         "reject_reason": null,
-        "created_at": "2026-12-19T09:44:00.805Z"
+        "created_at": "2026-12-20T10:03:49.503Z"
       }
     ],
-    "initiated_at": "2026-12-19T09:44:00.677Z",
+    "initiated_at": "2026-12-20T10:03:49.347Z",
     "confirmed_at": null,
     "failure_reason": null,
-    "created_at": "2026-12-19T09:44:00.677Z"
+    "created_at": "2026-12-20T10:03:49.347Z"
   }
 }
 ```
@@ -7157,7 +7236,7 @@ Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLO
 <a id="get-service-requests-requestid-deliverables"></a>
 ### GET /service-requests/{requestId}/deliverables
 
-**Purpose:** Versions of the deliverable
+**Purpose:** Versions of the deliverable (Each with delivery_message: the staff message sent with the delivery, or null; and delivered_at)
 
 **Who can call it:** Client account. Access: `Client`. Scope: Own records, or the organisation's records for organisation members.
 
@@ -7219,6 +7298,7 @@ Fields (inferred from recorded responses):
 | `results[].file.name` | string | no | always |  |
 | `results[].file.size_bytes` | number | no | always |  |
 | `results[].file.mime_type` | string | no | always | seen: application/x-subrip, text/plain |
+| `results[].delivery_message` | string | yes | always |  |
 | `results[].delivered_at` | string (date-time) | no | always |  |
 | `results[].approved_at` | null (only null seen) | yes | always |  |
 | `results[].auto_complete_at` | string (date-time) | yes | always |  |
@@ -7236,53 +7316,55 @@ Example (recorded, ids fake, personal data replaced):
       "id": "00000000-0000-4000-8000-000000000001",
       "service_request": {
         "id": "00000000-0000-4000-8000-000000000002",
-        "reference": "REQ-0143",
+        "reference": "REQ-0058",
         "status": "delivered"
       },
       "project": {
         "id": "00000000-0000-4000-8000-000000000003",
-        "reference": "PRJ-0146"
+        "reference": "PRJ-0061"
       },
       "version": 2,
-      "format": "srt",
+      "format": "txt",
       "status": "delivered",
       "is_latest": true,
       "file": {
         "id": "00000000-0000-4000-8000-000000000004",
-        "name": "REQ-0143-subtitles-v2-en.srt",
+        "name": "REQ-0058-v2.txt",
         "size_bytes": 97,
-        "mime_type": "application/x-subrip"
+        "mime_type": "text/plain"
       },
-      "delivered_at": "2026-12-19T09:42:19.466Z",
+      "delivery_message": null,
+      "delivered_at": "2026-12-20T10:03:02.046Z",
       "approved_at": null,
-      "auto_complete_at": "2027-01-02T09:42:19.466Z",
-      "created_at": "2026-12-19T09:42:19.317Z"
+      "auto_complete_at": "2027-01-03T10:03:02.046Z",
+      "created_at": "2026-12-20T10:03:02.054Z"
     },
     {
       "id": "00000000-0000-4000-8000-000000000005",
       "service_request": {
         "id": "00000000-0000-4000-8000-000000000002",
-        "reference": "REQ-0143",
+        "reference": "REQ-0058",
         "status": "delivered"
       },
       "project": {
         "id": "00000000-0000-4000-8000-000000000003",
-        "reference": "PRJ-0146"
+        "reference": "PRJ-0061"
       },
       "version": 1,
-      "format": "srt",
+      "format": "txt",
       "status": "superseded",
       "is_latest": false,
       "file": {
         "id": "00000000-0000-4000-8000-000000000006",
-        "name": "REQ-0143-subtitles-v1-en.srt",
+        "name": "REQ-0058-v1.txt",
         "size_bytes": 97,
-        "mime_type": "application/x-subrip"
+        "mime_type": "text/plain"
       },
-      "delivered_at": "2026-12-19T09:42:18.744Z",
+      "delivery_message": null,
+      "delivered_at": "2026-12-20T10:03:01.682Z",
       "approved_at": null,
       "auto_complete_at": null,
-      "created_at": "2026-12-19T09:42:18.694Z"
+      "created_at": "2026-12-20T10:03:01.690Z"
     }
   ]
 }
@@ -7314,7 +7396,7 @@ Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLO
 <a id="get-deliverables-deliverableid"></a>
 ### GET /deliverables/{deliverableId}
 
-**Purpose:** Deliverable detail (Includes revisions, its 20 newest revision requests, and revision_count)
+**Purpose:** Deliverable detail (Includes revisions, its 20 newest revision requests, and revision_count; delivery_message, the staff message sent with the delivery, or null; delivered_at)
 
 **Who can call it:** Client account. Access: `Client`. Scope: Own records, or the organisation's records for organisation members.
 
@@ -7353,14 +7435,15 @@ Fields (inferred from recorded responses):
 | `project.id` | string (uuid) | no | always |  |
 | `project.reference` | string | no | always |  |
 | `version` | number | no | always |  |
-| `format` | string | no | always | seen: txt |
+| `format` | string | no | always | seen: srt, txt |
 | `status` | string | no | always | seen: delivered, superseded |
 | `is_latest` | boolean | no | always |  |
 | `file` | object | no | always |  |
 | `file.id` | string (uuid) | no | always |  |
 | `file.name` | string | no | always |  |
 | `file.size_bytes` | number | no | always |  |
-| `file.mime_type` | string | no | always | seen: text/plain |
+| `file.mime_type` | string | no | always | seen: application/x-subrip, text/plain |
+| `delivery_message` | string | yes | always |  |
 | `delivered_at` | string (date-time) | no | always |  |
 | `approved_at` | null (only null seen) | yes | always |  |
 | `auto_complete_at` | string (date-time) | yes | always |  |
@@ -7388,12 +7471,12 @@ Example (recorded, ids fake, personal data replaced):
   "id": "00000000-0000-4000-8000-000000000001",
   "service_request": {
     "id": "00000000-0000-4000-8000-000000000002",
-    "reference": "REQ-0217",
+    "reference": "REQ-0058",
     "status": "delivered"
   },
   "project": {
     "id": "00000000-0000-4000-8000-000000000003",
-    "reference": "PRJ-0213"
+    "reference": "PRJ-0061"
   },
   "version": 1,
   "format": "txt",
@@ -7401,14 +7484,15 @@ Example (recorded, ids fake, personal data replaced):
   "is_latest": false,
   "file": {
     "id": "00000000-0000-4000-8000-000000000004",
-    "name": "REQ-0217-v1.txt",
+    "name": "REQ-0058-v1.txt",
     "size_bytes": 97,
     "mime_type": "text/plain"
   },
-  "delivered_at": "2026-12-19T09:43:13.840Z",
+  "delivery_message": null,
+  "delivered_at": "2026-12-20T10:03:01.682Z",
   "approved_at": null,
   "auto_complete_at": null,
-  "created_at": "2026-12-19T09:43:13.850Z",
+  "created_at": "2026-12-20T10:03:01.690Z",
   "revisions": [
     {
       "id": "00000000-0000-4000-8000-000000000005",
@@ -7423,8 +7507,8 @@ Example (recorded, ids fake, personal data replaced):
       },
       "comment_count": 2,
       "resolved_at": null,
-      "created_at": "2026-12-19T09:43:14.050Z",
-      "updated_at": "2026-12-19T09:43:14.050Z"
+      "created_at": "2026-12-20T10:03:01.932Z",
+      "updated_at": "2026-12-20T10:03:01.932Z"
     }
   ],
   "revision_count": 1
@@ -7507,7 +7591,7 @@ Example (recorded, ids fake, personal data replaced):
   "type": "subtitles",
   "format": "srt",
   "file_id": "00000000-0000-4000-8000-000000000001",
-  "file_name": "Chisomo Kumwenda",
+  "file_name": "Mphatso Chirwa",
   "size_bytes": 162,
   "cues": [
     {
@@ -7594,8 +7678,8 @@ Example (recorded, ids fake, personal data replaced):
 {
   "url": "https://api.example.com/dev-storage/object?signature=…(shortened)",
   "expires_in": 300,
-  "expires_at": "2026-12-19T09:48:11.720Z",
-  "file_name": "Takondwa Mbewe"
+  "expires_at": "2026-12-20T10:07:59.685Z",
+  "file_name": "Limbani Gondwe"
 }
 ```
 
@@ -7672,6 +7756,7 @@ Fields (inferred from recorded responses):
 | `file.name` | string | no | always |  |
 | `file.size_bytes` | number | no | always |  |
 | `file.mime_type` | string | no | always | seen: application/x-subrip, text/plain |
+| `delivery_message` | null (only null seen) | yes | always |  |
 | `delivered_at` | string (date-time) | no | always |  |
 | `approved_at` | string (date-time) | no | always |  |
 | `auto_complete_at` | null (only null seen) | yes | always |  |
@@ -7699,12 +7784,12 @@ Example (recorded, ids fake, personal data replaced):
   "id": "00000000-0000-4000-8000-000000000001",
   "service_request": {
     "id": "00000000-0000-4000-8000-000000000002",
-    "reference": "REQ-0226",
+    "reference": "REQ-0067",
     "status": "completed"
   },
   "project": {
     "id": "00000000-0000-4000-8000-000000000003",
-    "reference": "PRJ-0222"
+    "reference": "PRJ-0070"
   },
   "version": 1,
   "format": "srt",
@@ -7712,14 +7797,15 @@ Example (recorded, ids fake, personal data replaced):
   "is_latest": true,
   "file": {
     "id": "00000000-0000-4000-8000-000000000004",
-    "name": "REQ-0226-subtitles-v1-en.srt",
+    "name": "REQ-0067-subtitles-v1-en.srt",
     "size_bytes": 97,
     "mime_type": "application/x-subrip"
   },
-  "delivered_at": "2026-12-19T09:43:34.651Z",
-  "approved_at": "2026-12-19T09:43:34.967Z",
+  "delivery_message": null,
+  "delivered_at": "2026-12-20T10:03:12.126Z",
+  "approved_at": "2026-12-20T10:03:12.439Z",
   "auto_complete_at": null,
-  "created_at": "2026-12-19T09:43:34.620Z",
+  "created_at": "2026-12-20T10:03:12.083Z",
   "revisions": [
     {
       "id": "00000000-0000-4000-8000-000000000005",
@@ -7733,9 +7819,9 @@ Example (recorded, ids fake, personal data replaced):
         "name": "Takondwa Mbewe"
       },
       "comment_count": 1,
-      "resolved_at": "2026-12-19T09:43:34.849Z",
-      "created_at": "2026-12-19T09:43:34.762Z",
-      "updated_at": "2026-12-19T09:43:34.862Z"
+      "resolved_at": "2026-12-20T10:03:12.327Z",
+      "created_at": "2026-12-20T10:03:12.213Z",
+      "updated_at": "2026-12-20T10:03:12.326Z"
     }
   ],
   "revision_count": 1
@@ -7866,6 +7952,7 @@ Fields (inferred from recorded responses):
 | `deliverable.file.name` | string | no | always |  |
 | `deliverable.file.size_bytes` | number | no | always |  |
 | `deliverable.file.mime_type` | string | no | always | seen: application/x-subrip, text/plain |
+| `deliverable.delivery_message` | null (only null seen) | yes | always |  |
 | `deliverable.delivered_at` | string (date-time) | no | always |  |
 | `deliverable.approved_at` | null (only null seen) | yes | always |  |
 | `deliverable.auto_complete_at` | string (date-time) | no | always |  |
@@ -7901,32 +7988,33 @@ Example (recorded, ids fake, personal data replaced):
   },
   "comment_count": 3,
   "resolved_at": null,
-  "created_at": "2026-12-19T09:43:15.415Z",
-  "updated_at": "2026-12-19T09:43:15.415Z",
+  "created_at": "2026-12-20T10:03:03.371Z",
+  "updated_at": "2026-12-20T10:03:03.371Z",
   "deliverable": {
     "id": "00000000-0000-4000-8000-000000000003",
     "service_request": {
       "id": "00000000-0000-4000-8000-000000000005",
-      "reference": "REQ-0220",
+      "reference": "REQ-0061",
       "status": "revision_requested"
     },
     "project": {
       "id": "00000000-0000-4000-8000-000000000006",
-      "reference": "PRJ-0216"
+      "reference": "PRJ-0064"
     },
     "version": 1,
     "format": "txt",
     "status": "delivered",
     "file": {
       "id": "00000000-0000-4000-8000-000000000007",
-      "name": "REQ-0220-v1.txt",
+      "name": "REQ-0061-v1.txt",
       "size_bytes": 97,
       "mime_type": "text/plain"
     },
-    "delivered_at": "2026-12-19T09:43:15.245Z",
+    "delivery_message": null,
+    "delivered_at": "2026-12-20T10:03:03.153Z",
     "approved_at": null,
-    "auto_complete_at": "2027-01-02T09:43:15.245Z",
-    "created_at": "2026-12-19T09:43:15.255Z"
+    "auto_complete_at": "2027-01-03T10:03:03.153Z",
+    "created_at": "2026-12-20T10:03:03.164Z"
   },
   "comments": [
     {
@@ -7942,8 +8030,8 @@ Example (recorded, ids fake, personal data replaced):
       "anchor_ref": null,
       "comment": "Cue 2 is late",
       "is_resolved": false,
-      "created_at": "2026-12-19T09:43:15.414Z",
-      "updated_at": "2026-12-19T09:43:15.414Z"
+      "created_at": "2026-12-20T10:03:03.372Z",
+      "updated_at": "2026-12-20T10:03:03.372Z"
     },
     {
       "id": "00000000-0000-4000-8000-000000000009",
@@ -7958,8 +8046,8 @@ Example (recorded, ids fake, personal data replaced):
       "anchor_ref": "00000000-0000-4000-8000-000000000001",
       "comment": "Typo",
       "is_resolved": false,
-      "created_at": "2026-12-19T09:43:15.415Z",
-      "updated_at": "2026-12-19T09:43:15.415Z"
+      "created_at": "2026-12-20T10:03:03.373Z",
+      "updated_at": "2026-12-20T10:03:03.373Z"
     }
   ]
 }
@@ -8075,8 +8163,8 @@ Example (recorded, ids fake, personal data replaced):
       },
       "comment_count": 2,
       "resolved_at": null,
-      "created_at": "2026-12-19T09:43:14.050Z",
-      "updated_at": "2026-12-19T09:43:14.050Z"
+      "created_at": "2026-12-20T10:03:01.932Z",
+      "updated_at": "2026-12-20T10:03:01.932Z"
     }
   ]
 }
@@ -8168,6 +8256,7 @@ Fields (inferred from recorded responses):
 | `deliverable.file.name` | string | no | always |  |
 | `deliverable.file.size_bytes` | number | no | always |  |
 | `deliverable.file.mime_type` | string | no | always | seen: text/plain |
+| `deliverable.delivery_message` | null (only null seen) | yes | always |  |
 | `deliverable.delivered_at` | string (date-time) | no | always |  |
 | `deliverable.approved_at` | null (only null seen) | yes | always |  |
 | `deliverable.auto_complete_at` | string (date-time) | no | always |  |
@@ -8203,32 +8292,33 @@ Example (recorded, ids fake, personal data replaced):
   },
   "comment_count": 2,
   "resolved_at": null,
-  "created_at": "2026-12-19T09:43:15.738Z",
-  "updated_at": "2026-12-19T09:43:15.738Z",
+  "created_at": "2026-12-20T10:03:03.781Z",
+  "updated_at": "2026-12-20T10:03:03.781Z",
   "deliverable": {
     "id": "00000000-0000-4000-8000-000000000002",
     "service_request": {
       "id": "00000000-0000-4000-8000-000000000004",
-      "reference": "REQ-0221",
+      "reference": "REQ-0062",
       "status": "revision_requested"
     },
     "project": {
       "id": "00000000-0000-4000-8000-000000000005",
-      "reference": "PRJ-0217"
+      "reference": "PRJ-0065"
     },
     "version": 1,
     "format": "txt",
     "status": "delivered",
     "file": {
       "id": "00000000-0000-4000-8000-000000000006",
-      "name": "REQ-0221-v1.txt",
+      "name": "REQ-0062-v1.txt",
       "size_bytes": 97,
       "mime_type": "text/plain"
     },
-    "delivered_at": "2026-12-19T09:43:15.662Z",
+    "delivery_message": null,
+    "delivered_at": "2026-12-20T10:03:03.641Z",
     "approved_at": null,
-    "auto_complete_at": "2027-01-02T09:43:15.662Z",
-    "created_at": "2026-12-19T09:43:15.672Z"
+    "auto_complete_at": "2027-01-03T10:03:03.641Z",
+    "created_at": "2026-12-20T10:03:03.649Z"
   },
   "comments": [
     {
@@ -8244,8 +8334,8 @@ Example (recorded, ids fake, personal data replaced):
       "anchor_ref": null,
       "comment": "Wrong speaker here",
       "is_resolved": false,
-      "created_at": "2026-12-19T09:43:15.735Z",
-      "updated_at": "2026-12-19T09:43:15.735Z"
+      "created_at": "2026-12-20T10:03:03.782Z",
+      "updated_at": "2026-12-20T10:03:03.782Z"
     },
     {
       "id": "00000000-0000-4000-8000-000000000008",
@@ -8260,8 +8350,8 @@ Example (recorded, ids fake, personal data replaced):
       "anchor_ref": null,
       "comment": "Also here, at 0:02",
       "is_resolved": true,
-      "created_at": "2026-12-19T09:43:15.817Z",
-      "updated_at": "2026-12-19T09:43:15.933Z"
+      "created_at": "2026-12-20T10:03:03.870Z",
+      "updated_at": "2026-12-20T10:03:04.011Z"
     }
   ]
 }
@@ -8372,8 +8462,8 @@ Example (recorded, ids fake, personal data replaced):
   "anchor_ref": null,
   "comment": "Also here",
   "is_resolved": false,
-  "created_at": "2026-12-19T09:43:15.817Z",
-  "updated_at": "2026-12-19T09:43:15.817Z"
+  "created_at": "2026-12-20T10:03:03.870Z",
+  "updated_at": "2026-12-20T10:03:03.870Z"
 }
 ```
 
@@ -8480,8 +8570,8 @@ Example (recorded, ids fake, personal data replaced):
   "anchor_ref": null,
   "comment": "Also here, at 0:02",
   "is_resolved": false,
-  "created_at": "2026-12-19T09:43:15.817Z",
-  "updated_at": "2026-12-19T09:43:15.887Z"
+  "created_at": "2026-12-20T10:03:03.870Z",
+  "updated_at": "2026-12-20T10:03:03.945Z"
 }
 ```
 
@@ -8582,61 +8672,61 @@ Example (recorded, ids fake, personal data replaced):
 
 ```json
 {
-  "count": 11,
+  "count": 4,
   "next": null,
   "previous": null,
   "results": [
     {
       "id": "00000000-0000-4000-8000-000000000001",
-      "conversation_type": "project",
-      "subject": "Radio interviews",
-      "project": {
+      "conversation_type": "support",
+      "subject": "Cannot download my file",
+      "project": null,
+      "ticket": {
         "id": "00000000-0000-4000-8000-000000000002",
-        "reference": "PRJ-0239",
-        "title": "Radio interviews"
+        "reference": "TCK-0013",
+        "status": "in_progress"
       },
-      "ticket": null,
-      "last_message_at": "2026-12-19T09:43:48.312Z",
-      "created_at": "2026-12-19T09:43:48.235Z",
+      "last_message_at": "2026-12-20T10:02:34.495Z",
+      "created_at": "2026-12-20T10:02:34.351Z",
       "is_muted": false,
-      "last_read_at": "2026-12-19T09:43:48.312Z",
+      "last_read_at": "2026-12-20T10:02:34.348Z",
       "last_message": {
         "id": "00000000-0000-4000-8000-000000000003",
         "sender": {
           "id": "00000000-0000-4000-8000-000000000004",
-          "name": "Takondwa Mbewe",
-          "user_type": "client"
+          "name": "Mphatso Chirwa",
+          "user_type": "staff"
         },
         "status": "sent",
-        "body": "Two",
-        "created_at": "2026-12-19T09:43:48.312Z"
+        "body": "Here it is.",
+        "created_at": "2026-12-20T10:02:34.495Z"
       },
-      "unread_count": 0
+      "unread_count": 2
     },
     {
       "id": "00000000-0000-4000-8000-000000000005",
-      "conversation_type": "project",
-      "subject": "Radio interviews",
-      "project": {
+      "conversation_type": "support",
+      "subject": "Cannot download my file",
+      "project": null,
+      "ticket": {
         "id": "00000000-0000-4000-8000-000000000006",
-        "reference": "PRJ-0237",
-        "title": "Radio interviews"
+        "reference": "TCK-0012",
+        "status": "open"
       },
-      "ticket": null,
-      "last_message_at": "2026-12-19T09:43:47.640Z",
-      "created_at": "2026-12-19T09:43:47.584Z",
+      "last_message_at": "2026-12-20T10:02:33.978Z",
+      "created_at": "2026-12-20T10:02:33.987Z",
       "is_muted": false,
-      "last_read_at": "2026-12-19T09:43:47.640Z",
+      "last_read_at": "2026-12-20T10:02:33.978Z",
       "last_message": {
         "id": "00000000-0000-4000-8000-000000000007",
         "sender": {
-          "id": "00000000-0000-4000-8000-000000000004",
+          "id": "00000000-0000-4000-8000-000000000008",
           "name": "Takondwa Mbewe",
           "user_type": "client"
         },
         "status": "sent",
-        "body": "See files",
-        "created_at": "2026-12-19T09:43:47.640Z"
+        "body": "The download link says expired.",
+        "created_at": "2026-12-20T10:02:33.978Z"
       },
       "unread_count": 0
     }
@@ -8724,12 +8814,12 @@ Example (recorded, ids fake, personal data replaced):
   "subject": "Radio interviews",
   "project": {
     "id": "00000000-0000-4000-8000-000000000002",
-    "reference": "PRJ-0228",
+    "reference": "PRJ-0088",
     "title": "Radio interviews"
   },
   "ticket": null,
   "last_message_at": null,
-  "created_at": "2026-12-19T09:43:43.780Z",
+  "created_at": "2026-12-20T10:03:32.150Z",
   "is_participant": true,
   "last_read_at": null,
   "unread_count": 0,
@@ -8802,8 +8892,6 @@ Query parameters:
 | `before` | string | no | max length 500 |
 | `limit` | integer | no | min 1; max 100; default 30 |
 
-Example query: `?limit=5`
-
 #### Response
 
 Success: 200 · Content-Type: application/json
@@ -8848,28 +8936,28 @@ Example (recorded, ids fake, personal data replaced):
       "message_type": "user",
       "channel": "portal",
       "status": "sent",
-      "body": "m1",
+      "body": "The download link says expired.",
       "attachments": [],
       "reply_to_id": null,
       "edited_at": null,
-      "created_at": "2026-12-19T09:42:48.140Z"
+      "created_at": "2026-12-20T10:02:34.348Z"
     },
     {
       "id": "00000000-0000-4000-8000-000000000004",
       "conversation_id": "00000000-0000-4000-8000-000000000002",
       "sender": {
-        "id": "00000000-0000-4000-8000-000000000003",
-        "name": "Takondwa Mbewe",
-        "user_type": "client"
+        "id": "00000000-0000-4000-8000-000000000005",
+        "name": "Mphatso Chirwa",
+        "user_type": "staff"
       },
       "message_type": "user",
       "channel": "portal",
       "status": "sent",
-      "body": "m2",
+      "body": "We are sending a new link.",
       "attachments": [],
       "reply_to_id": null,
       "edited_at": null,
-      "created_at": "2026-12-19T09:42:49.140Z"
+      "created_at": "2026-12-20T10:02:34.397Z"
     }
   ]
 }
@@ -8997,7 +9085,7 @@ Example (recorded, ids fake, personal data replaced):
   ],
   "reply_to_id": null,
   "edited_at": null,
-  "created_at": "2026-12-19T09:43:47.640Z"
+  "created_at": "2026-12-20T10:03:36.410Z"
 }
 ```
 
@@ -9005,7 +9093,7 @@ Example (recorded, ids fake, personal data replaced):
 
 | Status | Code | When | Source |
 | --- | --- | --- | --- |
-| 400 | `VALIDATION_ERROR` | The request is not valid | seen in tests |
+| 400 | `VALIDATION_ERROR` | This conversation does not accept attachments yet | seen in tests |
 | 401 | `TOKEN_EXPIRED` | The access token has expired: refresh it | middleware |
 | 401 | `UNAUTHORIZED` | Authentication is required | seen in tests |
 | 404 | `NOT_FOUND` | Conversation not found | seen in tests |
@@ -9066,7 +9154,7 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "conversation_id": "00000000-0000-4000-8000-000000000001",
-  "last_read_at": "2026-12-19T09:43:45.199Z",
+  "last_read_at": "2026-12-20T10:03:33.658Z",
   "unread_count": 0
 }
 ```
@@ -9172,7 +9260,7 @@ Example (recorded, ids fake, personal data replaced):
       },
       "is_read": false,
       "read_at": null,
-      "created_at": "2026-12-19T09:48:52.951Z"
+      "created_at": "2026-12-20T10:09:10.909Z"
     },
     {
       "id": "00000000-0000-4000-8000-000000000003",
@@ -9193,7 +9281,7 @@ Example (recorded, ids fake, personal data replaced):
       },
       "is_read": false,
       "read_at": null,
-      "created_at": "2026-12-19T09:48:52.940Z"
+      "created_at": "2026-12-20T10:09:10.898Z"
     }
   ]
 }
@@ -9338,8 +9426,8 @@ Example (recorded, ids fake, personal data replaced):
     "project_reference": "PRJ-1"
   },
   "is_read": true,
-  "read_at": "2026-12-19T09:48:53.285Z",
-  "created_at": "2026-12-19T09:48:52.912Z"
+  "read_at": "2026-12-20T10:09:11.249Z",
+  "created_at": "2026-12-20T10:09:10.882Z"
 }
 ```
 
@@ -9499,7 +9587,7 @@ Example (recorded, ids fake, personal data replaced):
   "results": [
     {
       "id": "00000000-0000-4000-8000-000000000001",
-      "reference": "TCK-0011",
+      "reference": "TCK-0005",
       "subject": "Closed one",
       "description": "The download button does nothing.",
       "category": "technical",
@@ -9508,15 +9596,15 @@ Example (recorded, ids fake, personal data replaced):
       "source": "portal",
       "project": null,
       "conversation_id": "00000000-0000-4000-8000-000000000002",
-      "first_response_due_at": "2026-12-20T09:42:31.453Z",
+      "first_response_due_at": "2026-12-21T10:02:12.155Z",
       "first_responded_at": null,
       "resolved_at": null,
-      "created_at": "2026-12-19T09:42:31.463Z",
-      "updated_at": "2026-12-19T09:42:31.492Z"
+      "created_at": "2026-12-20T10:02:12.159Z",
+      "updated_at": "2026-12-20T10:02:12.182Z"
     },
     {
       "id": "00000000-0000-4000-8000-000000000003",
-      "reference": "TCK-0010",
+      "reference": "TCK-0004",
       "subject": "Org ticket",
       "description": "The download button does nothing.",
       "category": "technical",
@@ -9525,11 +9613,11 @@ Example (recorded, ids fake, personal data replaced):
       "source": "portal",
       "project": null,
       "conversation_id": "00000000-0000-4000-8000-000000000004",
-      "first_response_due_at": "2026-12-20T09:42:31.414Z",
+      "first_response_due_at": "2026-12-21T10:02:12.118Z",
       "first_responded_at": null,
       "resolved_at": null,
-      "created_at": "2026-12-19T09:42:31.424Z",
-      "updated_at": "2026-12-19T09:42:31.424Z"
+      "created_at": "2026-12-20T10:02:12.123Z",
+      "updated_at": "2026-12-20T10:02:12.123Z"
     }
   ]
 }
@@ -9640,7 +9728,7 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000002",
-  "reference": "TCK-0008",
+  "reference": "TCK-0002",
   "subject": "Cannot download my transcript",
   "description": "The download button does nothing.",
   "category": "technical",
@@ -9649,15 +9737,15 @@ Example (recorded, ids fake, personal data replaced):
   "source": "portal",
   "project": {
     "id": "00000000-0000-4000-8000-000000000001",
-    "reference": "PRJ-0158",
+    "reference": "PRJ-0001",
     "title": "Radio interviews"
   },
   "conversation_id": "00000000-0000-4000-8000-000000000003",
-  "first_response_due_at": "2026-12-20T09:42:30.992Z",
+  "first_response_due_at": "2026-12-21T10:02:11.714Z",
   "first_responded_at": null,
   "resolved_at": null,
-  "created_at": "2026-12-19T09:42:31.002Z",
-  "updated_at": "2026-12-19T09:42:31.002Z",
+  "created_at": "2026-12-20T10:02:11.718Z",
+  "updated_at": "2026-12-20T10:02:11.718Z",
   "messages": [
     {
       "id": "00000000-0000-4000-8000-000000000004",
@@ -9674,7 +9762,7 @@ Example (recorded, ids fake, personal data replaced):
       "attachments": [],
       "reply_to_id": null,
       "edited_at": null,
-      "created_at": "2026-12-19T09:42:30.993Z"
+      "created_at": "2026-12-20T10:02:11.715Z"
     }
   ]
 }
@@ -9769,7 +9857,7 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000001",
-  "reference": "TCK-0021",
+  "reference": "TCK-0013",
   "subject": "Cannot download my file",
   "description": "The download link says expired.",
   "category": "delivery",
@@ -9778,11 +9866,11 @@ Example (recorded, ids fake, personal data replaced):
   "source": "portal",
   "project": null,
   "conversation_id": "00000000-0000-4000-8000-000000000002",
-  "first_response_due_at": "2026-12-20T09:46:53.664Z",
-  "first_responded_at": "2026-12-19T09:46:53.736Z",
+  "first_response_due_at": "2026-12-21T10:02:34.347Z",
+  "first_responded_at": "2026-12-20T10:02:34.407Z",
   "resolved_at": null,
-  "created_at": "2026-12-19T09:46:53.668Z",
-  "updated_at": "2026-12-19T09:46:53.714Z",
+  "created_at": "2026-12-20T10:02:34.349Z",
+  "updated_at": "2026-12-20T10:02:34.395Z",
   "messages": [
     {
       "id": "00000000-0000-4000-8000-000000000003",
@@ -9799,7 +9887,7 @@ Example (recorded, ids fake, personal data replaced):
       "attachments": [],
       "reply_to_id": null,
       "edited_at": null,
-      "created_at": "2026-12-19T09:46:53.665Z"
+      "created_at": "2026-12-20T10:02:34.348Z"
     },
     {
       "id": "00000000-0000-4000-8000-000000000005",
@@ -9816,7 +9904,7 @@ Example (recorded, ids fake, personal data replaced):
       "attachments": [],
       "reply_to_id": null,
       "edited_at": null,
-      "created_at": "2026-12-19T09:46:53.717Z"
+      "created_at": "2026-12-20T10:02:34.397Z"
     }
   ]
 }
@@ -9928,7 +10016,7 @@ Example (recorded, ids fake, personal data replaced):
 {
   "ticket": {
     "id": "00000000-0000-4000-8000-000000000001",
-    "reference": "TCK-0022",
+    "reference": "TCK-0014",
     "subject": "Cannot download my file",
     "description": "The download link says expired.",
     "category": "billing",
@@ -9937,11 +10025,11 @@ Example (recorded, ids fake, personal data replaced):
     "source": "portal",
     "project": null,
     "conversation_id": "00000000-0000-4000-8000-000000000002",
-    "first_response_due_at": "2026-12-20T09:46:54.334Z",
-    "first_responded_at": "2026-12-19T09:46:54.457Z",
+    "first_response_due_at": "2026-12-21T10:02:34.830Z",
+    "first_responded_at": "2026-12-20T10:02:34.986Z",
     "resolved_at": null,
-    "created_at": "2026-12-19T09:46:54.337Z",
-    "updated_at": "2026-12-19T09:46:54.531Z"
+    "created_at": "2026-12-20T10:02:34.832Z",
+    "updated_at": "2026-12-20T10:02:35.065Z"
   },
   "message": {
     "id": "00000000-0000-4000-8000-000000000003",
@@ -9958,7 +10046,7 @@ Example (recorded, ids fake, personal data replaced):
     "attachments": [],
     "reply_to_id": null,
     "edited_at": null,
-    "created_at": "2026-12-19T09:46:54.531Z"
+    "created_at": "2026-12-20T10:02:35.067Z"
   }
 }
 ```
@@ -10040,7 +10128,7 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000001",
-  "reference": "TCK-0022",
+  "reference": "TCK-0014",
   "subject": "Cannot download my file",
   "description": "The download link says expired.",
   "category": "billing",
@@ -10049,11 +10137,11 @@ Example (recorded, ids fake, personal data replaced):
   "source": "portal",
   "project": null,
   "conversation_id": "00000000-0000-4000-8000-000000000002",
-  "first_response_due_at": "2026-12-20T09:46:54.334Z",
-  "first_responded_at": "2026-12-19T09:46:54.457Z",
-  "resolved_at": "2026-12-19T09:46:54.591Z",
-  "created_at": "2026-12-19T09:46:54.337Z",
-  "updated_at": "2026-12-19T09:46:54.598Z"
+  "first_response_due_at": "2026-12-21T10:02:34.830Z",
+  "first_responded_at": "2026-12-20T10:02:34.986Z",
+  "resolved_at": "2026-12-20T10:02:35.107Z",
+  "created_at": "2026-12-20T10:02:34.832Z",
+  "updated_at": "2026-12-20T10:02:35.111Z"
 }
 ```
 

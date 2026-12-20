@@ -710,7 +710,7 @@ export type AdminListPermissionsResponse = {
       /** format: uuid */
       id: string;
       code: string;
-      /** values seen: approve, assign, change_status, confirm_payment, create, delete, download, edit, export, manage, payout, publish, refund, reply, review, send, suspend, view, work */
+      /** values seen: approve, assign, change_status, confirm_payment, create, delete, download, edit, export, manage, payout, publish, refund, reply, review, send, suspend, view, view_all, work */
       action: string;
       description: null;
       is_sensitive: boolean;
@@ -898,7 +898,7 @@ export type AdminDuplicateRoleResponse = {
   permissions: {
     code: string;
     module: string;
-    /** values seen: approve, assign, change_status, confirm_payment, create, delete, download, edit, export, payout, publish, refund, reply, review, send, suspend, view, work */
+    /** values seen: approve, assign, change_status, confirm_payment, create, delete, download, edit, export, payout, publish, refund, reply, review, send, suspend, view, view_all, work */
     action: string;
     /** values seen: all */
     scope: string;

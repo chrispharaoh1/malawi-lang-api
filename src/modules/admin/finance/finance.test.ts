@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { adminGet, adminPost, staffWith } from '../../../../tests/helpers/admin.js';
+import { adminGet, adminPost, assignOfficer, staffWith } from '../../../../tests/helpers/admin.js';
 import { expectError, PASSWORD } from '../../../../tests/helpers/auth.js';
 import { invoicedProject, newKey, payApi } from '../../../../tests/helpers/billing.js';
 import { clearSetting, setSetting } from '../../../../tests/helpers/linguists.js';
@@ -579,10 +579,8 @@ describe('finance summary', () => {
     const scoped = await staffWith(['finance:view'], 'own');
     const a = await invoicedProject(client, serviceCode);
     const b = await withProof();
-    await prisma.projects.updateMany({
-      where: { id: { in: [a.projectId, b.projectId] } },
-      data: { assigned_officer_id: scoped.id },
-    });
+    await assignOfficer(a.projectId, scoped.id);
+    await assignOfficer(b.projectId, scoped.id);
     await record(a.invoiceId, cash('1165'));
     await prisma.invoices.update({
       where: { id: b.invoiceId },

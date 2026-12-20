@@ -1,54 +1,80 @@
 import type { Prisma } from '@prisma/client';
 import type { AuthUser } from '../common/types.js';
 import type { Scope } from '../config/permissions.js';
-import { scopeWhere } from './permission.service.js';
+import { hasPermission, scopeWhere } from './permission.service.js';
 
 /*
- * How a staff permission scope limits orders (admin portal):
- *   all             -> every record;
- *   own (team, org) -> work assigned to the officer: a request is in scope when it, or its
- *                      project, is assigned to them; a project when it, or any of its
- *                      requests, is. Quotes, invoices and payments follow their project, and a
- *                      client is in scope when one of their projects is.
- * "team" has no team table yet and is treated as own (see permission.service.ts); "org" has
- * no meaning for staff and falls back to own as well.
+ * Which projects (and everything in them) a staff member reaches in the admin portal
+ * (Prompt B8):
+ *   projects:view_all -> every project, request, task, file, message, quote, invoice and
+ *                        payment (granted to super admin, admin and moderator);
+ *   without it        -> only projects they are assigned to as a responsible officer
+ *                        (project_officers, set by POST /admin/projects/{id}/officers), and
+ *                        projects with a task or staff step assigned to them. Nothing else.
+ * Quotes, invoices and payments follow their project; a client is in scope when one of their
+ * projects is. The scope of the permission itself (all, team, own) no longer widens or narrows
+ * project access: projects:view_all decides. Every query applies this inside the database
+ * query; a record out of reach answers 404, never 403.
+ *
+ * scopedOfficerId keeps the permission-scope meaning ("own" = assigned to me) for records that
+ * are not projects (support tickets and enquiries).
  */
 
-/** The officer id that limits the query, or null for scope all. */
+export const VIEW_ALL_PROJECTS = 'projects:view_all';
+
+/** The officer id that limits a permission-scoped query (tickets, enquiries), or null for "all". */
 export function scopedOfficerId(user: AuthUser, scope: Scope): string | null {
   const where = scopeWhere(user, scope, { ownerField: 'assigned_officer_id' });
   return where.assigned_officer_id ?? null;
 }
 
-export function staffProjectWhere(user: AuthUser, scope: Scope): Prisma.projectsWhereInput {
-  const officerId = scopedOfficerId(user, scope);
-  if (!officerId) return {};
+/** True when the staff member sees every project (projects:view_all). */
+export function seesAllProjects(user: AuthUser): boolean {
+  return hasPermission(user, VIEW_ALL_PROJECTS);
+}
+
+/** The user whose assignments limit project access, or null when they see every project. */
+export function projectAccessUserId(user: AuthUser): string | null {
+  return seesAllProjects(user) ? null : user.id;
+}
+
+/** Projects a given user is assigned to (responsible officer, or a task in it). */
+export function assignedProjectWhere(userId: string): Prisma.projectsWhereInput {
   return {
     OR: [
-      { assigned_officer_id: officerId },
-      { service_requests: { some: { assigned_officer_id: officerId } } },
+      { project_officers: { some: { user_id: userId } } },
+      { service_requests: { some: { tasks: { some: { assignee_id: userId } } } } },
     ],
   };
 }
 
-export function staffRequestWhere(user: AuthUser, scope: Scope): Prisma.service_requestsWhereInput {
-  const officerId = scopedOfficerId(user, scope);
-  if (!officerId) return {};
-  return {
-    OR: [{ assigned_officer_id: officerId }, { projects: { assigned_officer_id: officerId } }],
-  };
+/**
+ * The projects the staff member may see. `scope` is kept in the signature for the callers
+ * (it is the scope of the route's permission) but no longer changes the answer.
+ */
+export function staffProjectWhere(user: AuthUser, _scope?: Scope): Prisma.projectsWhereInput {
+  const userId = projectAccessUserId(user);
+  return userId ? assignedProjectWhere(userId) : {};
 }
 
-export function staffClientWhere(user: AuthUser, scope: Scope): Prisma.usersWhereInput {
-  if (!scopedOfficerId(user, scope)) return {};
+export function staffRequestWhere(
+  user: AuthUser,
+  scope?: Scope,
+): Prisma.service_requestsWhereInput {
+  const userId = projectAccessUserId(user);
+  return userId ? { projects: staffProjectWhere(user, scope) } : {};
+}
+
+export function staffClientWhere(user: AuthUser, scope?: Scope): Prisma.usersWhereInput {
+  if (!projectAccessUserId(user)) return {};
   return { projects_projects_client_user_idTousers: { some: staffProjectWhere(user, scope) } };
 }
 
-/** A task is in scope when it is assigned to the staff member, or its request is in scope. */
-export function staffTaskWhere(user: AuthUser, scope: Scope): Prisma.tasksWhereInput {
-  const officerId = scopedOfficerId(user, scope);
-  if (!officerId) return {};
+/** A task is in scope when it is assigned to the staff member, or its project is in scope. */
+export function staffTaskWhere(user: AuthUser, scope?: Scope): Prisma.tasksWhereInput {
+  const userId = projectAccessUserId(user);
+  if (!userId) return {};
   return {
-    OR: [{ assignee_id: officerId }, { service_requests: staffRequestWhere(user, scope) }],
+    OR: [{ assignee_id: userId }, { service_requests: staffRequestWhere(user, scope) }],
   };
 }

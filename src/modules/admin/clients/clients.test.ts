@@ -5,6 +5,7 @@ import {
   adminGet,
   adminPatch,
   adminPost,
+  assignOfficer,
   idsOf,
   staffWith,
   submittedProject,
@@ -356,10 +357,7 @@ describe('scope own', () => {
     const search = () => adminGet(own, `/clients?q=${encodeURIComponent(client.email)}`);
     expect((await search()).body.count).toBe(0);
     expectError(await adminGet(own, `/clients/${client.id}`), 404, 'NOT_FOUND');
-    await prisma.projects.update({
-      where: { id: projectId },
-      data: { assigned_officer_id: own.id },
-    });
+    await assignOfficer(projectId, own.id);
     expect(idsOf((await search()).body.results)).toEqual([client.id]);
     expect((await adminGet(own, `/clients/${client.id}`)).body.recent_projects).toHaveLength(1);
   });

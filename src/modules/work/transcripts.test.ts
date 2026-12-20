@@ -479,7 +479,7 @@ describe('waveform', () => {
 });
 
 describe('submit checks (unit)', () => {
-  it('reports errors and coverage warnings', () => {
+  it('reports warnings by default, and errors only for rules in block_submit', () => {
     const s = (seq: number, start: number, end: number, text: string, extra = {}) => ({
       seq,
       start_ms: start,
@@ -492,7 +492,7 @@ describe('submit checks (unit)', () => {
     expect(submitChecks({ segments: [], speakerCount: 0, durationMs: null }).errors).toEqual([
       expect.objectContaining({ code: 'NO_SEGMENTS' }),
     ]);
-    const result = submitChecks({
+    const input = {
       segments: [
         s(1, 0, 1000, 'ok'),
         s(2, 900, 2000, 'overlap'),
@@ -500,9 +500,24 @@ describe('submit checks (unit)', () => {
       ],
       speakerCount: 2,
       durationMs: 10_000,
+    };
+    // Since B7: every problem is a warning by default.
+    const result = submitChecks(input);
+    expect(result.errors).toEqual([]);
+    expect(result.warnings.map((e) => e.code).sort()).toEqual([
+      'LOW_COVERAGE',
+      'MISSING_SPEAKER',
+      'OVERLAP',
+    ]);
+    expect(result.warnings.find((w) => w.code === 'OVERLAP')).toMatchObject({
+      seq: 2,
+      limit: 50,
+      value: 100,
     });
-    expect(result.errors.map((e) => e.code).sort()).toEqual(['MISSING_SPEAKER', 'OVERLAP']);
-    expect(result.warnings).toEqual([expect.objectContaining({ code: 'LOW_COVERAGE' })]);
+    // Rules listed in quality.checks.block_submit block.
+    const strict = submitChecks(input, new Set(['MISSING_SPEAKER', 'OVERLAP']));
+    expect(strict.errors.map((e) => e.code).sort()).toEqual(['MISSING_SPEAKER', 'OVERLAP']);
+    expect(strict.warnings).toEqual([expect.objectContaining({ code: 'LOW_COVERAGE' })]);
     // Unknown duration: no media checks.
     expect(
       submitChecks({ segments: [s(1, 0, 99_999_999, 'long')], speakerCount: 1, durationMs: null }),

@@ -5,7 +5,14 @@ import { buildPage, orderByArgs, pageArgs } from '../../../common/pagination.js'
 import type { AuthUser } from '../../../common/types.js';
 import type { Scope } from '../../../config/permissions.js';
 import { logger } from '../../../lib/logger.js';
-import { staffRequestWhere } from '../../../services/admin-scope.js';
+import {
+  assignedProjectWhere,
+  projectAccessUserId,
+  staffRequestWhere,
+  VIEW_ALL_PROJECTS,
+} from '../../../services/admin-scope.js';
+import { projectOfficersRepository } from '../project-officers/project-officers.repository.js';
+import { settingsService } from '../../../services/settings.service.js';
 import { auditService, type AuditContext } from '../../../services/audit.service.js';
 import { notificationService } from '../../../services/notification.service.js';
 import { effectiveScope, getUserPermissions } from '../../../services/permission.service.js';
@@ -249,16 +256,19 @@ export const adminRequestsService = {
   async get(user: AuthUser, scope: Scope, requestId: string) {
     const row = await repo.findDetail(requestId, staffRequestWhere(user, scope));
     if (!row) throw new NotFoundError('Service request not found');
-    const [quotes, invoices, history, tags, notesCount, transcripts, tracks] = await Promise.all([
-      repo.projectQuotes(row.project_id),
-      repo.projectInvoices(row.project_id),
-      repo.statusHistory(ENTITY.request, row.id),
-      repo.tagsFor(ENTITY.request, [row.id]),
-      repo.notesCount(ENTITY.request, row.id),
-      repo.transcripts(row.id),
-      repo.subtitleTracks(row.id),
-    ]);
+    const [quotes, invoices, history, tags, notesCount, transcripts, tracks, requirePayment] =
+      await Promise.all([
+        repo.projectQuotes(row.project_id),
+        repo.projectInvoices(row.project_id),
+        repo.statusHistory(ENTITY.request, row.id),
+        repo.tagsFor(ENTITY.request, [row.id]),
+        repo.notesCount(ENTITY.request, row.id),
+        repo.transcripts(row.id),
+        repo.subtitleTracks(row.id),
+        settingsService.deliveryRequiresPayment(),
+      ]);
     return toAdminRequestDetail(row, {
+      requirePayment,
       quotes,
       invoices,
       history,
@@ -368,6 +378,10 @@ export const adminRequestsService = {
    * Makes an active staff member who holds requests:view the responsible officer. The
    * project gets the officer too when it has none, and the officer joins the project
    * conversation (created if missing). The officer is notified (request_assigned).
+   * Prompt B8: when the caller sees every project (projects:view_all), the officer also
+   * becomes one of the project's officers (project_officers), so they can open it. A caller
+   * without projects:view_all may only name someone who already reaches the project
+   * (422 OFFICER_NOT_ELIGIBLE, details.reason no_project_access): only admins grant access.
    */
   async assign(
     user: AuthUser,
@@ -378,13 +392,11 @@ export const adminRequestsService = {
   ) {
     const row = await loadRequest(user, scope, requestId);
     const officer = await repo.findUser(body.officer_id);
-    const eligible =
-      officer &&
-      officer.user_type === 'staff' &&
-      officer.status === 'active' &&
-      !officer.deleted_at &&
-      'requests:view' in (await getUserPermissions(officer.id));
-    if (!eligible) {
+    const officerPermissions =
+      officer && officer.user_type === 'staff' && officer.status === 'active' && !officer.deleted_at
+        ? await getUserPermissions(officer.id)
+        : null;
+    if (!officerPermissions || !('requests:view' in officerPermissions)) {
       throw new AppError(
         422,
         'OFFICER_NOT_ELIGIBLE',
@@ -392,29 +404,47 @@ export const adminRequestsService = {
         { officer_id: body.officer_id },
       );
     }
+    const target = officer!;
+    const officerSeesAll = VIEW_ALL_PROJECTS in officerPermissions;
+    const callerSeesAll = projectAccessUserId(user) === null;
+    if (
+      !callerSeesAll &&
+      !officerSeesAll &&
+      !(await repo.projectReachedBy(row.project_id, assignedProjectWhere(target.id)))
+    ) {
+      throw new AppError(
+        422,
+        'OFFICER_NOT_ELIGIBLE',
+        'This staff member is not assigned to the project; ask an administrator to add them',
+        { officer_id: body.officer_id, reason: 'no_project_access' },
+      );
+    }
     const updated = await repo.transaction(async (tx) => {
-      const after = await repo.update(tx, row.id, { assigned_officer_id: officer.id });
-      await repo.setProjectOfficerIfEmpty(tx, row.project_id, officer.id);
+      const after = await repo.update(tx, row.id, { assigned_officer_id: target.id });
+      if (callerSeesAll && !officerSeesAll) {
+        await projectOfficersRepository.add(tx, row.project_id, target.id, user.id);
+      }
+      await repo.setProjectOfficerIfEmpty(tx, row.project_id, target.id);
       const conversation = await ensureProjectConversation(
         tx,
         await repo.projectStatus(tx, row.project_id),
       );
-      await addConversationParticipant(tx, conversation.id, officer.id);
+      await addConversationParticipant(tx, conversation.id, target.id);
       await auditService.log({
         action: 'service_request.assign',
         entityType: ENTITY.request,
         entityId: row.id,
         before: { assigned_officer_id: row.assigned_officer_id },
-        after: { assigned_officer_id: officer.id },
+        after: { assigned_officer_id: target.id },
         context,
         tx,
       });
       return after;
     });
-    if (row.assigned_officer_id !== officer.id) {
+    if (row.assigned_officer_id !== target.id) {
       notificationService.notifyRequestAssigned({
         requestId: row.id,
-        officerId: officer.id,
+        officerId: target.id,
         assignedById: user.id,
       });
     }

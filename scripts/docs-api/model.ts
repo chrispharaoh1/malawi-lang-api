@@ -37,7 +37,10 @@ export interface Endpoint {
   auth: 'bearer' | 'none' | 'refresh token' | 'api key' | 'provider signature' | 'signed URL';
   headers: { name: string; required: boolean; description: string }[];
   rate_limits: CodeRoute['rateLimits'];
+  /** true when the endpoint honours an Idempotency-Key header (required or optional). */
   idempotency_key: boolean;
+  /** true when the header is required (money endpoints); false when optional or not read. */
+  idempotency_key_required: boolean;
   reauth: 'always' | 'when sensitive' | null;
   upload_field: string | null;
   /**
@@ -145,6 +148,14 @@ function impliedErrors(e: Endpoint, route: CodeRoute): EndpointError[] {
   if (route.idempotencyKey) {
     add(400, 'IDEMPOTENCY_KEY_REQUIRED', 'The Idempotency-Key header is missing');
     add(422, 'IDEMPOTENCY_KEY_REUSED', 'The key was used for a different request');
+  } else if (route.optionalIdempotencyKey) {
+    add(400, 'IDEMPOTENCY_KEY_INVALID', 'The Idempotency-Key header is not 8 to 64 characters');
+    add(422, 'IDEMPOTENCY_KEY_REUSED', 'The key was used for a different request');
+    add(
+      409,
+      'IDEMPOTENCY_REQUEST_IN_PROGRESS',
+      'A request with the same key is still running: retry shortly',
+    );
   }
   if (route.authenticated) {
     add(401, 'UNAUTHORIZED', 'No or invalid access token');
@@ -231,7 +242,8 @@ export function buildModel(
       auth: authOf(access, route),
       headers: [],
       rate_limits: route.rateLimits,
-      idempotency_key: route.idempotencyKey,
+      idempotency_key: route.idempotencyKey || route.optionalIdempotencyKey,
+      idempotency_key_required: route.idempotencyKey,
       reauth: route.reauth
         ? route.schemas.body?.required?.includes('current_password')
           ? 'always'
@@ -271,9 +283,10 @@ export function buildModel(
     if (e.idempotency_key) {
       e.headers.push({
         name: 'Idempotency-Key',
-        required: true,
-        description:
-          '8 to 64 characters, a new value (e.g. a UUID) per attempt; repeat it when retrying the same attempt',
+        required: e.idempotency_key_required,
+        description: e.idempotency_key_required
+          ? '8 to 64 characters, a new value (e.g. a UUID) per attempt; repeat it when retrying the same attempt'
+          : 'Optional. 8 to 64 characters, a new value (e.g. a UUID) per action; repeat it when retrying after a lost answer to get the first result instead of a second action',
       });
     }
     if (route.uploadField) {
@@ -328,6 +341,7 @@ export function buildModel(
       headers: [],
       rate_limits: [],
       idempotency_key: false,
+      idempotency_key_required: false,
       reauth: null,
       upload_field: null,
       params: null,

@@ -31,7 +31,7 @@ export type AdminListAuditLogsQuery = {
  */
 export type AdminListAuditLogsItem = {
   id: string;
-  /** values seen: setting.update, t6787e174.create, t6787e174.secret, t6787e174.update */
+  /** values seen: setting.update, ta38b339d.create, ta38b339d.secret, ta38b339d.update */
   action: string;
   /** values seen: fixture, setting */
   entity_type: string;
@@ -64,7 +64,7 @@ export type AdminListAuditLogsResponse = Page<AdminListAuditLogsItem>;
  */
 export type AdminGetAuditLogResponse = {
   id: string;
-  /** values seen: t6787e174.secret */
+  /** values seen: ta38b339d.secret */
   action: string;
   /** values seen: fixture */
   entity_type: string;
@@ -132,7 +132,7 @@ export type AdminListConversationsItem = {
       /** values seen: client, linguist, staff */
       user_type: string;
     };
-    /** values seen: deleted, sent */
+    /** values seen: sent */
     status: string;
     body: string;
     /** format: date-time */
@@ -225,34 +225,28 @@ export type AdminListEnquiriesQuery = {
 export type AdminListEnquiriesItem = {
   /** format: uuid */
   id: string;
-  /** values seen: contact, join_team, quote */
+  /** values seen: contact */
   enquiry_type: string;
-  /** values seen: contacted, converted, new */
+  /** values seen: contacted, new */
   status: string;
   name: string;
-  email: null | string;
-  phone: null | string;
-  subject: null | string;
-  message: null | string;
+  /** format: email */
+  email: string;
+  phone: null;
+  subject: string;
+  message: string;
   /** values seen: text */
   message_format: string;
   service_interest: null;
-  attachments: {
-    /** format: uuid */
-    file_id: string;
-    name: string;
-    size_bytes: number;
-    /** values seen: audio/mpeg */
-    mime_type: string;
-  }[];
-  source: null | string;
+  attachments: unknown[];
+  source: null;
   utm: {
-    utm_term?: string;
-    utm_medium?: string;
+    utm_term: string;
+    utm_medium: string;
     /** values seen: facebook */
-    utm_source?: string;
-    utm_content?: string;
-    utm_campaign?: string;
+    utm_source: string;
+    utm_content: string;
+    utm_campaign: string;
   };
   consent_privacy: boolean;
   assignee: null | {
@@ -260,14 +254,7 @@ export type AdminListEnquiriesItem = {
     id: string;
     full_name: string;
   };
-  converted_project: null | {
-    /** format: uuid */
-    id: string;
-    reference: string;
-    title: string;
-    /** values seen: draft */
-    status: string;
-  };
+  converted_project: null;
   /** format: date-time */
   created_at: string;
   /** format: date-time */
@@ -413,6 +400,36 @@ export type AdminConvertEnquiryResponse = {
 };
 
 /**
+ * Response of POST /api/v1/admin/files/{fileId}/rescan.
+ * @remarks Inferred from recorded responses (fields seen in tests).
+ */
+export type AdminRescanFileResponse = {
+  /** format: uuid */
+  id: string;
+  /** format: uuid */
+  project_id: string;
+  /** values seen: source */
+  kind: string;
+  name: string;
+  /** values seen: audio/mpeg */
+  mime_type: string;
+  size_bytes: number;
+  duration_seconds: null;
+  /** values seen: complete */
+  upload_status: string;
+  /** values seen: pending */
+  scan_status: string;
+  scanned_at: null;
+  scan_error: null;
+  scan_skipped: boolean;
+  quality_notes: unknown[];
+  /** format: date-time */
+  created_at: string;
+  /** format: date-time */
+  updated_at: string;
+};
+
+/**
  * Response of GET /api/v1/admin/integrations.
  * @remarks Inferred from recorded responses (fields seen in tests).
  */
@@ -531,6 +548,46 @@ export type AdminTestIntegrationResponse = {
 };
 
 /**
+ * Query parameters of GET /api/v1/admin/officers/available.
+ */
+export type AdminGetOfficerAvailableQuery = {
+  /** minimum 1; default 1 */
+  page?: number;
+  /** minimum 1; maximum 100; default 20 */
+  page_size?: number;
+  /** max length 200 */
+  q?: string;
+  /** format: uuid */
+  project_id?: string;
+  /** max length 200; default "full_name" */
+  sort?: string;
+};
+
+/**
+ * One item of GET /api/v1/admin/officers/available.
+ * @remarks Inferred from recorded responses.
+ */
+export type AdminGetOfficerAvailableItem = {
+  /** format: uuid */
+  id: string;
+  full_name: string;
+  /** format: email */
+  email: string;
+  roles: {
+    slug: string;
+    name: string;
+  }[];
+  project_count: number;
+  assigned_to_project: boolean;
+};
+
+/**
+ * Response of GET /api/v1/admin/officers/available.
+ * @remarks Inferred from recorded responses (fields seen in tests).
+ */
+export type AdminGetOfficerAvailableResponse = Page<AdminGetOfficerAvailableItem>;
+
+/**
  * Response of GET /api/v1/admin/revisions/{revisionId}.
  * @remarks Inferred from recorded responses (fields seen in tests).
  */
@@ -599,7 +656,7 @@ export type AdminGetRevisionResponse = {
     reference: string;
     /** values seen: deliver, qa_review, subtitle_timing */
     task_type: string;
-    /** values seen: queued, returned */
+    /** values seen: in_progress, queued, returned */
     status: string;
     assignee: null | {
       /** format: uuid */
@@ -620,6 +677,7 @@ export type AdminGetRevisionResponse = {
     /** format: date-time */
     decline_until: string;
     can_decline: boolean;
+    decline_blocked_reason: null | string;
   };
   comments: {
     /** format: uuid */
@@ -759,6 +817,7 @@ export type AdminDecisionRevisionResponse = {
     /** format: date-time */
     decline_until: string;
     can_decline: boolean;
+    decline_blocked_reason: string;
   };
   comments: {
     /** format: uuid */
@@ -836,7 +895,7 @@ export type AdminReplaceSettingRequest = {
 export type AdminReplaceSettingResponse = {
   key: string;
   group: string;
-  /** values seen: integer, object */
+  /** values seen: integer, object, string */
   type: string;
   description: string;
   /** Free-form JSON */
@@ -887,11 +946,11 @@ export type AdminListSupportTicketsItem = {
   reference: string;
   subject: string;
   description: string;
-  /** values seen: billing, delivery, other, technical */
+  /** values seen: delivery, technical */
   category: string;
-  /** values seen: high, normal */
+  /** values seen: normal */
   priority: string;
-  /** values seen: closed, in_progress, open */
+  /** values seen: closed, open */
   status: string;
   /** values seen: portal */
   source: string;
@@ -917,9 +976,11 @@ export type AdminListSupportTicketsItem = {
     id: string;
     full_name: string;
   };
-  conversation_id: null | string;
-  first_response_due_at: null | string;
-  first_responded_at: null | string;
+  /** format: uuid */
+  conversation_id: string;
+  /** format: date-time */
+  first_response_due_at: string;
+  first_responded_at: null;
   resolved_at: null | string;
   /** format: date-time */
   created_at: string;

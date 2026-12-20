@@ -181,7 +181,7 @@ export type AdminListInvoicesItem = {
   amount_paid: string;
   /** format: decimal */
   balance: string;
-  promo_code: null | string;
+  promo_code: null;
   /** format: date-time */
   issued_at: string;
   due_at: null | string;
@@ -189,10 +189,7 @@ export type AdminListInvoicesItem = {
   /** format: date-time */
   created_at: string;
   tax_rate_percent: null | string;
-  promo: null | {
-    code: string;
-    description: string;
-  };
+  promo: null;
   /** Free-form JSON */
   bill_to: unknown;
   items: {
@@ -207,23 +204,7 @@ export type AdminListInvoicesItem = {
     /** format: decimal */
     line_total: string;
   }[];
-  payments: Array<{
-    /** format: uuid */
-    id: string;
-    reference: string;
-    /** values seen: airtel_money, bank_transfer */
-    method: string;
-    /** format: decimal */
-    amount: string;
-    /** values seen: MWK */
-    currency: string;
-    /** values seen: failed, pending */
-    status: string;
-    /** format: date-time */
-    initiated_at: string;
-    confirmed_at: null;
-    failure_reason: null | string;
-  }>;
+  payments: unknown[];
   client: {
     /** format: uuid */
     id: string;
@@ -1332,7 +1313,11 @@ export type AdminListPriceModifiersResponse = {
     id: string;
     code: string;
     name: string;
-    service: null;
+    service: null | {
+      /** format: uuid */
+      id: string;
+      code: string;
+    };
     /** values seen: fixed_per_unit, percent */
     modifier_type: string;
     /** format: decimal */

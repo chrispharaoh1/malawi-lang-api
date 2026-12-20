@@ -1,4 +1,5 @@
 import type { Request, RequestHandler } from 'express';
+import { requireUser } from '../../../common/request.js';
 import type { Scope } from '../../../config/permissions.js';
 import { auditContext } from '../../../middleware/audit.js';
 import type {
@@ -19,6 +20,7 @@ export const adminLinguistsController = {
         scope(req),
         req.query as unknown as ListLinguistsQuery,
         req.originalUrl,
+        requireUser(req),
       ),
     );
   }) satisfies RequestHandler,

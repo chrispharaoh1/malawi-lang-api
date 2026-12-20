@@ -20,6 +20,7 @@ export const QUEUES = {
   sendSms: 'send-sms',
   sendWhatsapp: 'send-whatsapp',
   analyseMedia: 'analyse-media',
+  scanFile: 'scan-file',
   invoicePdf: 'invoice-pdf',
   paymentPoll: 'payment-poll',
   housekeeping: 'housekeeping',
@@ -34,6 +35,7 @@ export interface JobDataMap {
   'send-sms': DeliveryJobData;
   'send-whatsapp': DeliveryJobData;
   'analyse-media': { fileId: string };
+  'scan-file': { fileId: string };
   'invoice-pdf': { invoiceId: string };
   'payment-poll': Record<string, never>;
   housekeeping: Record<string, never>;
@@ -61,10 +63,33 @@ export const QUEUE_OPTIONS: Record<QueueName, Omit<Queue, 'name'>> = {
   'send-sms': MESSAGE_JOB,
   'send-whatsapp': MESSAGE_JOB,
   'analyse-media': { ...RETRIES, expireInSeconds: 3600, deleteAfterSeconds: 86_400 },
+  // Virus scans: their own queue, so they never wait behind analyse-media (ffmpeg on long
+  // media) or timed jobs. 3 retries after 15 s, 30 s, 60 s; then the job records "failed".
+  // A scan times out after SCAN_TIMEOUT_SECONDS (default 120); pg-boss expires a stuck job
+  // after 15 minutes (then it is retried like an error).
+  'scan-file': {
+    retryLimit: 3,
+    retryDelay: 15,
+    retryBackoff: true,
+    retryDelayMax: 300,
+    expireInSeconds: 900,
+    deleteAfterSeconds: 86_400,
+  },
   'invoice-pdf': { ...RETRIES, expireInSeconds: 300, deleteAfterSeconds: 86_400 },
   'payment-poll': { ...TIMED_JOB, expireInSeconds: 60 },
   housekeeping: { ...TIMED_JOB, expireInSeconds: 1800 },
   'file-retention': { ...TIMED_JOB, expireInSeconds: 3600 },
+};
+
+/**
+ * Worker options per queue (pg-boss work()). Scans are polled every second, two at a time, so
+ * a file is scanned seconds after its upload; other queues use the pg-boss defaults (one at a
+ * time, polled every 2 seconds).
+ */
+export const WORK_OPTIONS: Partial<
+  Record<QueueName, { pollingIntervalSeconds?: number; localConcurrency?: number }>
+> = {
+  'scan-file': { pollingIntervalSeconds: 1, localConcurrency: 2 },
 };
 
 /** Cron schedules (pg-boss "second" precision for the 30-second poll). */

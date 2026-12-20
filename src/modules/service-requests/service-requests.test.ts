@@ -396,3 +396,66 @@ describe('POST /service-requests/estimate', () => {
     );
   });
 });
+
+describe('due dates (Prompt B8)', () => {
+  const HOUR = 3_600_000;
+  const turnaroundHours = async (requestId: string) =>
+    await prisma.service_requests.findUniqueOrThrow({
+      where: { id: requestId },
+      select: { created_at: true, turnaround_options: { select: { hours: true } } },
+    });
+
+  it('without a deadline: due_at is created_at + the turnaround hours', async () => {
+    const project = (await createProjectApi(owner)).body.id as string;
+    const file = await sourceFile(project, owner.id);
+    const res = await addRequestApi(owner, project, body({ file_id: file.id }));
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    const row = await turnaroundHours(res.body.id as string);
+    const standard = new Date(row.created_at.getTime() + row.turnaround_options!.hours * HOUR);
+    expect(res.body).toMatchObject({
+      due_at: standard.toISOString(),
+      standard_due_at: standard.toISOString(),
+      deadline_shorter_than_turnaround: false,
+    });
+  });
+
+  it('a deadline shorter than the turnaround sets the flag, keeps the price and follows a new deadline', async () => {
+    const soon = new Date(Date.now() + 2 * HOUR);
+    soon.setMilliseconds(0);
+    const project = (await createProjectApi(owner, { deadline_at: soon.toISOString() })).body
+      .id as string;
+    const file = await sourceFile(project, owner.id);
+    const res = await addRequestApi(owner, project, body({ file_id: file.id }));
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    expect(res.body).toMatchObject({
+      due_at: soon.toISOString(),
+      deadline_shorter_than_turnaround: true,
+      line_total: '1000.00',
+    });
+    expect(new Date(res.body.standard_due_at as string).getTime()).toBeGreaterThan(soon.getTime());
+    const id = res.body.id as string;
+    const got = await api.get(`/api/v1/service-requests/${id}`).set(owner.auth);
+    expect(got.body).toMatchObject({
+      due_at: soon.toISOString(),
+      deadline_shorter_than_turnaround: true,
+    });
+
+    // A later deadline: the request follows it and the flag clears.
+    const later = new Date(Date.now() + 60 * 24 * HOUR);
+    later.setMilliseconds(0);
+    const patched = await api
+      .patch(`/api/v1/projects/${project}`)
+      .set(owner.auth)
+      .send({ deadline_at: later.toISOString() });
+    expect(patched.status, JSON.stringify(patched.body)).toBe(200);
+    expect((await api.get(`/api/v1/service-requests/${id}`).set(owner.auth)).body).toMatchObject({
+      due_at: later.toISOString(),
+      deadline_shorter_than_turnaround: false,
+    });
+
+    // Removing the deadline: back to the standard due date.
+    await api.patch(`/api/v1/projects/${project}`).set(owner.auth).send({ deadline_at: null });
+    const after = (await api.get(`/api/v1/service-requests/${id}`).set(owner.auth)).body;
+    expect(after.due_at).toBe(after.standard_due_at);
+  });
+});

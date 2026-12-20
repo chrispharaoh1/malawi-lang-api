@@ -4,8 +4,10 @@ import { formatMoney, type Currency } from '../../../common/money.js';
 import { buildPage, orderByArgs, pageArgs } from '../../../common/pagination.js';
 import type { AuthUser } from '../../../common/types.js';
 import type { Scope } from '../../../config/permissions.js';
-import { scopedOfficerId, staffProjectWhere } from '../../../services/admin-scope.js';
+import { projectAccessUserId, staffProjectWhere } from '../../../services/admin-scope.js';
+import { projectOfficersRepository } from '../project-officers/project-officers.repository.js';
 import { auditService, type AuditContext } from '../../../services/audit.service.js';
+import { applyProjectDeadline, requestDue } from '../../../services/request-due.js';
 import { canTransition, changeProjectAndRequests } from '../../../services/status-machine.js';
 import { authRepository } from '../../auth/auth.repository.js';
 import { serviceRequestsRepository } from '../../service-requests/service-requests.repository.js';
@@ -108,8 +110,13 @@ export const adminProjectsService = {
         ...(requestConditions.length
           ? [{ service_requests: { some: { AND: requestConditions } } }]
           : []),
+        // assignee: one of the project's officers (project_officers), or none.
         ...(query.assignee
-          ? [{ assigned_officer_id: query.assignee === 'none' ? null : query.assignee }]
+          ? [
+              query.assignee === 'none'
+                ? { project_officers: { none: {} } }
+                : { project_officers: { some: { user_id: query.assignee } } },
+            ]
           : []),
         ...(query.client ? [{ client_user_id: query.client }] : []),
         ...(deadline ? [{ deadline_at: deadline }] : []),
@@ -153,20 +160,37 @@ export const adminProjectsService = {
   /** The project with requests, files, quotes, invoices, payments, conversation and history. */
   async get(user: AuthUser, scope: Scope, projectId: string) {
     const row = await loadProject(user, scope, projectId);
-    const [requests, files, quotes, invoices, payments, conversation, history, tags, notes] =
-      await Promise.all([
-        repo.requests(row.id),
-        repo.files(row.id),
-        adminRequestsRepository.projectQuotes(row.id),
-        adminRequestsRepository.projectInvoices(row.id),
-        repo.payments(row.id),
-        repo.conversationId(row.id),
-        adminRequestsRepository.statusHistory(ENTITY.project, row.id),
-        adminRequestsRepository.tagsFor(ENTITY.project, [row.id]),
-        adminRequestsRepository.notesCount(ENTITY.project, row.id),
-      ]);
+    const [
+      requests,
+      files,
+      quotes,
+      invoices,
+      payments,
+      conversation,
+      history,
+      tags,
+      notes,
+      officers,
+    ] = await Promise.all([
+      repo.requests(row.id),
+      repo.files(row.id),
+      adminRequestsRepository.projectQuotes(row.id),
+      adminRequestsRepository.projectInvoices(row.id),
+      repo.payments(row.id),
+      repo.conversationId(row.id),
+      adminRequestsRepository.statusHistory(ENTITY.project, row.id),
+      adminRequestsRepository.tagsFor(ENTITY.project, [row.id]),
+      adminRequestsRepository.notesCount(ENTITY.project, row.id),
+      projectOfficersRepository.list(row.id),
+    ]);
     return {
       ...toAdminProject(row, tags.get(row.id)),
+      /** The project's responsible officers (Prompt B8; managed by admins). */
+      officers: officers.map((o) => ({
+        user_id: o.user_id,
+        full_name: o.users_project_officers_user_idTousers.full_name,
+        assigned_at: o.assigned_at,
+      })),
       requests: requests.map((r) => toAdminRequest(r)),
       files: files.map((f) => ({
         id: f.id,
@@ -210,6 +234,10 @@ export const adminProjectsService = {
     const row = await loadProject(user, scope, projectId);
     const updated = await repo.transaction(async (tx) => {
       const after = await repo.update(tx, row.id, body);
+      if (body.deadline_at !== undefined) {
+        // Open requests take the new deadline as their due date (services/request-due.ts).
+        await applyProjectDeadline(tx, row.id, body.deadline_at);
+      }
       await auditService.log({
         action: 'project.update',
         entityType: ENTITY.project,
@@ -285,8 +313,8 @@ export const adminProjectsService = {
   /**
    * A project for an existing client (phone and WhatsApp orders), source "manual". Draft by
    * default; with submit it starts as submitted and gets an internal note that the terms
-   * were not accepted online. An officer whose scope is not "all" becomes its officer, so
-   * the project stays in their scope.
+   * were not accepted online. Staff without projects:view_all become its officer
+   * (project_officers), so the project stays in their reach.
    */
   async create(user: AuthUser, scope: Scope, body: CreateAdminProjectBody, context: AuditContext) {
     const client = await repo.findClient(
@@ -300,6 +328,8 @@ export const adminProjectsService = {
     }
     const membership = await authRepository.findActiveOrganisationId(client.id);
     const status = body.submit ? 'submitted' : 'draft';
+    // Staff without projects:view_all become the project's officer, so they keep seeing it.
+    const officerId = projectAccessUserId(user);
     const project = await repo.transaction(async (tx) => {
       const created = await repo.create(tx, {
         client_user_id: client.id,
@@ -313,9 +343,10 @@ export const adminProjectsService = {
         currency: body.currency ?? 'MWK',
         source: 'manual',
         status,
-        assigned_officer_id: scopedOfficerId(user, scope),
+        assigned_officer_id: officerId,
         submitted_at: body.submit ? new Date() : null,
       });
+      if (officerId) await projectOfficersRepository.add(tx, created.id, officerId, user.id);
       if (body.submit) {
         // The client did not submit it: the status machine's draft -> submitted is a client
         // move, so the history row is written directly.
@@ -337,7 +368,12 @@ export const adminProjectsService = {
         action: 'project.create',
         entityType: ENTITY.project,
         entityId: created.id,
-        after: { ...auditFields(created), client_user_id: client.id, source: 'manual' },
+        after: {
+          ...auditFields(created),
+          client_user_id: client.id,
+          source: 'manual',
+          officers: officerId ? [officerId] : [],
+        },
         context,
         tx,
       });
@@ -380,6 +416,12 @@ export const adminProjectsService = {
       difficulty: body.difficulty,
       fallbackDifficulty: 'normal',
     });
+    const createdAt = new Date();
+    const due = requestDue({
+      createdAt,
+      turnaroundHours: prepared.turnaroundHours,
+      deadline: project.deadline_at,
+    });
     const created = await repo.transaction(async (tx) => {
       const request = await serviceRequestsRepository.create(
         {
@@ -399,6 +441,10 @@ export const adminProjectsService = {
           currency: project.currency,
           client_notes: body.client_notes ?? null,
           estimated_by_system: true,
+          due_at: due.dueAt,
+          deadline_shorter_than_turnaround: due.deadlineShorterThanTurnaround,
+          created_at: createdAt,
+          updated_at: createdAt,
         },
         tx,
       );

@@ -69,7 +69,7 @@ export type PublicCreateCastingRequestResponse = {
  * @remarks Inferred from recorded responses (fields seen in tests).
  */
 export type PublicGetConfigResponse = {
-  business_name: null;
+  business_name: null | string;
   currencies: string[];
   /** values seen: MWK */
   default_currency: string;
@@ -272,7 +272,7 @@ export type PublicListFaqsQuery = {
 export type PublicListFaqsItem = {
   /** format: uuid */
   id: string;
-  /** values seen: cat4ded72eab6 */
+  /** values seen: catfcde7f0a8c */
   category: string;
   question: string;
   answer: string;
@@ -338,8 +338,8 @@ export type PublicGetPageResponse = {
   page_type: string;
   title: string;
   seo: {
-    description?: string;
     title?: string;
+    description?: string;
   };
   published_at: null | string;
   /** format: date-time */
@@ -479,9 +479,8 @@ export type PublicGetPortfolioResponse2 = {
   year: null | number;
   is_featured: boolean;
   cover_url: null;
-  body: {
-    intro?: string;
-  };
+  /** Free-form JSON */
+  body: unknown;
   media: {
     /** format: uuid */
     id: string;

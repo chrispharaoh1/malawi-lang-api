@@ -4,14 +4,14 @@
 
 Staff intake and order management.
 
-42 endpoints: 35 implemented, 7 planned. Shared conventions (auth, errors, pagination, files, statuses): [README](README.md). All endpoints: [INDEX](INDEX.md).
+45 endpoints: 38 implemented, 7 planned. Shared conventions (auth, errors, pagination, files, statuses): [README](README.md). All endpoints: [INDEX](INDEX.md).
 
 ## Contents
 
 - Dashboard: [GET /admin/dashboard](#get-admin-dashboard), [GET /admin/dashboard/alerts](#get-admin-dashboard-alerts), [GET /admin/dashboard/workload](#get-admin-dashboard-workload)
 - Requests: [GET /admin/requests](#get-admin-requests), [GET /admin/requests/{requestId}](#get-admin-requests-requestid), [PATCH /admin/requests/{requestId}](#patch-admin-requests-requestid), [POST /admin/requests/{requestId}/status](#post-admin-requests-requestid-status), [POST /admin/requests/{requestId}/assign](#post-admin-requests-requestid-assign), [POST /admin/requests/{requestId}/hold](#post-admin-requests-requestid-hold), [POST /admin/requests/{requestId}/cancel](#post-admin-requests-requestid-cancel), [POST /admin/requests/{requestId}/generate-tasks](#post-admin-requests-requestid-generate-tasks), [POST /admin/requests/bulk](#post-admin-requests-bulk), [GET /admin/requests/{requestId}/history](#get-admin-requests-requestid-history), [GET /admin/requests/{requestId}/revisions](#get-admin-requests-requestid-revisions), [GET /admin/requests/export](#get-admin-requests-export)
 - Deliverables: [POST /admin/requests/{requestId}/deliverables](#post-admin-requests-requestid-deliverables), [GET /admin/requests/{requestId}/deliverables](#get-admin-requests-requestid-deliverables), [POST /admin/deliverables/{deliverableId}/publish](#post-admin-deliverables-deliverableid-publish), [POST /admin/requests/{requestId}/deliverables/publish-all](#post-admin-requests-requestid-deliverables-publish-all), [DELETE /admin/deliverables/{deliverableId}](#delete-admin-deliverables-deliverableid), [GET /admin/deliverables/{deliverableId}/content](#get-admin-deliverables-deliverableid-content)
-- Projects: [GET /admin/projects](#get-admin-projects), [POST /admin/projects](#post-admin-projects), [GET /admin/projects/{projectId}](#get-admin-projects-projectid), [PATCH /admin/projects/{projectId}](#patch-admin-projects-projectid), [POST /admin/projects/{projectId}/status](#post-admin-projects-projectid-status), [POST /admin/projects/{projectId}/files](#post-admin-projects-projectid-files), [POST /admin/projects/{projectId}/service-requests](#post-admin-projects-projectid-service-requests)
+- Projects: [GET /admin/projects](#get-admin-projects), [POST /admin/projects](#post-admin-projects), [GET /admin/projects/{projectId}](#get-admin-projects-projectid), [PATCH /admin/projects/{projectId}](#patch-admin-projects-projectid), [POST /admin/projects/{projectId}/status](#post-admin-projects-projectid-status), [POST /admin/projects/{projectId}/files](#post-admin-projects-projectid-files), [POST /admin/projects/{projectId}/service-requests](#post-admin-projects-projectid-service-requests), [GET /admin/projects/{projectId}/officers](#get-admin-projects-projectid-officers), [POST /admin/projects/{projectId}/officers](#post-admin-projects-projectid-officers), [DELETE /admin/projects/{projectId}/officers/{userId}](#delete-admin-projects-projectid-officers-userid)
 - Quotes: [GET /admin/quotes](#get-admin-quotes), [POST /admin/projects/{projectId}/quotes](#post-admin-projects-projectid-quotes), [GET /admin/quotes/{quoteId}](#get-admin-quotes-quoteid), [PATCH /admin/quotes/{quoteId}](#patch-admin-quotes-quoteid), [POST /admin/quotes/{quoteId}/send](#post-admin-quotes-quoteid-send), [POST /admin/quotes/{quoteId}/revise](#post-admin-quotes-quoteid-revise), [DELETE /admin/quotes/{quoteId}](#delete-admin-quotes-quoteid)
 - Tasks and assignment: [POST /admin/requests/{requestId}/tasks](#post-admin-requests-requestid-tasks)
 - Pricing, services and languages: [GET /admin/bundles](#get-admin-bundles), [POST /admin/bundles](#post-admin-bundles), [PATCH /admin/bundles/{id}](#patch-admin-bundles-id)
@@ -48,8 +48,8 @@ Fields (inferred from recorded responses):
 | --- | --- | --- | --- | --- |
 | `scope` | string | no | always | seen: all, own |
 | `projects_by_status` | object | no | always |  |
-| `projects_by_status.submitted` | number | no | always |  |
-| `projects_by_status.quote_sent` | number | no | always |  |
+| `projects_by_status.quote_sent` | number | no | sometimes |  |
+| `projects_by_status.submitted` | number | no | sometimes |  |
 | `projects_by_status.draft` | number | no | sometimes |  |
 | `projects_by_status.cancelled` | number | no | sometimes |  |
 | `projects_by_status.queued` | number | no | sometimes |  |
@@ -57,11 +57,11 @@ Fields (inferred from recorded responses):
 | `projects_by_status.on_hold` | number | no | sometimes |  |
 | `projects_by_status.completed` | number | no | sometimes |  |
 | `projects_by_status.in_progress` | number | no | sometimes |  |
-| `projects_by_status.delivered` | number | no | sometimes |  |
 | `projects_by_status.awaiting_payment` | number | no | sometimes |  |
+| `projects_by_status.delivered` | number | no | sometimes |  |
 | `requests_by_status` | object | no | always |  |
-| `requests_by_status.quote_sent` | number | no | always |  |
-| `requests_by_status.submitted` | number | no | always |  |
+| `requests_by_status.quote_sent` | number | no | sometimes |  |
+| `requests_by_status.submitted` | number | no | sometimes |  |
 | `requests_by_status.cancelled` | number | no | sometimes |  |
 | `requests_by_status.revision_requested` | number | no | sometimes |  |
 | `requests_by_status.queued` | number | no | sometimes |  |
@@ -69,8 +69,8 @@ Fields (inferred from recorded responses):
 | `requests_by_status.on_hold` | number | no | sometimes |  |
 | `requests_by_status.completed` | number | no | sometimes |  |
 | `requests_by_status.in_progress` | number | no | sometimes |  |
-| `requests_by_status.delivered` | number | no | sometimes |  |
 | `requests_by_status.awaiting_payment` | number | no | sometimes |  |
+| `requests_by_status.delivered` | number | no | sometimes |  |
 | `submissions` | object | no | always |  |
 | `submissions.today` | number | no | always |  |
 | `submissions.this_week` | number | no | always |  |
@@ -98,39 +98,39 @@ Example (recorded, ids fake, personal data replaced):
 {
   "scope": "all",
   "projects_by_status": {
-    "draft": 35,
+    "draft": 39,
     "cancelled": 4,
-    "queued": 170,
-    "under_review": 22,
-    "submitted": 30,
-    "quote_sent": 23,
+    "queued": 133,
+    "under_review": 13,
+    "submitted": 29,
+    "quote_sent": 17,
     "on_hold": 1,
-    "completed": 15,
-    "in_progress": 52,
-    "delivered": 38,
-    "awaiting_payment": 73
+    "completed": 10,
+    "in_progress": 36,
+    "awaiting_payment": 50,
+    "delivered": 25
   },
   "requests_by_status": {
     "cancelled": 7,
-    "revision_requested": 20,
-    "queued": 168,
-    "under_review": 28,
+    "revision_requested": 11,
+    "queued": 132,
+    "under_review": 17,
     "submitted": 45,
-    "quote_sent": 26,
+    "quote_sent": 18,
     "on_hold": 1,
-    "completed": 12,
-    "in_progress": 31,
-    "delivered": 39,
-    "awaiting_payment": 76
+    "completed": 6,
+    "in_progress": 24,
+    "awaiting_payment": 52,
+    "delivered": 26
   },
   "submissions": {
-    "today": 272,
-    "this_week": 272
+    "today": 173,
+    "this_week": 173
   },
   "overdue_requests": 1,
-  "requests_awaiting_review": 73,
+  "requests_awaiting_review": 62,
   "requests_in_quality_review": 0,
-  "quotes_awaiting_client": 89,
+  "quotes_awaiting_client": 50,
   "unpaid_invoices": [
     {
       "currency": "USD",
@@ -139,8 +139,8 @@ Example (recorded, ids fake, personal data replaced):
     },
     {
       "currency": "MWK",
-      "count": 76,
-      "balance_due": "96573.70"
+      "count": 52,
+      "balance_due": "70066.85"
     }
   ],
   "payments_confirmed_this_month": [
@@ -151,22 +151,22 @@ Example (recorded, ids fake, personal data replaced):
     },
     {
       "currency": "MWK",
-      "count": 56,
-      "amount": "58320.00"
+      "count": 26,
+      "amount": "26830.00"
     }
   ],
-  "pending_payment_proofs": 6,
+  "pending_payment_proofs": 3,
   "submissions_last_14_days": [
-    {
-      "date": "2026-12-06",
-      "submissions": 0
-    },
     {
       "date": "2026-12-07",
       "submissions": 0
+    },
+    {
+      "date": "2026-12-08",
+      "submissions": 0
     }
   ],
-  "generated_at": "2026-12-19T09:47:52.233Z"
+  "generated_at": "2026-12-20T10:08:20.284Z"
 }
 ```
 
@@ -247,7 +247,7 @@ Fields (inferred from recorded responses):
 | `unassigned_requests.items[].id` | string (uuid) | no | always |  |
 | `unassigned_requests.items[].reference` | string | no | always |  |
 | `unassigned_requests.items[].status` | string | no | always | seen: awaiting_payment, in_progress, queued, quote_sent, submitted |
-| `unassigned_requests.items[].priority` | string | no | always | seen: normal, urgent |
+| `unassigned_requests.items[].priority` | string | no | always | seen: normal |
 | `unassigned_requests.items[].due_at` | string (date-time) | yes | always |  |
 | `unassigned_requests.items[].project` | object | no | always |  |
 | `unassigned_requests.items[].project.id` | string (uuid) | no | always |  |
@@ -301,13 +301,13 @@ Example (recorded, ids fake, personal data replaced):
     "items": [
       {
         "id": "00000000-0000-4000-8000-000000000001",
-        "reference": "REQ-0451",
+        "reference": "REQ-0337",
         "status": "submitted",
         "priority": "normal",
-        "due_at": "2026-12-18T09:47:51.942Z",
+        "due_at": "2026-12-19T10:08:19.994Z",
         "project": {
           "id": "00000000-0000-4000-8000-000000000002",
-          "reference": "PRJ-0463",
+          "reference": "PRJ-0357",
           "title": "Radio interviews"
         }
       }
@@ -318,31 +318,31 @@ Example (recorded, ids fake, personal data replaced):
     "items": [
       {
         "id": "00000000-0000-4000-8000-000000000003",
-        "reference": "REQ-0452",
+        "reference": "REQ-0338",
         "status": "submitted",
         "priority": "normal",
-        "due_at": "2026-12-19T21:47:51.954Z",
+        "due_at": "2026-12-20T22:08:20.000Z",
         "project": {
           "id": "00000000-0000-4000-8000-000000000002",
-          "reference": "PRJ-0463",
+          "reference": "PRJ-0357",
           "title": "Radio interviews"
         }
       }
     ]
   },
   "unassigned_requests": {
-    "count": 391,
+    "count": 297,
     "items": [
       {
         "id": "00000000-0000-4000-8000-000000000004",
         "reference": "REQ-0001",
-        "status": "in_progress",
+        "status": "queued",
         "priority": "normal",
-        "due_at": null,
+        "due_at": "2026-12-23T10:02:11.190Z",
         "project": {
           "id": "00000000-0000-4000-8000-000000000005",
           "reference": "PRJ-0001",
-          "title": "Tasks"
+          "title": "Radio interviews"
         }
       },
       {
@@ -364,56 +364,56 @@ Example (recorded, ids fake, personal data replaced):
     "items": [
       {
         "id": "00000000-0000-4000-8000-000000000008",
-        "reference": "QUO-0236",
-        "valid_until": "2026-12-21",
+        "reference": "QUO-0138",
+        "valid_until": "2026-12-22",
         "total": "1165.00",
         "currency": "MWK",
         "project": {
           "id": "00000000-0000-4000-8000-000000000009",
-          "reference": "PRJ-0464"
+          "reference": "PRJ-0358"
         }
       }
     ]
   },
   "payment_proofs_waiting": {
-    "count": 6,
+    "count": 3,
     "items": [
       {
         "id": "00000000-0000-4000-8000-00000000000a",
-        "submitted_at": "2026-12-19T09:22:40.367Z",
+        "submitted_at": "2026-12-20T10:02:49.090Z",
         "payment": {
           "id": "00000000-0000-4000-8000-00000000000b",
-          "reference": "PAY-0018",
+          "reference": "PAY-0013",
           "amount": "1165.00",
           "currency": "MWK"
         },
         "invoice": {
           "id": "00000000-0000-4000-8000-00000000000c",
-          "reference": "INV-0019"
+          "reference": "INV-0018"
         }
       },
       {
         "id": "00000000-0000-4000-8000-00000000000d",
-        "submitted_at": "2026-12-19T09:22:42.371Z",
+        "submitted_at": "2026-12-20T10:02:50.772Z",
         "payment": {
           "id": "00000000-0000-4000-8000-00000000000e",
-          "reference": "PAY-0021",
+          "reference": "PAY-0016",
           "amount": "1165.00",
           "currency": "MWK"
         },
         "invoice": {
           "id": "00000000-0000-4000-8000-00000000000f",
-          "reference": "INV-0023"
+          "reference": "INV-0022"
         }
       }
     ]
   },
   "invoices_overdue": {
-    "count": 4,
+    "count": 2,
     "items": [
       {
         "id": "00000000-0000-4000-8000-000000000010",
-        "reference": "INV-0026",
+        "reference": "INV-0040",
         "status": "overdue",
   … (shortened)
 ```
@@ -466,7 +466,7 @@ Fields (inferred from recorded responses):
 | Field | Type | Nullable | Present | Notes |
 | --- | --- | --- | --- | --- |
 | `officers` | object[] | no | always |  |
-| `officers[].officer` | object | no | always |  |
+| `officers[].officer` | object | yes | always |  |
 | `officers[].officer.id` | string (uuid) | no | always |  |
 | `officers[].officer.full_name` | string | no | always |  |
 | `officers[].open_requests` | number | no | always |  |
@@ -481,6 +481,10 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "officers": [
+    {
+      "officer": null,
+      "open_requests": 2
+    },
     {
       "officer": {
         "id": "00000000-0000-4000-8000-000000000001",
@@ -526,7 +530,7 @@ Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLO
 <a id="get-admin-requests"></a>
 ### GET /admin/requests
 
-**Purpose:** List and filter service requests (Filters: status, service, assignee, deadline, priority, q)
+**Purpose:** List and filter service requests (Filters: status, service, assignee, deadline, priority, q) (Each request has due_at (the client's requested deadline when given, else created_at + the turnaround's hours), standard_due_at (created_at + the turnaround's hours) and deadline_shorter_than_turnaround (the requested deadline is earlier than standard_due_at; prices are unchanged))
 
 **Who can call it:** Staff with the `requests:view` permission. Access: `requests:view`. Scope: The scope of the permission in the user's roles (all, team or own) filters the records, inside the database query.
 
@@ -594,11 +598,13 @@ Fields (inferred from recorded responses):
 | `results[].estimated_by_system` | boolean | no | always |  |
 | `results[].due_at` | string (date-time) | yes | always |  |
 | `results[].is_overdue` | boolean | no | always |  |
+| `results[].standard_due_at` | string (date-time) | yes | always |  |
+| `results[].deadline_shorter_than_turnaround` | boolean | no | always |  |
 | `results[].project` | object | no | always |  |
 | `results[].project.id` | string (uuid) | no | always |  |
 | `results[].project.reference` | string | no | always |  |
 | `results[].project.title` | string | no | always |  |
-| `results[].project.status` | string | no | always | seen: awaiting_payment, draft, in_progress, queued, quote_sent, submitted |
+| `results[].project.status` | string | no | always | seen: awaiting_payment, completed, draft, in_progress, queued, quote_sent, submitted |
 | `results[].client` | object | no | always |  |
 | `results[].client.id` | string (uuid) | no | always |  |
 | `results[].client.full_name` | string | no | always |  |
@@ -623,13 +629,13 @@ Example (recorded, ids fake, personal data replaced):
 
 ```json
 {
-  "count": 461,
+  "count": 348,
   "next": "/api/v1/admin/requests?page=2",
   "previous": null,
   "results": [
     {
       "id": "00000000-0000-4000-8000-000000000001",
-      "reference": "REQ-0462",
+      "reference": "REQ-0349",
       "status": "delivered",
       "priority": "normal",
       "difficulty": "normal",
@@ -647,64 +653,71 @@ Example (recorded, ids fake, personal data replaced):
       "estimated_by_system": true,
       "due_at": null,
       "is_overdue": false,
+      "standard_due_at": null,
+      "deadline_shorter_than_turnaround": false,
       "project": {
         "id": "00000000-0000-4000-8000-000000000002",
-        "reference": "PRJ-0479",
+        "reference": "PRJ-0376",
         "title": "Radio interviews",
         "status": "in_progress"
       },
       "client": {
         "id": "00000000-0000-4000-8000-000000000003",
         "full_name": "Takondwa Mbewe",
-        "email": "client.demo@example.com"
+        "email": "transcriber.demo@example.com"
       },
       "organisation": null,
       "file": null,
       "assigned_officer": null,
       "tags": [],
-      "created_at": "2026-12-19T09:48:35.103Z",
-      "updated_at": "2026-12-19T09:48:35.103Z"
+      "created_at": "2026-12-20T10:08:52.169Z",
+      "updated_at": "2026-12-20T10:08:52.169Z"
     },
     {
       "id": "00000000-0000-4000-8000-000000000004",
-      "reference": "REQ-0461",
+      "reference": "REQ-0348",
       "status": "submitted",
       "priority": "normal",
       "difficulty": "normal",
       "service": {
         "code": "transcription",
-        "name": "Audio transcription"
+        "name": "Transcription"
       },
-      "source_language": "ny",
+      "source_language": null,
       "target_language": null,
-      "quantity": "10",
+      "quantity": "0",
       "unit": "audio_minute",
-      "unit_price": "100.00",
-      "line_total": "1000.00",
+      "unit_price": "0.00",
+      "line_total": "0.00",
       "currency": "MWK",
       "estimated_by_system": true,
       "due_at": null,
       "is_overdue": false,
+      "standard_due_at": null,
+      "deadline_shorter_than_turnaround": false,
       "project": {
         "id": "00000000-0000-4000-8000-000000000005",
-        "reference": "PRJ-0475",
-        "title": "Radio interviews",
-        "status": "submitted"
+        "reference": "PRJ-0370",
+        "title": "Demo project",
+        "status": "draft"
       },
       "client": {
         "id": "00000000-0000-4000-8000-000000000006",
         "full_name": "Takondwa Mbewe",
-        "email": "translator.demo@example.com"
+        "email": "admin.demo@example.com"
       },
-      "organisation": null,
-      "file": {
+      "organisation": {
         "id": "00000000-0000-4000-8000-000000000007",
+        "name": "[DEMO] Zomba Schools Trust"
+      },
+      "file": {
+        "id": "00000000-0000-4000-8000-000000000008",
         "name": "interview.mp3"
       },
       "assigned_officer": null,
       "tags": [],
-      "created_at": "2026-12-19T09:48:26.486Z",
-      "updated_at": "2026-12-19T09:48:26.486Z"
+      "created_at": "2026-12-20T10:08:37.493Z",
+      "updated_at": "2026-12-20T10:08:37.493Z"
     }
   ]
 }
@@ -733,7 +746,7 @@ Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLO
 <a id="get-admin-requests-requestid"></a>
 ### GET /admin/requests/{requestId}
 
-**Purpose:** Full request: files, specifications, tasks, client, activity (transcripts [{ id, file_id, version, status, style, word_count, language, updated_at }] and subtitle_tracks [{ id, version, status, track_type, format, cue_count, language, updated_at }] of the request, newest version first; approval { approved_at, automatic, approved_by } once the client approved, approved_by null and automatic true when housekeeping approved it, else null)
+**Purpose:** Full request: files, specifications, tasks, client, activity (transcripts [{ id, file_id, version, status, style, word_count, language, updated_at }] and subtitle_tracks [{ id, version, status, track_type, format, cue_count, language, updated_at }] of the request, newest version first; approval { approved_at, automatic, approved_by } once the client approved, approved_by null and automatic true when housekeeping approved it, else null; organisation includes payment_terms_days; delivery_checks { require_payment (setting delivery.require_payment), setting, payment_terms_days (0 when none), payment_checked, payment_required (publishing would answer 409 PAYMENT_REQUIRED now), unpaid_invoices [{ id, reference, status, currency, total, amount_paid, balance_due, issued_at, due_at }] })
 
 **Who can call it:** Staff with the `requests:view` permission. Access: `requests:view`. Scope: The scope of the permission in the user's roles (all, team or own) filters the records, inside the database query.
 
@@ -765,7 +778,7 @@ Fields (inferred from recorded responses):
 | --- | --- | --- | --- | --- |
 | `id` | string (uuid) | no | always |  |
 | `reference` | string | no | always |  |
-| `status` | string | no | always | seen: completed, delivered, submitted |
+| `status` | string | no | always | seen: awaiting_payment, completed, delivered, in_progress, submitted |
 | `priority` | string | no | always | seen: normal |
 | `difficulty` | string | no | always |  |
 | `service` | object | no | always |  |
@@ -779,28 +792,39 @@ Fields (inferred from recorded responses):
 | `line_total` | string (decimal) | no | always |  |
 | `currency` | string | no | always | seen: MWK |
 | `estimated_by_system` | boolean | no | always |  |
-| `due_at` | null (only null seen) | yes | always |  |
+| `due_at` | string (date-time) | yes | always |  |
 | `is_overdue` | boolean | no | always |  |
+| `standard_due_at` | string (date-time) | yes | always |  |
+| `deadline_shorter_than_turnaround` | boolean | no | always |  |
 | `project` | object | no | always |  |
 | `project.id` | string (uuid) | no | always |  |
 | `project.reference` | string | no | always |  |
 | `project.title` | string | no | always |  |
 | `project.description` | null (only null seen) | yes | always |  |
 | `project.purpose` | null (only null seen) | yes | always |  |
-| `project.status` | string | no | always | seen: completed, delivered, submitted |
+| `project.status` | string | no | always | seen: awaiting_payment, completed, delivered, in_progress, submitted |
 | `project.deadline_at` | null (only null seen) | yes | always |  |
 | `project.is_confidential` | boolean | no | always |  |
 | `project.contact_preference` | string | no | always |  |
 | `project.source` | string | no | always | seen: web |
 | `project.currency` | string | no | always | seen: MWK |
 | `project.total_amount` | string (decimal) | no | always |  |
-| `project.assigned_officer` | null (only null seen) | yes | always |  |
+| `project.assigned_officer` | object | yes | always |  |
+| `project.assigned_officer.id` | string (uuid) | no | always |  |
+| `project.assigned_officer.full_name` | string | no | always |  |
 | `client` | object | no | always |  |
 | `client.id` | string (uuid) | no | always |  |
 | `client.full_name` | string | no | always |  |
 | `client.email` | string (email) | no | always |  |
 | `client.phone` | null (only null seen) | yes | always |  |
-| `organisation` | null (only null seen) | yes | always |  |
+| `organisation` | object | yes | always |  |
+| `organisation.id` | string (uuid) | no | always |  |
+| `organisation.name` | string | no | always |  |
+| `organisation.billing_email` | null (only null seen) | yes | always |  |
+| `organisation.billing_phone` | null (only null seen) | yes | always |  |
+| `organisation.billing_address` | null (only null seen) | yes | always |  |
+| `organisation.country` | string | no | always |  |
+| `organisation.payment_terms_days` | number | no | always |  |
 | `file` | object | no | always |  |
 | `file.id` | string (uuid) | no | always |  |
 | `file.name` | string | no | always |  |
@@ -820,26 +844,44 @@ Fields (inferred from recorded responses):
 | `turnaround` | object | yes | always |  |
 | `turnaround.code` | string | no | always |  |
 | `turnaround.name` | string | no | always |  |
+| `turnaround.hours` | number | no | always |  |
 | `client_notes` | null (only null seen) | yes | always |  |
 | `tasks` | object[] | no | always |  |
 | `tasks[].id` | string (uuid) | no | always |  |
 | `tasks[].reference` | string | no | always |  |
 | `tasks[].task_type` | string | no | always | seen: deliver, intake_check, proofread, qa_review, subtitle_timing, transcribe |
 | `tasks[].sequence` | number | no | always |  |
-| `tasks[].status` | string | no | always | seen: approved, queued |
+| `tasks[].status` | string | no | always | seen: approved, queued, submitted |
 | `tasks[].due_at` | null (only null seen) | yes | always |  |
 | `tasks[].assignee` | object | yes | always |  |
 | `tasks[].assignee.id` | string (uuid) | no | always |  |
 | `tasks[].assignee.full_name` | string | no | always |  |
-| `quotes` | array | no | always |  |
-| `invoices` | array | no | always |  |
+| `quotes` | object[] | no | always |  |
+| `quotes[].id` | string (uuid) | no | always |  |
+| `quotes[].reference` | string | no | always |  |
+| `quotes[].version` | number | no | always |  |
+| `quotes[].status` | string | no | always | seen: accepted |
+| `quotes[].currency` | string | no | always | seen: MWK |
+| `quotes[].total` | string (decimal) | no | always |  |
+| `quotes[].valid_until` | string (date) | no | always |  |
+| `quotes[].sent_at` | string (date-time) | no | always |  |
+| `invoices` | object[] | no | always |  |
+| `invoices[].id` | string (uuid) | no | always |  |
+| `invoices[].reference` | string | no | always |  |
+| `invoices[].status` | string | no | always | seen: issued |
+| `invoices[].currency` | string | no | always | seen: MWK |
+| `invoices[].total` | string (decimal) | no | always |  |
+| `invoices[].amount_paid` | string (decimal) | no | always |  |
+| `invoices[].balance_due` | string (decimal) | no | always |  |
+| `invoices[].issued_at` | string (date-time) | no | always |  |
+| `invoices[].due_at` | string (date) | yes | always |  |
 | `history` | object[] | no | always |  |
 | `history[].id` | number | no | always |  |
-| `history[].from_status` | string | no | always | seen: delivered, in_progress, quality_review, queued, revision_requested |
-| `history[].to_status` | string | no | always | seen: completed, delivered, in_progress, quality_review, revision_requested |
+| `history[].from_status` | string | no | always | seen: delivered, in_progress, quality_review, queued, quote_sent, revision_requested, submitted, under_review |
+| `history[].to_status` | string | no | always | seen: awaiting_payment, completed, delivered, in_progress, quality_review, quote_sent, revision_requested, under_review |
 | `history[].reason` | string | no | always |  |
 | `history[].changed_at` | string (date-time) | no | always |  |
-| `history[].changed_by` | object | no | always |  |
+| `history[].changed_by` | object | yes | always |  |
 | `history[].changed_by.id` | string (uuid) | no | always |  |
 | `history[].changed_by.full_name` | string | no | always |  |
 | `notes_count` | number | no | always |  |
@@ -847,7 +889,7 @@ Fields (inferred from recorded responses):
 | `subtitle_tracks` | object[] | no | always |  |
 | `subtitle_tracks[].id` | string (uuid) | no | always |  |
 | `subtitle_tracks[].version` | number | no | always |  |
-| `subtitle_tracks[].status` | string | no | always | seen: final |
+| `subtitle_tracks[].status` | string | no | always | seen: draft, final |
 | `subtitle_tracks[].track_type` | string | no | always | seen: subtitles |
 | `subtitle_tracks[].format` | string | no | always | seen: srt |
 | `subtitle_tracks[].cue_count` | number | no | always |  |
@@ -861,14 +903,30 @@ Fields (inferred from recorded responses):
 | `approval.approved_by` | object | no | always |  |
 | `approval.approved_by.id` | string (uuid) | no | always |  |
 | `approval.approved_by.full_name` | string | no | always |  |
+| `delivery_checks` | object | no | always |  |
+| `delivery_checks.require_payment` | boolean | no | always |  |
+| `delivery_checks.setting` | string | no | always |  |
+| `delivery_checks.payment_terms_days` | number | no | always |  |
+| `delivery_checks.payment_checked` | boolean | no | always |  |
+| `delivery_checks.payment_required` | boolean | no | always |  |
+| `delivery_checks.unpaid_invoices` | object[] | no | always |  |
+| `delivery_checks.unpaid_invoices[].id` | string (uuid) | no | always |  |
+| `delivery_checks.unpaid_invoices[].reference` | string | no | always |  |
+| `delivery_checks.unpaid_invoices[].status` | string | no | always | seen: issued |
+| `delivery_checks.unpaid_invoices[].currency` | string | no | always | seen: MWK |
+| `delivery_checks.unpaid_invoices[].total` | string (decimal) | no | always |  |
+| `delivery_checks.unpaid_invoices[].amount_paid` | string (decimal) | no | always |  |
+| `delivery_checks.unpaid_invoices[].balance_due` | string (decimal) | no | always |  |
+| `delivery_checks.unpaid_invoices[].issued_at` | string (date-time) | no | always |  |
+| `delivery_checks.unpaid_invoices[].due_at` | string (date) | yes | always |  |
 
 Example (recorded, ids fake, personal data replaced):
 
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000001",
-  "reference": "REQ-0231",
-  "status": "completed",
+  "reference": "REQ-0023",
+  "status": "in_progress",
   "priority": "normal",
   "difficulty": "normal",
   "service": {
@@ -885,13 +943,15 @@ Example (recorded, ids fake, personal data replaced):
   "estimated_by_system": true,
   "due_at": null,
   "is_overdue": false,
+  "standard_due_at": null,
+  "deadline_shorter_than_turnaround": false,
   "project": {
     "id": "00000000-0000-4000-8000-000000000002",
-    "reference": "PRJ-0227",
+    "reference": "PRJ-0022",
     "title": "Tasks",
     "description": null,
     "purpose": null,
-    "status": "completed",
+    "status": "in_progress",
     "deadline_at": null,
     "is_confidential": false,
     "contact_preference": "email",
@@ -903,12 +963,20 @@ Example (recorded, ids fake, personal data replaced):
   "client": {
     "id": "00000000-0000-4000-8000-000000000003",
     "full_name": "Takondwa Mbewe",
-    "email": "client.demo@example.com",
+    "email": "admin.demo@example.com",
     "phone": null
   },
-  "organisation": null,
-  "file": {
+  "organisation": {
     "id": "00000000-0000-4000-8000-000000000004",
+    "name": "Terms",
+    "billing_email": null,
+    "billing_phone": null,
+    "billing_address": null,
+    "country": "MW",
+    "payment_terms_days": 30
+  },
+  "file": {
+    "id": "00000000-0000-4000-8000-000000000005",
     "name": "interview.mp3",
     "kind": "source",
     "mime_type": "audio/mpeg",
@@ -919,15 +987,15 @@ Example (recorded, ids fake, personal data replaced):
   },
   "assigned_officer": null,
   "tags": [],
-  "created_at": "2026-12-19T09:43:37.766Z",
-  "updated_at": "2026-12-19T09:43:38.644Z",
+  "created_at": "2026-12-20T10:02:26.984Z",
+  "updated_at": "2026-12-20T10:02:27.026Z",
   "options": {},
   "turnaround": null,
   "client_notes": null,
   "tasks": [
     {
-      "id": "00000000-0000-4000-8000-000000000005",
-      "reference": "TSK-0295",
+      "id": "00000000-0000-4000-8000-000000000006",
+      "reference": "TSK-0113",
       "task_type": "intake_check",
       "sequence": 1,
       "status": "approved",
@@ -935,56 +1003,46 @@ Example (recorded, ids fake, personal data replaced):
       "assignee": null
     },
     {
-      "id": "00000000-0000-4000-8000-000000000006",
-      "reference": "TSK-0296",
+      "id": "00000000-0000-4000-8000-000000000007",
+      "reference": "TSK-0114",
       "task_type": "transcribe",
       "sequence": 2,
       "status": "approved",
       "due_at": null,
       "assignee": {
-        "id": "00000000-0000-4000-8000-000000000007",
+        "id": "00000000-0000-4000-8000-000000000008",
         "full_name": "Kondwani Nyirenda"
       }
     }
   ],
   "quotes": [],
-  "invoices": [],
+  "invoices": [
+    {
+      "id": "00000000-0000-4000-8000-000000000009",
+      "reference": "INV-0003",
+      "status": "issued",
+      "currency": "MWK",
+      "total": "5000.00",
+      "amount_paid": "0.00",
+      "balance_due": "5000.00",
+      "issued_at": "2026-12-20T10:02:27.286Z",
+      "due_at": null
+    }
+  ],
   "history": [
     {
-      "id": 2282,
+      "id": 146,
       "from_status": "queued",
       "to_status": "in_progress",
-      "reason": "Work started (TSK-0297)",
-      "changed_at": "2026-12-19T09:43:37.815Z",
-      "changed_by": {
-        "id": "00000000-0000-4000-8000-000000000007",
-        "full_name": "Kondwani Nyirenda"
-      }
-    },
-    {
-      "id": 2287,
-      "from_status": "in_progress",
-      "to_status": "quality_review",
-      "reason": "Deliverable v1 (srt) delivered",
-      "changed_at": "2026-12-19T09:43:38.237Z",
+      "reason": "Work started (TSK-0115)",
+      "changed_at": "2026-12-20T10:02:27.038Z",
       "changed_by": {
         "id": "00000000-0000-4000-8000-000000000008",
-        "full_name": "Mphatso Chirwa"
+        "full_name": "Kondwani Nyirenda"
       }
     }
   ],
   "notes_count": 0,
-  "transcripts": [],
-  "subtitle_tracks": [
-    {
-      "id": "00000000-0000-4000-8000-000000000009",
-      "version": 1,
-      "status": "final",
-      "track_type": "subtitles",
-      "format": "srt",
-      "cue_count": 2,
-      "language": {
-        "code": "en",
   … (shortened)
 ```
 
@@ -1080,8 +1138,10 @@ Fields (inferred from recorded responses):
 | `line_total` | string (decimal) | no | always |  |
 | `currency` | string | no | always | seen: MWK |
 | `estimated_by_system` | boolean | no | always |  |
-| `due_at` | string (date-time) | yes | always |  |
+| `due_at` | string (date-time) | no | always |  |
 | `is_overdue` | boolean | no | always |  |
+| `standard_due_at` | string (date-time) | no | always |  |
+| `deadline_shorter_than_turnaround` | boolean | no | always |  |
 | `project` | object | no | always |  |
 | `project.id` | string (uuid) | no | always |  |
 | `project.reference` | string | no | always |  |
@@ -1105,7 +1165,7 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000001",
-  "reference": "REQ-0160",
+  "reference": "REQ-0140",
   "status": "submitted",
   "priority": "high",
   "difficulty": "normal",
@@ -1123,16 +1183,18 @@ Example (recorded, ids fake, personal data replaced):
   "estimated_by_system": false,
   "due_at": "2031-01-15T10:00:00.000Z",
   "is_overdue": false,
+  "standard_due_at": "2026-12-23T10:04:37.861Z",
+  "deadline_shorter_than_turnaround": false,
   "project": {
     "id": "00000000-0000-4000-8000-000000000002",
-    "reference": "PRJ-0162",
+    "reference": "PRJ-0137",
     "title": "Radio interviews",
     "status": "submitted"
   },
   "client": {
     "id": "00000000-0000-4000-8000-000000000003",
     "full_name": "Takondwa Mbewe",
-    "email": "officer.demo@example.com"
+    "email": "orgclient.demo@example.com"
   },
   "organisation": null,
   "file": {
@@ -1141,8 +1203,8 @@ Example (recorded, ids fake, personal data replaced):
   },
   "assigned_officer": null,
   "tags": [],
-  "created_at": "2026-12-19T09:42:37.861Z",
-  "updated_at": "2026-12-19T09:42:38.089Z"
+  "created_at": "2026-12-20T10:04:37.861Z",
+  "updated_at": "2026-12-20T10:04:38.058Z"
 }
 ```
 
@@ -1234,8 +1296,10 @@ Fields (inferred from recorded responses):
 | `line_total` | string (decimal) | no | always |  |
 | `currency` | string | no | always | seen: MWK |
 | `estimated_by_system` | boolean | no | always |  |
-| `due_at` | null (only null seen) | yes | always |  |
+| `due_at` | string (date-time) | no | always |  |
 | `is_overdue` | boolean | no | always |  |
+| `standard_due_at` | string (date-time) | no | always |  |
+| `deadline_shorter_than_turnaround` | boolean | no | always |  |
 | `project` | object | no | always |  |
 | `project.id` | string (uuid) | no | always |  |
 | `project.reference` | string | no | always |  |
@@ -1259,7 +1323,7 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000001",
-  "reference": "REQ-0163",
+  "reference": "REQ-0143",
   "status": "under_review",
   "priority": "normal",
   "difficulty": "normal",
@@ -1275,18 +1339,20 @@ Example (recorded, ids fake, personal data replaced):
   "line_total": "1000.00",
   "currency": "MWK",
   "estimated_by_system": true,
-  "due_at": null,
+  "due_at": "2026-12-23T10:04:38.496Z",
   "is_overdue": false,
+  "standard_due_at": "2026-12-23T10:04:38.496Z",
+  "deadline_shorter_than_turnaround": false,
   "project": {
     "id": "00000000-0000-4000-8000-000000000002",
-    "reference": "PRJ-0164",
+    "reference": "PRJ-0139",
     "title": "Radio interviews",
     "status": "submitted"
   },
   "client": {
     "id": "00000000-0000-4000-8000-000000000003",
     "full_name": "Takondwa Mbewe",
-    "email": "officer.demo@example.com"
+    "email": "orgclient.demo@example.com"
   },
   "organisation": null,
   "file": {
@@ -1295,8 +1361,8 @@ Example (recorded, ids fake, personal data replaced):
   },
   "assigned_officer": null,
   "tags": [],
-  "created_at": "2026-12-19T09:42:38.464Z",
-  "updated_at": "2026-12-19T09:42:38.680Z"
+  "created_at": "2026-12-20T10:04:38.496Z",
+  "updated_at": "2026-12-20T10:04:38.722Z"
 }
 ```
 
@@ -1327,7 +1393,7 @@ Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLO
 <a id="post-admin-requests-requestid-assign"></a>
 ### POST /admin/requests/{requestId}/assign
 
-**Purpose:** Assign the responsible officer
+**Purpose:** Assign the responsible officer (Called by staff with projects:view_all, the officer also becomes one of the project's officers. Staff without it may only name someone who already reaches the project: 422 OFFICER_NOT_ELIGIBLE with details.reason no_project_access)
 
 **Who can call it:** Staff with the `requests:assign` permission. Access: `requests:assign`. Scope: The scope of the permission in the user's roles (all, team or own) filters the records, inside the database query.
 
@@ -1387,8 +1453,10 @@ Fields (inferred from recorded responses):
 | `line_total` | string (decimal) | no | always |  |
 | `currency` | string | no | always | seen: MWK |
 | `estimated_by_system` | boolean | no | always |  |
-| `due_at` | null (only null seen) | yes | always |  |
+| `due_at` | string (date-time) | no | always |  |
 | `is_overdue` | boolean | no | always |  |
+| `standard_due_at` | string (date-time) | no | always |  |
+| `deadline_shorter_than_turnaround` | boolean | no | always |  |
 | `project` | object | no | always |  |
 | `project.id` | string (uuid) | no | always |  |
 | `project.reference` | string | no | always |  |
@@ -1414,7 +1482,7 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000002",
-  "reference": "REQ-0168",
+  "reference": "REQ-0148",
   "status": "submitted",
   "priority": "normal",
   "difficulty": "normal",
@@ -1430,18 +1498,20 @@ Example (recorded, ids fake, personal data replaced):
   "line_total": "1000.00",
   "currency": "MWK",
   "estimated_by_system": true,
-  "due_at": null,
+  "due_at": "2026-12-23T10:04:39.576Z",
   "is_overdue": false,
+  "standard_due_at": "2026-12-23T10:04:39.576Z",
+  "deadline_shorter_than_turnaround": false,
   "project": {
     "id": "00000000-0000-4000-8000-000000000003",
-    "reference": "PRJ-0167",
+    "reference": "PRJ-0142",
     "title": "Radio interviews",
     "status": "submitted"
   },
   "client": {
     "id": "00000000-0000-4000-8000-000000000004",
     "full_name": "Takondwa Mbewe",
-    "email": "officer.demo@example.com"
+    "email": "orgclient.demo@example.com"
   },
   "organisation": null,
   "file": {
@@ -1453,8 +1523,8 @@ Example (recorded, ids fake, personal data replaced):
     "full_name": "Mphatso Chirwa"
   },
   "tags": [],
-  "created_at": "2026-12-19T09:42:39.533Z",
-  "updated_at": "2026-12-19T09:42:39.895Z"
+  "created_at": "2026-12-20T10:04:39.576Z",
+  "updated_at": "2026-12-20T10:04:39.881Z"
 }
 ```
 
@@ -1545,8 +1615,10 @@ Fields (inferred from recorded responses):
 | `line_total` | string (decimal) | no | always |  |
 | `currency` | string | no | always | seen: MWK |
 | `estimated_by_system` | boolean | no | always |  |
-| `due_at` | null (only null seen) | yes | always |  |
+| `due_at` | string (date-time) | no | always |  |
 | `is_overdue` | boolean | no | always |  |
+| `standard_due_at` | string (date-time) | no | always |  |
+| `deadline_shorter_than_turnaround` | boolean | no | always |  |
 | `project` | object | no | always |  |
 | `project.id` | string (uuid) | no | always |  |
 | `project.reference` | string | no | always |  |
@@ -1570,7 +1642,7 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000001",
-  "reference": "REQ-0165",
+  "reference": "REQ-0145",
   "status": "on_hold",
   "priority": "normal",
   "difficulty": "normal",
@@ -1586,18 +1658,20 @@ Example (recorded, ids fake, personal data replaced):
   "line_total": "1000.00",
   "currency": "MWK",
   "estimated_by_system": true,
-  "due_at": null,
+  "due_at": "2026-12-23T10:04:38.945Z",
   "is_overdue": false,
+  "standard_due_at": "2026-12-23T10:04:38.945Z",
+  "deadline_shorter_than_turnaround": false,
   "project": {
     "id": "00000000-0000-4000-8000-000000000002",
-    "reference": "PRJ-0165",
+    "reference": "PRJ-0140",
     "title": "Radio interviews",
     "status": "on_hold"
   },
   "client": {
     "id": "00000000-0000-4000-8000-000000000003",
     "full_name": "Takondwa Mbewe",
-    "email": "officer.demo@example.com"
+    "email": "orgclient.demo@example.com"
   },
   "organisation": null,
   "file": {
@@ -1606,8 +1680,8 @@ Example (recorded, ids fake, personal data replaced):
   },
   "assigned_officer": null,
   "tags": [],
-  "created_at": "2026-12-19T09:42:38.882Z",
-  "updated_at": "2026-12-19T09:42:39.046Z"
+  "created_at": "2026-12-20T10:04:38.945Z",
+  "updated_at": "2026-12-20T10:04:39.114Z"
 }
 ```
 
@@ -1696,8 +1770,10 @@ Fields (inferred from recorded responses):
 | `line_total` | string (decimal) | no | always |  |
 | `currency` | string | no | always | seen: MWK |
 | `estimated_by_system` | boolean | no | always |  |
-| `due_at` | null (only null seen) | yes | always |  |
+| `due_at` | string (date-time) | no | always |  |
 | `is_overdue` | boolean | no | always |  |
+| `standard_due_at` | string (date-time) | no | always |  |
+| `deadline_shorter_than_turnaround` | boolean | no | always |  |
 | `project` | object | no | always |  |
 | `project.id` | string (uuid) | no | always |  |
 | `project.reference` | string | no | always |  |
@@ -1721,7 +1797,7 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000001",
-  "reference": "REQ-0166",
+  "reference": "REQ-0146",
   "status": "cancelled",
   "priority": "normal",
   "difficulty": "normal",
@@ -1737,18 +1813,20 @@ Example (recorded, ids fake, personal data replaced):
   "line_total": "1000.00",
   "currency": "MWK",
   "estimated_by_system": true,
-  "due_at": null,
+  "due_at": "2026-12-23T10:04:39.273Z",
   "is_overdue": false,
+  "standard_due_at": "2026-12-23T10:04:39.273Z",
+  "deadline_shorter_than_turnaround": false,
   "project": {
     "id": "00000000-0000-4000-8000-000000000002",
-    "reference": "PRJ-0166",
+    "reference": "PRJ-0141",
     "title": "Radio interviews",
     "status": "submitted"
   },
   "client": {
     "id": "00000000-0000-4000-8000-000000000003",
     "full_name": "Takondwa Mbewe",
-    "email": "officer.demo@example.com"
+    "email": "orgclient.demo@example.com"
   },
   "organisation": null,
   "file": {
@@ -1757,8 +1835,8 @@ Example (recorded, ids fake, personal data replaced):
   },
   "assigned_officer": null,
   "tags": [],
-  "created_at": "2026-12-19T09:42:39.200Z",
-  "updated_at": "2026-12-19T09:42:39.384Z"
+  "created_at": "2026-12-20T10:04:39.273Z",
+  "updated_at": "2026-12-20T10:04:39.449Z"
 }
 ```
 
@@ -1881,7 +1959,7 @@ Example (recorded, ids fake, personal data replaced):
   "results": [
     {
       "id": "00000000-0000-4000-8000-000000000001",
-      "reference": "TSK-0345",
+      "reference": "TSK-0302",
       "task_type": "intake_check",
       "title": "Intake check",
       "staff_only": true,
@@ -1918,7 +1996,7 @@ Example (recorded, ids fake, personal data replaced):
       },
       "request": {
         "id": "00000000-0000-4000-8000-000000000002",
-        "reference": "REQ-0294",
+        "reference": "REQ-0200",
         "status": "queued",
         "service": {
           "code": "translation",
@@ -1929,16 +2007,16 @@ Example (recorded, ids fake, personal data replaced):
       },
       "project": {
         "id": "00000000-0000-4000-8000-000000000003",
-        "reference": "PRJ-0294",
+        "reference": "PRJ-0197",
         "title": "Tasks",
         "is_confidential": false
       },
-      "created_at": "2026-12-19T09:44:28.622Z",
-      "updated_at": "2026-12-19T09:44:28.622Z"
+      "created_at": "2026-12-20T10:05:25.728Z",
+      "updated_at": "2026-12-20T10:05:25.728Z"
     },
     {
       "id": "00000000-0000-4000-8000-000000000004",
-      "reference": "TSK-0346",
+      "reference": "TSK-0303",
       "task_type": "translate",
       "title": "Translation",
       "staff_only": false,
@@ -1948,7 +2026,7 @@ Example (recorded, ids fake, personal data replaced):
       "blocked_by": [
         {
           "task_id": "00000000-0000-4000-8000-000000000001",
-          "task_number": "TSK-0345",
+          "task_number": "TSK-0302",
           "title": "Intake check",
           "task_type": "intake_check",
           "staff_step": true,
@@ -1956,7 +2034,7 @@ Example (recorded, ids fake, personal data replaced):
           "assignee": null
         }
       ],
-      "unblock_hint": "Assign or complete TSK-0345 (Intake check) (unassigned)",
+      "unblock_hint": "Assign or complete TSK-0302 (Intake check) (unassigned)",
       "due_at": null,
       "is_overdue": false,
       "assignee": null,
@@ -1985,7 +2063,7 @@ Example (recorded, ids fake, personal data replaced):
       },
       "request": {
         "id": "00000000-0000-4000-8000-000000000002",
-        "reference": "REQ-0294",
+        "reference": "REQ-0200",
         "status": "queued",
         "service": {
           "code": "translation",
@@ -1996,7 +2074,7 @@ Example (recorded, ids fake, personal data replaced):
       },
       "project": {
         "id": "00000000-0000-4000-8000-000000000003",
-        "reference": "PRJ-0294",
+        "reference": "PRJ-0197",
   … (shortened)
 ```
 
@@ -2178,11 +2256,11 @@ Example (recorded, ids fake, personal data replaced):
 {
   "results": [
     {
-      "id": 1484,
+      "id": 1252,
       "from_status": "submitted",
       "to_status": "under_review",
       "reason": "Checking the audio",
-      "changed_at": "2026-12-19T09:42:38.690Z",
+      "changed_at": "2026-12-20T10:04:38.731Z",
       "changed_by": {
         "id": "00000000-0000-4000-8000-000000000001",
         "full_name": "Mphatso Chirwa"
@@ -2305,6 +2383,7 @@ Fields (inferred from recorded responses):
 | `results[].limits.decline_window_hours` | number | no | always |  |
 | `results[].limits.decline_until` | string (date-time) | no | always |  |
 | `results[].limits.can_decline` | boolean | no | always |  |
+| `results[].limits.decline_blocked_reason` | null (only null seen) | yes | always |  |
 
 Example (recorded, ids fake, personal data replaced):
 
@@ -2321,11 +2400,11 @@ Example (recorded, ids fake, personal data replaced):
       "requested_by": {
         "id": "00000000-0000-4000-8000-000000000002",
         "full_name": "Takondwa Mbewe",
-        "email": "client.demo@example.com"
+        "email": "officer.demo@example.com"
       },
       "comment_count": 1,
-      "created_at": "2026-12-19T09:43:32.011Z",
-      "updated_at": "2026-12-19T09:43:32.011Z",
+      "created_at": "2026-12-20T10:03:09.261Z",
+      "updated_at": "2026-12-20T10:03:09.261Z",
       "resolved_at": null,
       "resolved_by": null,
       "decision": null,
@@ -2334,29 +2413,29 @@ Example (recorded, ids fake, personal data replaced):
         "version": 1,
         "format": "srt",
         "status": "delivered",
-        "delivered_at": "2026-12-19T09:43:31.905Z",
-        "auto_complete_at": "2027-01-02T09:43:31.905Z",
+        "delivered_at": "2026-12-20T10:03:09.135Z",
+        "auto_complete_at": "2027-01-03T10:03:09.135Z",
         "file": {
           "id": "00000000-0000-4000-8000-000000000004",
-          "name": "REQ-0222-subtitles-v1-en.srt",
+          "name": "REQ-0063-subtitles-v1-en.srt",
           "mime_type": "application/x-subrip",
           "size_bytes": 97
         }
       },
       "service_request": {
         "id": "00000000-0000-4000-8000-000000000005",
-        "reference": "REQ-0222",
+        "reference": "REQ-0063",
         "status": "revision_requested"
       },
       "project": {
         "id": "00000000-0000-4000-8000-000000000006",
-        "reference": "PRJ-0218",
+        "reference": "PRJ-0066",
         "title": "Tasks"
       },
       "tasks_reopened": [
         {
           "id": "00000000-0000-4000-8000-000000000007",
-          "reference": "TSK-0243",
+          "reference": "TSK-0137",
           "task_type": "subtitle_timing",
           "status": "returned",
           "assignee": {
@@ -2367,7 +2446,7 @@ Example (recorded, ids fake, personal data replaced):
         },
         {
           "id": "00000000-0000-4000-8000-000000000009",
-          "reference": "TSK-0245",
+          "reference": "TSK-0139",
           "task_type": "qa_review",
           "status": "queued",
           "assignee": null,
@@ -2379,11 +2458,12 @@ Example (recorded, ids fake, personal data replaced):
         "open_revisions": 1,
         "open_revisions_left": 2,
         "free_window_days": 7,
-        "free_window_ends_at": "2026-12-26T09:43:31.905Z",
+        "free_window_ends_at": "2026-12-27T10:03:09.135Z",
         "within_free_window": true,
         "decline_window_hours": 72,
-        "decline_until": "2026-12-22T09:43:32.011Z",
-        "can_decline": true
+        "decline_until": "2026-12-23T10:03:09.261Z",
+        "can_decline": true,
+        "decline_blocked_reason": null
       }
     }
   ]
@@ -2496,12 +2576,12 @@ Example (recorded, ids fake, personal data replaced):
   "id": "00000000-0000-4000-8000-000000000002",
   "service_request": {
     "id": "00000000-0000-4000-8000-000000000003",
-    "reference": "REQ-0131",
+    "reference": "REQ-0003",
     "status": "queued"
   },
   "project": {
     "id": "00000000-0000-4000-8000-000000000004",
-    "reference": "PRJ-0135"
+    "reference": "PRJ-0003"
   },
   "version": 1,
   "format": "txt",
@@ -2514,7 +2594,7 @@ Example (recorded, ids fake, personal data replaced):
   "notes": "First delivery",
   "file": {
     "id": "00000000-0000-4000-8000-000000000005",
-    "name": "REQ-0131-transcript-v1-clean.txt",
+    "name": "REQ-0003-transcript-v1-clean.txt",
     "size_bytes": 49,
     "mime_type": "text/plain"
   },
@@ -2526,8 +2606,8 @@ Example (recorded, ids fake, personal data replaced):
   "delivered_at": null,
   "client_approved_at": null,
   "auto_complete_at": null,
-  "created_at": "2026-12-19T09:42:13.371Z",
-  "updated_at": "2026-12-19T09:42:13.371Z"
+  "created_at": "2026-12-20T10:02:18.281Z",
+  "updated_at": "2026-12-20T10:02:18.281Z"
 }
 ```
 
@@ -2639,12 +2719,12 @@ Example (recorded, ids fake, personal data replaced):
       "id": "00000000-0000-4000-8000-000000000001",
       "service_request": {
         "id": "00000000-0000-4000-8000-000000000002",
-        "reference": "REQ-0137",
+        "reference": "REQ-0009",
         "status": "in_progress"
       },
       "project": {
         "id": "00000000-0000-4000-8000-000000000003",
-        "reference": "PRJ-0141"
+        "reference": "PRJ-0009"
       },
       "version": 1,
       "format": "srt",
@@ -2657,7 +2737,7 @@ Example (recorded, ids fake, personal data replaced):
       "notes": null,
       "file": {
         "id": "00000000-0000-4000-8000-000000000005",
-        "name": "REQ-0137-subtitles-v1-en.srt",
+        "name": "REQ-0009-subtitles-v1-en.srt",
         "size_bytes": 97,
         "mime_type": "application/x-subrip"
       },
@@ -2669,12 +2749,12 @@ Example (recorded, ids fake, personal data replaced):
       "delivered_at": null,
       "client_approved_at": null,
       "auto_complete_at": null,
-      "created_at": "2026-12-19T09:42:15.880Z",
-      "updated_at": "2026-12-19T09:42:15.880Z",
+      "created_at": "2026-12-20T10:02:20.340Z",
+      "updated_at": "2026-12-20T10:02:20.340Z",
       "download": {
         "url": "https://api.example.com/dev-storage/object?signature=…(shortened)",
         "expires_in": 300,
-        "expires_at": "2026-12-19T09:47:15.931Z"
+        "expires_at": "2026-12-20T10:07:20.373Z"
       }
     }
   ]
@@ -2706,7 +2786,7 @@ Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLO
 <a id="post-admin-deliverables-deliverableid-publish"></a>
 ### POST /admin/deliverables/{deliverableId}/publish
 
-**Purpose:** Deliver to the client: needs intake check and QA approved (409 NOT_READY_TO_DELIVER); a super admin may override with a reason (Body: override, reason, payment_override, message). Honours an optional Idempotency-Key header (a retry answers the first result with Idempotent-Replayed: true). message (up to 2000 characters) is stored with the version and sent in the client's deliverable_ready notification. With settings delivery.require_payment (default true), 409 PAYMENT_REQUIRED with details.invoices [{ id, reference, status, total, balance_due, currency }] while an issued, partially paid or overdue invoice of the project is unpaid, unless the organisation has payment terms; a super admin may deliver anyway with payment_override and a reason (audited). Publishing resolves the request's open revision requests
+**Purpose:** Deliver to the client: needs intake check and QA approved (409 NOT_READY_TO_DELIVER); a super admin may override with a reason (Body: override, reason, payment_override, message). Honours an optional Idempotency-Key header (a retry answers the first result with Idempotent-Replayed: true). message (up to 2000 characters) is stored with the version and sent in the client's deliverable_ready notification. With settings delivery.require_payment (default true), 409 PAYMENT_REQUIRED with details.invoices [{ id, reference, status, total, balance_due, currency }] while an issued, partially paid or overdue invoice of the project is unpaid, unless the organisation has payment terms; a super admin may deliver anyway with payment_override and a reason (audited); anyone else sending override or payment_override gets 403 FORBIDDEN with details.code SUPER_ADMIN_REQUIRED. Publishing resolves the request's open revision requests
 
 **Who can call it:** Staff with the `requests:change_status` permission. Access: `requests:change_status`. Scope: The scope of the permission in the user's roles (all, team or own) filters the records, inside the database query.
 
@@ -2721,6 +2801,7 @@ Headers:
 | Header | Required | Value |
 | --- | --- | --- |
 | Authorization | yes | Bearer <access token> |
+| Idempotency-Key | no | Optional. 8 to 64 characters, a new value (e.g. a UUID) per action; repeat it when retrying after a lost answer to get the first result instead of a second action |
 
 Path parameters:
 
@@ -2791,12 +2872,12 @@ Example (recorded, ids fake, personal data replaced):
   "id": "00000000-0000-4000-8000-000000000001",
   "service_request": {
     "id": "00000000-0000-4000-8000-000000000002",
-    "reference": "REQ-0145",
+    "reference": "REQ-0017",
     "status": "delivered"
   },
   "project": {
     "id": "00000000-0000-4000-8000-000000000003",
-    "reference": "PRJ-0148"
+    "reference": "PRJ-0016"
   },
   "version": 1,
   "format": "srt",
@@ -2809,7 +2890,7 @@ Example (recorded, ids fake, personal data replaced):
   "notes": null,
   "file": {
     "id": "00000000-0000-4000-8000-000000000005",
-    "name": "REQ-0145-subtitles-v1-en.srt",
+    "name": "REQ-0017-subtitles-v1-en.srt",
     "size_bytes": 97,
     "mime_type": "application/x-subrip"
   },
@@ -2818,11 +2899,11 @@ Example (recorded, ids fake, personal data replaced):
     "full_name": "Mphatso Chirwa"
   },
   "delivery_message": "Here are your subtitles. Thank you!",
-  "delivered_at": "2026-12-19T09:42:20.636Z",
+  "delivered_at": "2026-12-20T10:02:24.273Z",
   "client_approved_at": null,
-  "auto_complete_at": "2027-01-02T09:42:20.636Z",
-  "created_at": "2026-12-19T09:42:20.587Z",
-  "updated_at": "2026-12-19T09:42:20.631Z"
+  "auto_complete_at": "2027-01-03T10:02:24.273Z",
+  "created_at": "2026-12-20T10:02:24.221Z",
+  "updated_at": "2026-12-20T10:02:24.265Z"
 }
 ```
 
@@ -2830,15 +2911,18 @@ Example (recorded, ids fake, personal data replaced):
 
 | Status | Code | When | Source |
 | --- | --- | --- | --- |
+| 400 | `IDEMPOTENCY_KEY_INVALID` | The Idempotency-Key header is not 8 to 64 characters | middleware |
 | 400 | `VALIDATION_ERROR` | The request is not valid | seen in tests |
 | 401 | `TOKEN_EXPIRED` | The access token has expired: refresh it | middleware |
 | 401 | `UNAUTHORIZED` | No or invalid access token | middleware |
 | 403 | `FORBIDDEN` | Only a super admin can override the delivery checks | seen in tests |
 | 403 | `PERMISSION_DENIED` | You need the "requests:change_status" permission to do this | seen in tests |
 | 404 | `NOT_FOUND` | Deliverable not found | seen in tests |
+| 409 | `IDEMPOTENCY_REQUEST_IN_PROGRESS` | A request with the same key is still running: retry shortly | middleware |
 | 409 | `INVALID_STATUS_TRANSITION` | Only a draft or approved deliverable can be published (this one is delivered) | seen in tests |
 | 409 | `NOT_READY_TO_DELIVER` | The intake check and quality review must be approved before delivery | seen in tests |
 | 409 | `PAYMENT_REQUIRED` | The invoice must be paid before the work is delivered | seen in tests |
+| 422 | `IDEMPOTENCY_KEY_REUSED` | The key was used for a different request | middleware |
 
 Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLOAD_TOO_LARGE or 400 JSON_TOO_DEEP for a bad JSON body. See [README](README.md#errors).
 
@@ -2857,7 +2941,7 @@ Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLO
 <a id="post-admin-requests-requestid-deliverables-publish-all"></a>
 ### POST /admin/requests/{requestId}/deliverables/publish-all
 
-**Purpose:** Publish every draft of the request in one transaction with one client notification (Body and checks as publish; optional Idempotency-Key). Returns { count, results }. 409 NO_DRAFTS
+**Purpose:** Publish every draft of the request in one transaction with one client notification (Body and checks as publish; optional Idempotency-Key). Returns { count, results }. Errors: 409 NO_DRAFTS, NOT_READY_TO_DELIVER, PAYMENT_REQUIRED, FILE_NOT_READY, REQUEST_NOT_ACTIVE, INVALID_STATUS_TRANSITION; 403 FORBIDDEN (details.code SUPER_ADMIN_REQUIRED) when someone other than a super admin sends override or payment_override
 
 **Who can call it:** Staff with the `requests:change_status` permission. Access: `requests:change_status`. Scope: The scope of the permission in the user's roles (all, team or own) filters the records, inside the database query.
 
@@ -2872,6 +2956,7 @@ Headers:
 | Header | Required | Value |
 | --- | --- | --- |
 | Authorization | yes | Bearer <access token> |
+| Idempotency-Key | no | Optional. 8 to 64 characters, a new value (e.g. a UUID) per action; repeat it when retrying after a lost answer to get the first result instead of a second action |
 
 Path parameters:
 
@@ -2947,12 +3032,12 @@ Example (recorded, ids fake, personal data replaced):
       "id": "00000000-0000-4000-8000-000000000001",
       "service_request": {
         "id": "00000000-0000-4000-8000-000000000002",
-        "reference": "REQ-0146",
+        "reference": "REQ-0018",
         "status": "delivered"
       },
       "project": {
         "id": "00000000-0000-4000-8000-000000000003",
-        "reference": "PRJ-0149"
+        "reference": "PRJ-0017"
       },
       "version": 1,
       "format": "srt",
@@ -2965,7 +3050,7 @@ Example (recorded, ids fake, personal data replaced):
       "notes": null,
       "file": {
         "id": "00000000-0000-4000-8000-000000000005",
-        "name": "REQ-0146-subtitles-v1-en.srt",
+        "name": "REQ-0018-subtitles-v1-en.srt",
         "size_bytes": 97,
         "mime_type": "application/x-subrip"
       },
@@ -2974,22 +3059,22 @@ Example (recorded, ids fake, personal data replaced):
         "full_name": "Mphatso Chirwa"
       },
       "delivery_message": "Both formats attached.",
-      "delivered_at": "2026-12-19T09:42:21.323Z",
+      "delivered_at": "2026-12-20T10:02:24.916Z",
       "client_approved_at": null,
-      "auto_complete_at": "2027-01-02T09:42:21.323Z",
-      "created_at": "2026-12-19T09:42:21.183Z",
-      "updated_at": "2026-12-19T09:42:21.318Z"
+      "auto_complete_at": "2027-01-03T10:02:24.916Z",
+      "created_at": "2026-12-20T10:02:24.803Z",
+      "updated_at": "2026-12-20T10:02:24.906Z"
     },
     {
       "id": "00000000-0000-4000-8000-000000000007",
       "service_request": {
         "id": "00000000-0000-4000-8000-000000000002",
-        "reference": "REQ-0146",
+        "reference": "REQ-0018",
         "status": "delivered"
       },
       "project": {
         "id": "00000000-0000-4000-8000-000000000003",
-        "reference": "PRJ-0149"
+        "reference": "PRJ-0017"
       },
       "version": 1,
       "format": "vtt",
@@ -3002,7 +3087,7 @@ Example (recorded, ids fake, personal data replaced):
       "notes": null,
       "file": {
         "id": "00000000-0000-4000-8000-000000000008",
-        "name": "REQ-0146-subtitles-v1-en.vtt",
+        "name": "REQ-0018-subtitles-v1-en.vtt",
         "size_bytes": 105,
         "mime_type": "text/vtt"
       },
@@ -3011,11 +3096,11 @@ Example (recorded, ids fake, personal data replaced):
         "full_name": "Mphatso Chirwa"
       },
       "delivery_message": "Both formats attached.",
-      "delivered_at": "2026-12-19T09:42:21.323Z",
+      "delivered_at": "2026-12-20T10:02:24.916Z",
       "client_approved_at": null,
-      "auto_complete_at": "2027-01-02T09:42:21.323Z",
-      "created_at": "2026-12-19T09:42:21.240Z",
-      "updated_at": "2026-12-19T09:42:21.318Z"
+      "auto_complete_at": "2027-01-03T10:02:24.916Z",
+      "created_at": "2026-12-20T10:02:24.847Z",
+      "updated_at": "2026-12-20T10:02:24.906Z"
     }
   ]
 }
@@ -3025,12 +3110,15 @@ Example (recorded, ids fake, personal data replaced):
 
 | Status | Code | When | Source |
 | --- | --- | --- | --- |
+| 400 | `IDEMPOTENCY_KEY_INVALID` | The Idempotency-Key header is not 8 to 64 characters | middleware |
 | 400 | `VALIDATION_ERROR` | The request is not valid | seen in tests |
 | 401 | `TOKEN_EXPIRED` | The access token has expired: refresh it | middleware |
 | 401 | `UNAUTHORIZED` | No or invalid access token | middleware |
 | 403 | `PERMISSION_DENIED` | You need the "requests:change_status" permission to do this | seen in tests |
 | 404 | `NOT_FOUND` | The record does not exist or is not visible to this user | middleware |
+| 409 | `IDEMPOTENCY_REQUEST_IN_PROGRESS` | A request with the same key is still running: retry shortly | middleware |
 | 409 | `NO_DRAFTS` | This request has no draft deliverables to publish | seen in tests |
+| 422 | `IDEMPOTENCY_KEY_REUSED` | The key was used for a different request | middleware |
 
 Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLOAD_TOO_LARGE or 400 JSON_TOO_DEEP for a bad JSON body. See [README](README.md#errors).
 
@@ -3163,7 +3251,7 @@ Example (recorded, ids fake, personal data replaced):
   "version": 1,
   "format": "srt",
   "file_id": "00000000-0000-4000-8000-000000000002",
-  "file_name": "Mphatso Chirwa",
+  "file_name": "Takondwa Mbewe",
   "size_bytes": 97,
   "mime_type": "application/x-subrip",
   "source": {
@@ -3270,7 +3358,7 @@ Fields (inferred from recorded responses):
 | `results[].title` | string | no | always |  |
 | `results[].description` | null (only null seen) | yes | always |  |
 | `results[].purpose` | null (only null seen) | yes | always |  |
-| `results[].status` | string | no | always | seen: draft, submitted |
+| `results[].status` | string | no | always | seen: awaiting_payment, draft, submitted |
 | `results[].source` | string | no | always | seen: manual, web |
 | `results[].currency` | string | no | always | seen: MWK |
 | `results[].total_amount` | string (decimal) | no | always |  |
@@ -3308,7 +3396,7 @@ Example (recorded, ids fake, personal data replaced):
   "results": [
     {
       "id": "00000000-0000-4000-8000-000000000001",
-      "reference": "PRJ-0356",
+      "reference": "PRJ-0229",
       "title": "Radio interviews",
       "description": null,
       "purpose": null,
@@ -3322,23 +3410,23 @@ Example (recorded, ids fake, personal data replaced):
       "client": {
         "id": "00000000-0000-4000-8000-000000000002",
         "full_name": "Takondwa Mbewe",
-        "email": "officer.demo@example.com",
+        "email": "orgclient.demo@example.com",
         "phone": null
       },
       "organisation": null,
       "assigned_officer": null,
       "request_count": 1,
-      "submitted_at": "2026-12-19T09:45:20.417Z",
+      "submitted_at": "2026-12-20T10:05:40.248Z",
       "completed_at": null,
       "cancelled_at": null,
       "cancel_reason": null,
       "tags": [],
-      "created_at": "2026-12-19T09:45:20.306Z",
-      "updated_at": "2026-12-19T09:45:20.401Z"
+      "created_at": "2026-12-20T10:05:40.162Z",
+      "updated_at": "2026-12-20T10:05:40.228Z"
     },
     {
       "id": "00000000-0000-4000-8000-000000000003",
-      "reference": "PRJ-0346",
+      "reference": "PRJ-0219",
       "title": "Mine",
       "description": null,
       "purpose": null,
@@ -3352,7 +3440,7 @@ Example (recorded, ids fake, personal data replaced):
       "client": {
         "id": "00000000-0000-4000-8000-000000000002",
         "full_name": "Takondwa Mbewe",
-        "email": "officer.demo@example.com",
+        "email": "orgclient.demo@example.com",
         "phone": null
       },
       "organisation": null,
@@ -3366,8 +3454,8 @@ Example (recorded, ids fake, personal data replaced):
       "cancelled_at": null,
       "cancel_reason": null,
       "tags": [],
-      "created_at": "2026-12-19T09:45:16.585Z",
-      "updated_at": "2026-12-19T09:45:16.585Z"
+      "created_at": "2026-12-20T10:05:36.143Z",
+      "updated_at": "2026-12-20T10:05:36.143Z"
     }
   ]
 }
@@ -3480,7 +3568,7 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000002",
-  "reference": "PRJ-0346",
+  "reference": "PRJ-0219",
   "title": "Mine",
   "description": null,
   "purpose": null,
@@ -3494,7 +3582,7 @@ Example (recorded, ids fake, personal data replaced):
   "client": {
     "id": "00000000-0000-4000-8000-000000000001",
     "full_name": "Takondwa Mbewe",
-    "email": "officer.demo@example.com",
+    "email": "orgclient.demo@example.com",
     "phone": null
   },
   "organisation": null,
@@ -3508,8 +3596,8 @@ Example (recorded, ids fake, personal data replaced):
   "cancelled_at": null,
   "cancel_reason": null,
   "tags": [],
-  "created_at": "2026-12-19T09:45:16.585Z",
-  "updated_at": "2026-12-19T09:45:16.585Z"
+  "created_at": "2026-12-20T10:05:36.143Z",
+  "updated_at": "2026-12-20T10:05:36.143Z"
 }
 ```
 
@@ -3538,7 +3626,7 @@ Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLO
 <a id="get-admin-projects-projectid"></a>
 ### GET /admin/projects/{projectId}
 
-**Purpose:** Project detail
+**Purpose:** Project detail (Also officers [{ user_id, full_name, assigned_at }])
 
 **Who can call it:** Staff with the `requests:view` permission. Access: `requests:view`. Scope: The scope of the permission in the user's roles (all, team or own) filters the records, inside the database query.
 
@@ -3573,7 +3661,7 @@ Fields (inferred from recorded responses):
 | `title` | string | no | always |  |
 | `description` | null (only null seen) | yes | always |  |
 | `purpose` | null (only null seen) | yes | always |  |
-| `status` | string | no | always | seen: draft, submitted |
+| `status` | string | no | always | seen: awaiting_payment, draft, submitted |
 | `source` | string | no | always | seen: manual, web |
 | `currency` | string | no | always | seen: MWK |
 | `total_amount` | string (decimal) | no | always |  |
@@ -3597,10 +3685,14 @@ Fields (inferred from recorded responses):
 | `tags` | array | no | always |  |
 | `created_at` | string (date-time) | no | always |  |
 | `updated_at` | string (date-time) | no | always |  |
+| `officers` | object[] | no | always |  |
+| `officers[].user_id` | string (uuid) | no | always |  |
+| `officers[].full_name` | string | no | always |  |
+| `officers[].assigned_at` | string (date-time) | no | always |  |
 | `requests` | object[] | no | always |  |
 | `requests[].id` | string (uuid) | no | always |  |
 | `requests[].reference` | string | no | always |  |
-| `requests[].status` | string | no | always | seen: submitted |
+| `requests[].status` | string | no | always | seen: awaiting_payment, submitted |
 | `requests[].priority` | string | no | always | seen: normal |
 | `requests[].difficulty` | string | no | always |  |
 | `requests[].service` | object | no | always |  |
@@ -3614,13 +3706,15 @@ Fields (inferred from recorded responses):
 | `requests[].line_total` | string (decimal) | no | always |  |
 | `requests[].currency` | string | no | always | seen: MWK |
 | `requests[].estimated_by_system` | boolean | no | always |  |
-| `requests[].due_at` | null (only null seen) | yes | always |  |
+| `requests[].due_at` | string (date-time) | no | always |  |
 | `requests[].is_overdue` | boolean | no | always |  |
+| `requests[].standard_due_at` | string (date-time) | no | always |  |
+| `requests[].deadline_shorter_than_turnaround` | boolean | no | always |  |
 | `requests[].project` | object | no | always |  |
 | `requests[].project.id` | string (uuid) | no | always |  |
 | `requests[].project.reference` | string | no | always |  |
 | `requests[].project.title` | string | no | always |  |
-| `requests[].project.status` | string | no | always | seen: submitted |
+| `requests[].project.status` | string | no | always | seen: awaiting_payment, submitted |
 | `requests[].client` | object | no | always |  |
 | `requests[].client.id` | string (uuid) | no | always |  |
 | `requests[].client.full_name` | string | no | always |  |
@@ -3629,9 +3723,7 @@ Fields (inferred from recorded responses):
 | `requests[].file` | object | no | always |  |
 | `requests[].file.id` | string (uuid) | no | always |  |
 | `requests[].file.name` | string | no | always |  |
-| `requests[].assigned_officer` | object | yes | always |  |
-| `requests[].assigned_officer.id` | string (uuid) | no | always |  |
-| `requests[].assigned_officer.full_name` | string | no | always |  |
+| `requests[].assigned_officer` | null (only null seen) | yes | always |  |
 | `requests[].tags` | array | no | always |  |
 | `requests[].created_at` | string (date-time) | no | always |  |
 | `requests[].updated_at` | string (date-time) | no | always |  |
@@ -3647,17 +3739,34 @@ Fields (inferred from recorded responses):
 | `files[].uploaded_by` | string (uuid) | no | always |  |
 | `files[].created_at` | string (date-time) | no | always |  |
 | `files[].deleted_at` | null (only null seen) | yes | always |  |
-| `quotes` | array | no | always |  |
-| `invoices` | array | no | always |  |
+| `quotes` | object[] | no | always |  |
+| `quotes[].id` | string (uuid) | no | always |  |
+| `quotes[].reference` | string | no | always |  |
+| `quotes[].version` | number | no | always |  |
+| `quotes[].status` | string | no | always | seen: accepted |
+| `quotes[].currency` | string | no | always | seen: MWK |
+| `quotes[].total` | string (decimal) | no | always |  |
+| `quotes[].valid_until` | string (date) | no | always |  |
+| `quotes[].sent_at` | string (date-time) | no | always |  |
+| `invoices` | object[] | no | always |  |
+| `invoices[].id` | string (uuid) | no | always |  |
+| `invoices[].reference` | string | no | always |  |
+| `invoices[].status` | string | no | always | seen: issued |
+| `invoices[].currency` | string | no | always | seen: MWK |
+| `invoices[].total` | string (decimal) | no | always |  |
+| `invoices[].amount_paid` | string (decimal) | no | always |  |
+| `invoices[].balance_due` | string (decimal) | no | always |  |
+| `invoices[].issued_at` | string (date-time) | no | always |  |
+| `invoices[].due_at` | string (date) | no | always |  |
 | `payments` | array | no | always |  |
-| `conversation_id` | null (only null seen) | yes | always |  |
+| `conversation_id` | string (uuid) | yes | always |  |
 | `history` | object[] | no | always |  |
 | `history[].id` | number | no | always |  |
-| `history[].from_status` | string | no | always | seen: draft |
-| `history[].to_status` | string | no | always | seen: submitted |
-| `history[].reason` | null (only null seen) | yes | always |  |
+| `history[].from_status` | string | no | always | seen: draft, quote_sent, submitted, under_review |
+| `history[].to_status` | string | no | always | seen: awaiting_payment, quote_sent, submitted, under_review |
+| `history[].reason` | string | yes | always |  |
 | `history[].changed_at` | string (date-time) | no | always |  |
-| `history[].changed_by` | object | no | always |  |
+| `history[].changed_by` | object | yes | always |  |
 | `history[].changed_by.id` | string (uuid) | no | always |  |
 | `history[].changed_by.full_name` | string | no | always |  |
 | `notes_count` | number | no | always |  |
@@ -3667,7 +3776,7 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000001",
-  "reference": "PRJ-0347",
+  "reference": "PRJ-0220",
   "title": "Admin list",
   "description": null,
   "purpose": null,
@@ -3681,23 +3790,24 @@ Example (recorded, ids fake, personal data replaced):
   "client": {
     "id": "00000000-0000-4000-8000-000000000002",
     "full_name": "Takondwa Mbewe",
-    "email": "officer.demo@example.com",
+    "email": "orgclient.demo@example.com",
     "phone": null
   },
   "organisation": null,
   "assigned_officer": null,
   "request_count": 2,
-  "submitted_at": "2026-12-19T09:45:17.370Z",
+  "submitted_at": "2026-12-20T10:05:36.863Z",
   "completed_at": null,
   "cancelled_at": null,
   "cancel_reason": null,
   "tags": [],
-  "created_at": "2026-12-19T09:45:17.102Z",
-  "updated_at": "2026-12-19T09:45:17.314Z",
+  "created_at": "2026-12-20T10:05:36.626Z",
+  "updated_at": "2026-12-20T10:05:36.804Z",
+  "officers": [],
   "requests": [
     {
       "id": "00000000-0000-4000-8000-000000000003",
-      "reference": "REQ-0349",
+      "reference": "REQ-0220",
       "status": "submitted",
       "priority": "normal",
       "difficulty": "normal",
@@ -3713,18 +3823,20 @@ Example (recorded, ids fake, personal data replaced):
       "line_total": "1000.00",
       "currency": "MWK",
       "estimated_by_system": true,
-      "due_at": null,
+      "due_at": "2026-12-23T10:05:36.702Z",
       "is_overdue": false,
+      "standard_due_at": "2026-12-23T10:05:36.702Z",
+      "deadline_shorter_than_turnaround": false,
       "project": {
         "id": "00000000-0000-4000-8000-000000000001",
-        "reference": "PRJ-0347",
+        "reference": "PRJ-0220",
         "title": "Admin list",
         "status": "submitted"
       },
       "client": {
         "id": "00000000-0000-4000-8000-000000000002",
         "full_name": "Takondwa Mbewe",
-        "email": "officer.demo@example.com"
+        "email": "orgclient.demo@example.com"
       },
       "organisation": null,
       "file": {
@@ -3733,12 +3845,12 @@ Example (recorded, ids fake, personal data replaced):
       },
       "assigned_officer": null,
       "tags": [],
-      "created_at": "2026-12-19T09:45:17.185Z",
-      "updated_at": "2026-12-19T09:45:17.314Z"
+      "created_at": "2026-12-20T10:05:36.702Z",
+      "updated_at": "2026-12-20T10:05:36.804Z"
     },
     {
       "id": "00000000-0000-4000-8000-000000000005",
-      "reference": "REQ-0350",
+      "reference": "REQ-0221",
       "status": "submitted",
       "priority": "normal",
       "difficulty": "normal",
@@ -3754,18 +3866,20 @@ Example (recorded, ids fake, personal data replaced):
       "line_total": "1000.00",
       "currency": "MWK",
       "estimated_by_system": true,
-      "due_at": null,
+      "due_at": "2026-12-23T10:05:36.762Z",
       "is_overdue": false,
+      "standard_due_at": "2026-12-23T10:05:36.762Z",
+      "deadline_shorter_than_turnaround": false,
       "project": {
         "id": "00000000-0000-4000-8000-000000000001",
-        "reference": "PRJ-0347",
+        "reference": "PRJ-0220",
         "title": "Admin list",
         "status": "submitted"
       },
       "client": {
         "id": "00000000-0000-4000-8000-000000000002",
         "full_name": "Takondwa Mbewe",
-        "email": "officer.demo@example.com"
+        "email": "orgclient.demo@example.com"
       },
       "organisation": null,
       "file": {
@@ -3774,17 +3888,12 @@ Example (recorded, ids fake, personal data replaced):
       },
       "assigned_officer": null,
       "tags": [],
-      "created_at": "2026-12-19T09:45:17.274Z",
-      "updated_at": "2026-12-19T09:45:17.314Z"
+      "created_at": "2026-12-20T10:05:36.762Z",
+      "updated_at": "2026-12-20T10:05:36.804Z"
     }
   ],
   "files": [
     {
-      "id": "00000000-0000-4000-8000-000000000004",
-      "name": "interview.mp3",
-      "kind": "source",
-      "mime_type": "audio/mpeg",
-      "size_bytes": 2048,
   … (shortened)
 ```
 
@@ -3813,7 +3922,7 @@ Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLO
 <a id="patch-admin-projects-projectid"></a>
 ### PATCH /admin/projects/{projectId}
 
-**Purpose:** Edit project details
+**Purpose:** Edit project details (A new deadline_at becomes the due_at of every open request)
 
 **Who can call it:** Staff with the `requests:edit` permission. Access: `requests:edit`. Scope: The scope of the permission in the user's roles (all, team or own) filters the records, inside the database query.
 
@@ -3898,7 +4007,7 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000001",
-  "reference": "PRJ-0348",
+  "reference": "PRJ-0221",
   "title": "Renamed by staff",
   "description": null,
   "purpose": "media",
@@ -3912,19 +4021,19 @@ Example (recorded, ids fake, personal data replaced):
   "client": {
     "id": "00000000-0000-4000-8000-000000000002",
     "full_name": "Takondwa Mbewe",
-    "email": "officer.demo@example.com",
+    "email": "orgclient.demo@example.com",
     "phone": null
   },
   "organisation": null,
   "assigned_officer": null,
   "request_count": 1,
-  "submitted_at": "2026-12-19T09:45:17.685Z",
+  "submitted_at": "2026-12-20T10:05:37.268Z",
   "completed_at": null,
   "cancelled_at": null,
   "cancel_reason": null,
   "tags": [],
-  "created_at": "2026-12-19T09:45:17.586Z",
-  "updated_at": "2026-12-19T09:45:17.750Z"
+  "created_at": "2026-12-20T10:05:37.161Z",
+  "updated_at": "2026-12-20T10:05:37.330Z"
 }
 ```
 
@@ -4032,7 +4141,7 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000001",
-  "reference": "PRJ-0349",
+  "reference": "PRJ-0222",
   "title": "Radio interviews",
   "description": null,
   "purpose": null,
@@ -4046,19 +4155,19 @@ Example (recorded, ids fake, personal data replaced):
   "client": {
     "id": "00000000-0000-4000-8000-000000000002",
     "full_name": "Takondwa Mbewe",
-    "email": "officer.demo@example.com",
+    "email": "orgclient.demo@example.com",
     "phone": null
   },
   "organisation": null,
   "assigned_officer": null,
   "request_count": 2,
-  "submitted_at": "2026-12-19T09:45:18.060Z",
+  "submitted_at": "2026-12-20T10:05:37.654Z",
   "completed_at": null,
-  "cancelled_at": "2026-12-19T09:45:18.291Z",
+  "cancelled_at": "2026-12-20T10:05:37.935Z",
   "cancel_reason": "Duplicate order",
   "tags": [],
-  "created_at": "2026-12-19T09:45:17.865Z",
-  "updated_at": "2026-12-19T09:45:18.295Z"
+  "created_at": "2026-12-20T10:05:37.448Z",
+  "updated_at": "2026-12-20T10:05:37.936Z"
 }
 ```
 
@@ -4273,8 +4382,10 @@ Fields (inferred from recorded responses):
 | `line_total` | string (decimal) | no | always |  |
 | `currency` | string | no | always | seen: MWK |
 | `estimated_by_system` | boolean | no | always |  |
-| `due_at` | null (only null seen) | yes | always |  |
+| `due_at` | string (date-time) | no | always |  |
 | `is_overdue` | boolean | no | always |  |
+| `standard_due_at` | string (date-time) | no | always |  |
+| `deadline_shorter_than_turnaround` | boolean | no | always |  |
 | `project` | object | no | always |  |
 | `project.id` | string (uuid) | no | always |  |
 | `project.reference` | string | no | always |  |
@@ -4299,7 +4410,7 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000002",
-  "reference": "REQ-0355",
+  "reference": "REQ-0226",
   "status": "submitted",
   "priority": "normal",
   "difficulty": "normal",
@@ -4315,18 +4426,20 @@ Example (recorded, ids fake, personal data replaced):
   "line_total": "500.00",
   "currency": "MWK",
   "estimated_by_system": true,
-  "due_at": null,
+  "due_at": "2026-12-23T10:05:38.170Z",
   "is_overdue": false,
+  "standard_due_at": "2026-12-23T10:05:38.170Z",
+  "deadline_shorter_than_turnaround": false,
   "project": {
     "id": "00000000-0000-4000-8000-000000000003",
-    "reference": "PRJ-0350",
+    "reference": "PRJ-0223",
     "title": "Radio interviews",
     "status": "submitted"
   },
   "client": {
     "id": "00000000-0000-4000-8000-000000000004",
     "full_name": "Takondwa Mbewe",
-    "email": "officer.demo@example.com"
+    "email": "orgclient.demo@example.com"
   },
   "organisation": null,
   "file": {
@@ -4335,8 +4448,8 @@ Example (recorded, ids fake, personal data replaced):
   },
   "assigned_officer": null,
   "tags": [],
-  "created_at": "2026-12-19T09:45:18.517Z",
-  "updated_at": "2026-12-19T09:45:18.517Z",
+  "created_at": "2026-12-20T10:05:38.170Z",
+  "updated_at": "2026-12-20T10:05:38.170Z",
   "warnings": []
 }
 ```
@@ -4364,6 +4477,245 @@ Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLO
 - Screen: admin project list and admin project detail.
 - Related: `GET /admin/projects/{projectId}`, `POST /admin/projects/{projectId}/status`.
 - Types: `AdminCreateProjectServiceRequestRequest` (body), `AdminCreateProjectServiceRequestResponse` (response).
+
+<a id="get-admin-projects-projectid-officers"></a>
+### GET /admin/projects/{projectId}/officers
+
+**Purpose:** The project's responsible officers, first assigned first: [{ user_id, full_name, email, status, assigned_at, assigned_by { id, full_name } or null }] (Lookup list, unpaginated: { results } with every item; no page, page_size, count, next or previous)
+
+**Who can call it:** requests:assign and projects:view_all (admin and super admin). Access: `requests:assign and projects:view_all (admin and super admin)`. Scope: -
+
+**Phase:** 1 · **Status:** Implemented (example observed in tests)
+
+#### Request
+
+Authentication: Bearer access token.
+
+Headers:
+
+| Header | Required | Value |
+| --- | --- | --- |
+| Authorization | yes | Bearer <access token> |
+
+Path parameters:
+
+| Name | Type | Required | Constraints |
+| --- | --- | --- | --- |
+| `projectId` | string (uuid) | yes |  |
+
+#### Response
+
+Success: 200 · Content-Type: application/json
+
+**Lookup list, unpaginated:** every item comes in `results` in one response; there is no page, page_size, count, next or previous.
+
+Fields (inferred from recorded responses):
+
+| Field | Type | Nullable | Present | Notes |
+| --- | --- | --- | --- | --- |
+| `results` | object[] | no | always |  |
+| `results[].user_id` | string (uuid) | no | always |  |
+| `results[].full_name` | string | no | always |  |
+| `results[].email` | string (email) | no | always |  |
+| `results[].status` | string | no | always | seen: active |
+| `results[].assigned_at` | string (date-time) | no | always |  |
+| `results[].assigned_by` | object | no | always |  |
+| `results[].assigned_by.id` | string (uuid) | no | always |  |
+| `results[].assigned_by.full_name` | string | no | always |  |
+
+Example (recorded, ids fake, personal data replaced):
+
+```json
+{
+  "results": [
+    {
+      "user_id": "00000000-0000-4000-8000-000000000001",
+      "full_name": "Mphatso Chirwa",
+      "email": "client.demo@example.com",
+      "status": "active",
+      "assigned_at": "2026-12-20T10:07:11.136Z",
+      "assigned_by": {
+        "id": "00000000-0000-4000-8000-000000000002",
+        "full_name": "Mphatso Chirwa"
+      }
+    }
+  ]
+}
+```
+
+#### Errors
+
+| Status | Code | When | Source |
+| --- | --- | --- | --- |
+| 400 | `VALIDATION_ERROR` | The request is not valid | seen in tests |
+| 401 | `TOKEN_EXPIRED` | The access token has expired: refresh it | middleware |
+| 401 | `UNAUTHORIZED` | No or invalid access token | middleware |
+| 403 | `PERMISSION_DENIED` | You need the "projects:view_all" permission to do this | seen in tests |
+| 404 | `NOT_FOUND` | The record does not exist or is not visible to this user | middleware |
+
+Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLOAD_TOO_LARGE or 400 JSON_TOO_DEEP for a bad JSON body. See [README](README.md#errors).
+
+#### Side effects
+
+- None recorded (read-only, or not observed in tests).
+
+#### UI notes
+
+- Screen: admin project list and admin project detail.
+- Related: `GET /admin/projects/{projectId}`, `POST /admin/projects/{projectId}/status`.
+- Types: `AdminListProjectOfficersResponse` (response).
+
+<a id="post-admin-projects-projectid-officers"></a>
+### POST /admin/projects/{projectId}/officers
+
+**Purpose:** Assign a responsible officer (Body: user_id). An active staff member with requests:view and without projects:view_all (422 OFFICER_NOT_ELIGIBLE with details.reason not_staff, not_active, cannot_view_requests or sees_all_projects). They join the project conversation, become the project's assigned_officer when it has none, and are notified (project_officer_assigned). 201 { created: true, officer }; 200 { created: false, officer } when already assigned. Audited (project.officer_assign: who, whom, when)
+
+**Who can call it:** requests:assign and projects:view_all (admin and super admin). Access: `requests:assign and projects:view_all (admin and super admin)`. Scope: -
+
+**Phase:** 1 · **Status:** Implemented (example observed in tests)
+
+#### Request
+
+Authentication: Bearer access token.
+
+Headers:
+
+| Header | Required | Value |
+| --- | --- | --- |
+| Authorization | yes | Bearer <access token> |
+
+Path parameters:
+
+| Name | Type | Required | Constraints |
+| --- | --- | --- | --- |
+| `projectId` | string (uuid) | yes |  |
+
+Body (JSON):
+
+| Field | Type | Required | Constraints |
+| --- | --- | --- | --- |
+| `user_id` | string (uuid) | yes |  |
+
+Example (recorded):
+
+```json
+{
+  "user_id": "00000000-0000-4000-8000-000000000001"
+}
+```
+
+#### Response
+
+Success: 200, 201 · Content-Type: application/json
+
+Fields (inferred from recorded responses):
+
+| Field | Type | Nullable | Present | Notes |
+| --- | --- | --- | --- | --- |
+| `created` | boolean | no | always |  |
+| `officer` | object | no | always |  |
+| `officer.user_id` | string (uuid) | no | always |  |
+| `officer.full_name` | string | no | always |  |
+| `officer.email` | string (email) | no | always |  |
+| `officer.status` | string | no | always | seen: active |
+| `officer.assigned_at` | string (date-time) | no | always |  |
+| `officer.assigned_by` | object | no | always |  |
+| `officer.assigned_by.id` | string (uuid) | no | always |  |
+| `officer.assigned_by.full_name` | string | no | always |  |
+
+Example (recorded, ids fake, personal data replaced):
+
+```json
+{
+  "created": true,
+  "officer": {
+    "user_id": "00000000-0000-4000-8000-000000000001",
+    "full_name": "Mphatso Chirwa",
+    "email": "client.demo@example.com",
+    "status": "active",
+    "assigned_at": "2026-12-20T10:07:11.136Z",
+    "assigned_by": {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "full_name": "Mphatso Chirwa"
+    }
+  }
+}
+```
+
+#### Errors
+
+| Status | Code | When | Source |
+| --- | --- | --- | --- |
+| 400 | `VALIDATION_ERROR` | The request is not valid | seen in tests |
+| 401 | `TOKEN_EXPIRED` | The access token has expired: refresh it | middleware |
+| 401 | `UNAUTHORIZED` | No or invalid access token | middleware |
+| 403 | `PERMISSION_DENIED` | You need the "projects:view_all" permission to do this | seen in tests |
+| 404 | `NOT_FOUND` | Project not found | seen in tests |
+| 422 | `OFFICER_NOT_ELIGIBLE` | Choose a staff member | seen in tests |
+
+Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLOAD_TOO_LARGE or 400 JSON_TOO_DEEP for a bad JSON body. See [README](README.md#errors).
+
+#### Side effects
+
+- Audit log: `project.officer_assign`
+- Notification: notifyProjectOfficerAssigned
+
+#### UI notes
+
+- Screen: admin project list and admin project detail.
+- Related: `GET /admin/projects/{projectId}`, `POST /admin/projects/{projectId}/status`.
+- Types: `AdminCreateProjectOfficerRequest` (body), `AdminCreateProjectOfficerResponse` (response).
+
+<a id="delete-admin-projects-projectid-officers-userid"></a>
+### DELETE /admin/projects/{projectId}/officers/{userId}
+
+**Purpose:** Remove an officer: they lose the project at once (unless a task in it is assigned to them), leave its conversation, and stop being its assigned_officer (the next officer takes over) and the officer of its requests. 204; 404 when they are not an officer of the project. Audited (project.officer_unassign)
+
+**Who can call it:** requests:assign and projects:view_all (admin and super admin). Access: `requests:assign and projects:view_all (admin and super admin)`. Scope: -
+
+**Phase:** 1 · **Status:** Implemented (example observed in tests)
+
+#### Request
+
+Authentication: Bearer access token.
+
+Headers:
+
+| Header | Required | Value |
+| --- | --- | --- |
+| Authorization | yes | Bearer <access token> |
+
+Path parameters:
+
+| Name | Type | Required | Constraints |
+| --- | --- | --- | --- |
+| `projectId` | string (uuid) | yes |  |
+| `userId` | string (uuid) | yes |  |
+
+#### Response
+
+Success: 204 · Content-Type: application/json
+
+#### Errors
+
+| Status | Code | When | Source |
+| --- | --- | --- | --- |
+| 400 | `VALIDATION_ERROR` | The request is not valid (details.issues lists the fields) | middleware |
+| 401 | `TOKEN_EXPIRED` | The access token has expired: refresh it | middleware |
+| 401 | `UNAUTHORIZED` | No or invalid access token | middleware |
+| 403 | `PERMISSION_DENIED` | You need the "projects:view_all" permission to do this | seen in tests |
+| 404 | `NOT_FOUND` | This staff member is not an officer of the project | seen in tests |
+
+Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLOAD_TOO_LARGE or 400 JSON_TOO_DEEP for a bad JSON body. See [README](README.md#errors).
+
+#### Side effects
+
+- Audit log: `project.officer_unassign`
+
+#### UI notes
+
+- Screen: admin project list and admin project detail.
+- Related: `GET /admin/projects/{projectId}`, `POST /admin/projects/{projectId}/status`.
 
 ## Quotes
 
@@ -4466,10 +4818,10 @@ Example (recorded, ids fake, personal data replaced):
   "results": [
     {
       "id": "00000000-0000-4000-8000-000000000002",
-      "reference": "QUO-0208",
+      "reference": "QUO-0077",
       "project": {
         "id": "00000000-0000-4000-8000-000000000003",
-        "reference": "PRJ-0327",
+        "reference": "PRJ-0129",
         "title": "Radio interviews",
         "status": "under_review"
       },
@@ -4492,13 +4844,13 @@ Example (recorded, ids fake, personal data replaced):
       "discount_total": "0.00",
       "tax_total": "0.00",
       "total": "1000.00",
-      "valid_until": "2027-01-02",
+      "valid_until": "2027-01-03",
       "is_expired": false,
       "sent_at": null,
       "accepted_at": null,
       "terms_version": null,
       "notes": null,
-      "created_at": "2026-12-19T09:44:43.622Z",
+      "created_at": "2026-12-20T10:04:00.256Z",
       "client": {
         "id": "00000000-0000-4000-8000-000000000001",
         "full_name": "Takondwa Mbewe",
@@ -4509,14 +4861,14 @@ Example (recorded, ids fake, personal data replaced):
         "full_name": "Mphatso Chirwa"
       },
       "tax_rate_percent": "0.00",
-      "updated_at": "2026-12-19T09:44:43.649Z"
+      "updated_at": "2026-12-20T10:04:00.280Z"
     },
     {
       "id": "00000000-0000-4000-8000-000000000007",
-      "reference": "QUO-0207",
+      "reference": "QUO-0076",
       "project": {
         "id": "00000000-0000-4000-8000-000000000008",
-        "reference": "PRJ-0326",
+        "reference": "PRJ-0128",
         "title": "Radio interviews",
         "status": "quote_sent"
       },
@@ -4539,13 +4891,13 @@ Example (recorded, ids fake, personal data replaced):
       "discount_total": "0.00",
       "tax_total": "0.00",
       "total": "1000.00",
-      "valid_until": "2027-01-02",
+      "valid_until": "2027-01-03",
       "is_expired": false,
-      "sent_at": "2026-12-19T09:44:43.414Z",
+      "sent_at": "2026-12-20T10:04:00.023Z",
       "accepted_at": null,
       "terms_version": null,
       "notes": null,
-      "created_at": "2026-12-19T09:44:43.359Z",
+      "created_at": "2026-12-20T10:03:59.934Z",
       "client": {
         "id": "00000000-0000-4000-8000-000000000001",
         "full_name": "Takondwa Mbewe",
@@ -4556,7 +4908,7 @@ Example (recorded, ids fake, personal data replaced):
         "full_name": "Mphatso Chirwa"
       },
       "tax_rate_percent": "0.00",
-      "updated_at": "2026-12-19T09:44:43.416Z"
+      "updated_at": "2026-12-20T10:04:00.025Z"
     }
   ]
 }
@@ -4679,10 +5031,10 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000001",
-  "reference": "QUO-0196",
+  "reference": "QUO-0065",
   "project": {
     "id": "00000000-0000-4000-8000-000000000002",
-    "reference": "PRJ-0314",
+    "reference": "PRJ-0116",
     "title": "Radio interviews",
     "status": "under_review"
   },
@@ -4715,13 +5067,13 @@ Example (recorded, ids fake, personal data replaced):
   "discount_total": "0.00",
   "tax_total": "0.00",
   "total": "2000.00",
-  "valid_until": "2027-01-02",
+  "valid_until": "2027-01-03",
   "is_expired": false,
   "sent_at": null,
   "accepted_at": null,
   "terms_version": null,
   "notes": "Thanks!",
-  "created_at": "2026-12-19T09:44:38.890Z",
+  "created_at": "2026-12-20T10:03:55.201Z",
   "client": {
     "id": "00000000-0000-4000-8000-000000000007",
     "full_name": "Takondwa Mbewe",
@@ -4732,7 +5084,7 @@ Example (recorded, ids fake, personal data replaced):
     "full_name": "Mphatso Chirwa"
   },
   "tax_rate_percent": "0.00",
-  "updated_at": "2026-12-19T09:44:38.946Z",
+  "updated_at": "2026-12-20T10:03:55.260Z",
   "warnings": [
     {
       "code": "NO_TAX_RATE",
@@ -4752,7 +5104,7 @@ Example (recorded, ids fake, personal data replaced):
 | 403 | `PERMISSION_DENIED` | You need the "quotes:create" permission to do this | seen in tests |
 | 404 | `NOT_FOUND` | Project not found | seen in tests |
 | 409 | `PROJECT_NOT_QUOTABLE` | A quote can be prepared only while the project is submitted or under review; it is "queued" | seen in tests |
-| 409 | `QUOTE_DRAFT_EXISTS` | Quote QUO-0196 is already a draft; edit it instead | seen in tests |
+| 409 | `QUOTE_DRAFT_EXISTS` | Quote QUO-0065 is already a draft; edit it instead | seen in tests |
 
 Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLOAD_TOO_LARGE or 400 JSON_TOO_DEEP for a bad JSON body. See [README](README.md#errors).
 
@@ -4844,10 +5196,10 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000001",
-  "reference": "QUO-0209",
+  "reference": "QUO-0078",
   "project": {
     "id": "00000000-0000-4000-8000-000000000002",
-    "reference": "PRJ-0328",
+    "reference": "PRJ-0130",
     "title": "Radio interviews",
     "status": "awaiting_payment"
   },
@@ -4880,13 +5232,13 @@ Example (recorded, ids fake, personal data replaced):
   "discount_total": "0.00",
   "tax_total": "0.00",
   "total": "2000.00",
-  "valid_until": "2027-01-02",
+  "valid_until": "2027-01-03",
   "is_expired": false,
-  "sent_at": "2026-12-19T09:44:44.130Z",
-  "accepted_at": "2026-12-19T09:44:44.224Z",
+  "sent_at": "2026-12-20T10:04:00.754Z",
+  "accepted_at": "2026-12-20T10:04:00.856Z",
   "terms_version": "2026-01",
   "notes": null,
-  "created_at": "2026-12-19T09:44:44.057Z",
+  "created_at": "2026-12-20T10:04:00.683Z",
   "client": {
     "id": "00000000-0000-4000-8000-000000000007",
     "full_name": "Takondwa Mbewe",
@@ -4897,7 +5249,7 @@ Example (recorded, ids fake, personal data replaced):
     "full_name": "Mphatso Chirwa"
   },
   "tax_rate_percent": "0.00",
-  "updated_at": "2026-12-19T09:44:44.225Z"
+  "updated_at": "2026-12-20T10:04:00.857Z"
 }
 ```
 
@@ -5038,10 +5390,10 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000002",
-  "reference": "QUO-0198",
+  "reference": "QUO-0067",
   "project": {
     "id": "00000000-0000-4000-8000-000000000003",
-    "reference": "PRJ-0318",
+    "reference": "PRJ-0120",
     "title": "Radio interviews",
     "status": "under_review"
   },
@@ -5078,13 +5430,13 @@ Example (recorded, ids fake, personal data replaced):
   "discount_total": "50.00",
   "tax_total": "0.00",
   "total": "1450.00",
-  "valid_until": "2027-01-02",
+  "valid_until": "2027-01-03",
   "is_expired": false,
   "sent_at": null,
   "accepted_at": null,
   "terms_version": null,
   "notes": null,
-  "created_at": "2026-12-19T09:44:40.358Z",
+  "created_at": "2026-12-20T10:03:56.616Z",
   "client": {
     "id": "00000000-0000-4000-8000-000000000006",
     "full_name": "Takondwa Mbewe",
@@ -5095,7 +5447,7 @@ Example (recorded, ids fake, personal data replaced):
     "full_name": "Mphatso Chirwa"
   },
   "tax_rate_percent": "0.00",
-  "updated_at": "2026-12-19T09:44:40.450Z"
+  "updated_at": "2026-12-20T10:03:56.722Z"
 }
 ```
 
@@ -5200,10 +5552,10 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000001",
-  "reference": "QUO-0200",
+  "reference": "QUO-0069",
   "project": {
     "id": "00000000-0000-4000-8000-000000000002",
-    "reference": "PRJ-0320",
+    "reference": "PRJ-0122",
     "title": "Radio interviews",
     "status": "quote_sent"
   },
@@ -5236,13 +5588,13 @@ Example (recorded, ids fake, personal data replaced):
   "discount_total": "0.00",
   "tax_total": "0.00",
   "total": "2000.00",
-  "valid_until": "2027-01-02",
+  "valid_until": "2027-01-03",
   "is_expired": false,
-  "sent_at": "2026-12-19T09:44:41.212Z",
+  "sent_at": "2026-12-20T10:03:57.616Z",
   "accepted_at": null,
   "terms_version": null,
   "notes": null,
-  "created_at": "2026-12-19T09:44:41.108Z",
+  "created_at": "2026-12-20T10:03:57.535Z",
   "client": {
     "id": "00000000-0000-4000-8000-000000000007",
     "full_name": "Takondwa Mbewe",
@@ -5253,7 +5605,7 @@ Example (recorded, ids fake, personal data replaced):
     "full_name": "Mphatso Chirwa"
   },
   "tax_rate_percent": "0.00",
-  "updated_at": "2026-12-19T09:44:41.213Z"
+  "updated_at": "2026-12-20T10:03:57.618Z"
 }
 ```
 
@@ -5365,10 +5717,10 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000001",
-  "reference": "QUO-0204",
+  "reference": "QUO-0073",
   "project": {
     "id": "00000000-0000-4000-8000-000000000002",
-    "reference": "PRJ-0323",
+    "reference": "PRJ-0125",
     "title": "Radio interviews",
     "status": "quote_sent"
   },
@@ -5391,13 +5743,13 @@ Example (recorded, ids fake, personal data replaced):
   "discount_total": "0.00",
   "tax_total": "0.00",
   "total": "1000.00",
-  "valid_until": "2027-01-02",
+  "valid_until": "2027-01-03",
   "is_expired": false,
   "sent_at": null,
   "accepted_at": null,
   "terms_version": null,
   "notes": null,
-  "created_at": "2026-12-19T09:44:42.502Z",
+  "created_at": "2026-12-20T10:03:58.977Z",
   "client": {
     "id": "00000000-0000-4000-8000-000000000005",
     "full_name": "Takondwa Mbewe",
@@ -5408,7 +5760,7 @@ Example (recorded, ids fake, personal data replaced):
     "full_name": "Mphatso Chirwa"
   },
   "tax_rate_percent": "0.00",
-  "updated_at": "2026-12-19T09:44:42.511Z",
+  "updated_at": "2026-12-20T10:03:58.990Z",
   "warnings": [
     {
       "code": "NO_TAX_RATE",
@@ -5427,7 +5779,7 @@ Example (recorded, ids fake, personal data replaced):
 | 401 | `UNAUTHORIZED` | No or invalid access token | middleware |
 | 403 | `PERMISSION_DENIED` | You need the "quotes:create" permission to do this | seen in tests |
 | 404 | `NOT_FOUND` | Quote not found | seen in tests |
-| 409 | `QUOTE_DRAFT_EXISTS` | Quote QUO-0204 is already a draft; edit it instead | seen in tests |
+| 409 | `QUOTE_DRAFT_EXISTS` | Quote QUO-0073 is already a draft; edit it instead | seen in tests |
 | 409 | `QUOTE_NOT_REVISABLE` | Only a sent, declined or expired quote can be revised; this one is draft | seen in tests |
 
 Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLOAD_TOO_LARGE or 400 JSON_TOO_DEEP for a bad JSON body. See [README](README.md#errors).
@@ -5606,7 +5958,7 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000001",
-  "reference": "TSK-0389",
+  "reference": "TSK-0346",
   "task_type": "proofread",
   "title": "Proofreading",
   "staff_only": false,
@@ -5616,7 +5968,7 @@ Example (recorded, ids fake, personal data replaced):
   "blocked_by": [
     {
       "task_id": "00000000-0000-4000-8000-000000000002",
-      "task_number": "TSK-0384",
+      "task_number": "TSK-0341",
       "title": "Intake check",
       "task_type": "intake_check",
       "staff_step": true,
@@ -5625,7 +5977,7 @@ Example (recorded, ids fake, personal data replaced):
     },
     {
       "task_id": "00000000-0000-4000-8000-000000000003",
-      "task_number": "TSK-0385",
+      "task_number": "TSK-0342",
       "title": "Transcription",
       "task_type": "transcribe",
       "staff_step": false,
@@ -5633,7 +5985,7 @@ Example (recorded, ids fake, personal data replaced):
       "assignee": null
     }
   ],
-  "unblock_hint": "Assign or complete TSK-0384 (Intake check) (unassigned); Assign or complete TSK-0385 (Transcription) (unassigned); Assign or complete TSK-0386 (Proofreading) (unassigned); Assign or complete TSK-0387 (Quality review) (unassigned); Assign or…",
+  "unblock_hint": "Assign or complete TSK-0341 (Intake check) (unassigned); Assign or complete TSK-0342 (Transcription) (unassigned); Assign or complete TSK-0343 (Proofreading) (unassigned); Assign or complete TSK-0344 (Quality review) (unassigned); Assign or…",
   "due_at": "2031-01-10T10:00:00.000Z",
   "is_overdue": false,
   "assignee": null,
@@ -5659,7 +6011,7 @@ Example (recorded, ids fake, personal data replaced):
   },
   "request": {
     "id": "00000000-0000-4000-8000-000000000004",
-    "reference": "REQ-0302",
+    "reference": "REQ-0208",
     "status": "queued",
     "service": {
       "code": "transcription",
@@ -5670,12 +6022,12 @@ Example (recorded, ids fake, personal data replaced):
   },
   "project": {
     "id": "00000000-0000-4000-8000-000000000005",
-    "reference": "PRJ-0302",
+    "reference": "PRJ-0205",
     "title": "Tasks",
     "is_confidential": false
   },
-  "created_at": "2026-12-19T09:44:29.547Z",
-  "updated_at": "2026-12-19T09:44:29.547Z"
+  "created_at": "2026-12-20T10:05:26.580Z",
+  "updated_at": "2026-12-20T10:05:26.580Z"
 }
 ```
 
