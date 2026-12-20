@@ -21,10 +21,12 @@ export const adminRequestSelect = {
   line_total: true,
   currency: true,
   due_at: true,
+  deadline_shorter_than_turnaround: true,
   assigned_officer_id: true,
   estimated_by_system: true,
   created_at: true,
   updated_at: true,
+  turnaround_options: { select: { code: true, name: true, hours: true } },
   services: { select: { code: true, name: true } },
   files: { select: { id: true, original_name: true } },
   languages_service_requests_source_language_idTolanguages: { select: { code: true } },
@@ -54,7 +56,6 @@ export const adminRequestDetailSelect = {
   ...adminRequestSelect,
   options: true,
   client_notes: true,
-  turnaround_options: { select: { code: true, name: true } },
   files: {
     select: {
       id: true,
@@ -353,6 +354,15 @@ export const adminRequestsRepository = {
         assigned_officer_id: true,
       },
     });
+  },
+
+  /** Whether the project matches `where` (e.g. assigned to a given officer). */
+  async projectReachedBy(projectId: string, where: Prisma.projectsWhereInput) {
+    const row = await prisma.projects.findFirst({
+      where: { AND: [{ id: projectId }, where] },
+      select: { id: true },
+    });
+    return row !== null;
   },
 
   /** Sets the project's officer when it has none. */

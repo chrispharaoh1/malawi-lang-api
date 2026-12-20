@@ -57,7 +57,9 @@ beforeAll(async () => {
   await relogin(owner);
   await relogin(orgMate);
 
-  staff = await createUserWithRoles(['officer']);
+  // Staff who see every project (Prompt B8: officers see only projects assigned to them,
+  // tested in admin/project-officers).
+  staff = await createUserWithRoles(['admin']);
   linguist = await createUserWithRoles(['linguist'], 'linguist');
   otherLinguist = await createUserWithRoles(['linguist'], 'linguist');
   await assignLinguistTask(draftProject, fileId, linguist.id);

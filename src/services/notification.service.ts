@@ -215,14 +215,21 @@ export async function notify(input: NotifyInput): Promise<NotifyResult> {
   return result;
 }
 
-/** Notifies every active staff user who holds `permission` (any scope). */
+/**
+ * Notifies every active staff user who holds `permission` (any scope). With projectId, only
+ * those who can open that project (projects:view_all, its officers, or a task in it).
+ */
 export async function notifyStaff(input: {
   permission: string;
   eventKey: EventKey;
   data?: Variables;
   entity?: { type: string; id: string } | null;
+  projectId?: string | null;
 }): Promise<NotifyResult[]> {
-  const userIds = await notificationRepository.staffWithPermission(input.permission);
+  const userIds = await notificationRepository.staffWithPermission(
+    input.permission,
+    input.projectId,
+  );
   const results: NotifyResult[] = [];
   for (const userId of userIds) {
     results.push(
@@ -377,6 +384,7 @@ export const notificationService = {
         eventKey: 'project_submitted_staff',
         data: { ...data, client_name: project.users_projects_client_user_idTousers.full_name },
         entity,
+        projectId: project.id,
       });
     });
   },
@@ -396,6 +404,7 @@ export const notificationService = {
           client_name: project.users_projects_client_user_idTousers.full_name,
         },
         entity: { type: 'project', id: project.id },
+        projectId: project.id,
       });
     });
   },
@@ -422,6 +431,7 @@ export const notificationService = {
           reason: input.reason ?? '',
         },
         entity: { type: 'quote', id: quote.id },
+        projectId: quote.projects.id,
       });
     });
   },
@@ -453,6 +463,7 @@ export const notificationService = {
         eventKey: 'quote_changes_requested',
         data,
         entity,
+        projectId: quote.projects.id,
       });
     });
   },
@@ -489,6 +500,7 @@ export const notificationService = {
           client_name: payment.users_payments_client_user_idTousers.full_name,
         },
         entity,
+        projectId: payment.invoices.project_id,
       });
     });
   },
@@ -515,6 +527,7 @@ export const notificationService = {
           payment_link: appLink(`/admin/finance/payments/${payment.id}`),
         },
         entity: { type: 'payment', id: payment.id },
+        projectId: payment.invoices.project_id,
       });
     });
   },
@@ -642,6 +655,7 @@ export const notificationService = {
           client_name: payment.users_payments_client_user_idTousers.full_name,
         },
         entity: { type: 'payment', id: payment.id },
+        projectId: payment.invoices.project_id,
       });
     });
   },
@@ -700,6 +714,7 @@ export const notificationService = {
         },
         // The staff bell opens the request (Prompt B6; it was the deliverable).
         entity: { type: 'service_request', id: request.id },
+        projectId: request.projects.id,
       });
     });
   },
@@ -730,6 +745,7 @@ export const notificationService = {
         },
         // The staff bell opens the request (Prompt B6; it was the revision).
         entity: { type: 'service_request', id: request.id },
+        projectId: request.projects.id,
       });
     });
   },
@@ -987,6 +1003,32 @@ export const notificationService = {
           request_link: appLink(`/admin/requests/${request.id}`),
         },
         entity: { type: 'service_request', id: request.id },
+      });
+    });
+  },
+
+  /** Tells an officer an admin made them responsible for a project (Prompt B8). */
+  notifyProjectOfficerAssigned(input: {
+    projectId: string;
+    officerId: string;
+    assignedById: string;
+  }) {
+    inBackground('project_officer_assigned', async () => {
+      const project = await notificationRepository.findProject(input.projectId);
+      if (!project) return;
+      const assignedBy =
+        (await notificationRepository.userName(input.assignedById)) ?? 'An administrator';
+      await notify({
+        userId: input.officerId,
+        eventKey: 'project_officer_assigned',
+        data: {
+          project_reference: project.reference,
+          project_title: project.title,
+          client_name: project.users_projects_client_user_idTousers.full_name,
+          assigned_by: assignedBy,
+          project_link: appLink(`/admin/projects/${project.id}`),
+        },
+        entity: { type: 'project', id: project.id },
       });
     });
   },

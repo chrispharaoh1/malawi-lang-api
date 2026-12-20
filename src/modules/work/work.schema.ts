@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { pageQuerySchema, sortParam } from '../../common/pagination.js';
+import { pageQuerySchema } from '../../common/pagination.js';
 
 const emptyToUndefined = (value: unknown) =>
   typeof value === 'string' && value.trim() === '' ? undefined : value;
@@ -19,6 +19,21 @@ export const WORK_TASK_STATUSES = [
 export const OPEN_WORK_STATUSES = ['queued', 'in_progress', 'returned'] as const;
 
 export const DUE_FILTERS = ['today', 'overdue', 'week'] as const;
+
+/**
+ * Order of GET /work/tasks (Prompt B8): assigned_at_desc (default: the newest assigned first)
+ * or due_at_asc (soonest deadline first, no deadline last). The older field sorts (due_at,
+ * -due_at, created_at, -created_at) are still accepted. Ties go by id, so pages are stable.
+ */
+export const WORK_TASK_SORTS = [
+  'assigned_at_desc',
+  'due_at_asc',
+  'due_at',
+  '-due_at',
+  'created_at',
+  '-created_at',
+] as const;
+export type WorkTaskSort = (typeof WORK_TASK_SORTS)[number];
 
 const statusList = z.preprocess(
   (v) =>
@@ -45,7 +60,12 @@ export const listWorkTasksQuery = pageQuerySchema
     ),
     /** today (due today, Malawi time), overdue, or week (due in the next 7 days). */
     due: z.preprocess(emptyToUndefined, z.enum(DUE_FILTERS).optional()),
-    sort: sortParam(['due_at', 'created_at'] as const, 'due_at'),
+    sort: z.preprocess(
+      emptyToUndefined,
+      z
+        .enum(WORK_TASK_SORTS, { message: 'Use assigned_at_desc or due_at_asc' })
+        .default('assigned_at_desc'),
+    ),
   })
   .strict();
 export type ListWorkTasksQuery = z.infer<typeof listWorkTasksQuery>;

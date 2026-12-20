@@ -1,5 +1,6 @@
-import type { Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
+import { assignedProjectWhere, VIEW_ALL_PROJECTS } from './admin-scope.js';
 
 export type Channel = 'email' | 'sms' | 'whatsapp' | 'in_app';
 
@@ -155,7 +156,21 @@ export const notificationRepository = {
     return rows.map((r) => r.id);
   },
 
-  async staffWithPermission(permission: string): Promise<string[]> {
+  /**
+   * Active staff holding `permission` (any scope). With projectId, only those who can open
+   * that project (Prompt B8): projects:view_all, one of its officers, or a task in it.
+   */
+  async staffWithPermission(permission: string, projectId?: string | null): Promise<string[]> {
+    const reach = projectId
+      ? Prisma.sql`
+         AND (EXISTS (SELECT 1 FROM v_user_permissions a
+                       WHERE a.user_id = u.id AND a.permission = ${VIEW_ALL_PROJECTS})
+              OR EXISTS (SELECT 1 FROM project_officers po
+                          WHERE po.user_id = u.id AND po.project_id = ${projectId}::uuid)
+              OR EXISTS (SELECT 1 FROM tasks t
+                           JOIN service_requests sr ON sr.id = t.service_request_id
+                          WHERE t.assignee_id = u.id AND sr.project_id = ${projectId}::uuid))`
+      : Prisma.empty;
     const rows = await prisma.$queryRaw<{ id: string }[]>`
       SELECT DISTINCT u.id
         FROM users u
@@ -163,45 +178,44 @@ export const notificationRepository = {
        WHERE p.permission = ${permission}
          AND u.user_type = 'staff'
          AND u.status = 'active'
-         AND u.deleted_at IS NULL`;
+         AND u.deleted_at IS NULL${reach}`;
     return rows.map((r) => r.id);
   },
 
   /**
-   * Active staff holding any of the permissions with a scope that includes the task (scope
-   * "all", or the task is in their own scope: see services/admin-scope.ts staffTaskWhere).
+   * Active staff holding any of the permissions who can open the task (services/admin-scope.ts
+   * staffTaskWhere): projects:view_all, or the task's project is assigned to them.
    */
   async taskReviewers(taskId: string, permissions: readonly string[]): Promise<string[]> {
-    const rows = await prisma.$queryRaw<{ id: string; permission: string; scope: string }[]>`
-      SELECT DISTINCT u.id, p.permission, p.scope
+    const rows = await prisma.$queryRaw<{ id: string; sees_all: boolean }[]>`
+      SELECT DISTINCT u.id,
+             EXISTS (SELECT 1 FROM v_user_permissions a
+                      WHERE a.user_id = u.id AND a.permission = ${VIEW_ALL_PROJECTS}) AS sees_all
         FROM users u
         JOIN v_user_permissions p ON p.user_id = u.id
        WHERE p.permission = ANY(${[...permissions]}::text[])
          AND u.user_type = 'staff'
          AND u.status = 'active'
          AND u.deleted_at IS NULL`;
-    const out = new Set<string>();
+    const out: string[] = [];
     for (const row of rows) {
-      if (out.has(row.id)) continue;
-      if (row.scope === 'all') {
-        out.add(row.id);
+      if (row.sees_all) {
+        out.push(row.id);
         continue;
       }
-      // own, team, org: the task is assigned to them, or its request or project is.
       const task = await prisma.tasks.findFirst({
         where: {
           id: taskId,
           OR: [
             { assignee_id: row.id },
-            { service_requests: { assigned_officer_id: row.id } },
-            { service_requests: { projects: { assigned_officer_id: row.id } } },
+            { service_requests: { projects: assignedProjectWhere(row.id) } },
           ],
         },
         select: { id: true },
       });
-      if (task) out.add(row.id);
+      if (task) out.push(row.id);
     }
-    return [...out];
+    return out;
   },
 
   /* Details for the messages ------------------------------------------------ */

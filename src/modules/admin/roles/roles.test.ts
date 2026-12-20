@@ -71,7 +71,7 @@ describe('reading roles and permissions', () => {
       expect.objectContaining({ code: 'roles:view', is_sensitive: false }),
       expect.objectContaining({ code: 'roles:manage', is_sensitive: true }),
     ]);
-    expect(modules.flatMap((m) => m.permissions)).toHaveLength(48);
+    expect(modules.flatMap((m) => m.permissions)).toHaveLength(49);
   });
 
   it('GET /admin/roles lists roles with user and permission counts', async () => {
@@ -84,7 +84,7 @@ describe('reading roles and permissions', () => {
       expect(res.body).toHaveProperty('count');
       for (const r of res.body.results as RoleRow[]) bySlug.set(r.slug, r);
     }
-    expect(bySlug.get('super_admin')).toMatchObject({ permission_count: 48, is_system: true });
+    expect(bySlug.get('super_admin')).toMatchObject({ permission_count: 49, is_system: true });
     expect(bySlug.get('super_admin')!.user_count).toBeGreaterThanOrEqual(1);
     expect(bySlug.get('client')).toMatchObject({ permission_count: 3 });
   });
@@ -224,7 +224,7 @@ describe('create, rename, delete', () => {
       .send({ name, current_password: PASSWORD });
     expect(res.status).toBe(201);
     expect(res.body).toMatchObject({ name, is_system: false, applies_to: 'staff' });
-    expect(res.body.permissions).toHaveLength(46);
+    expect(res.body.permissions).toHaveLength(47);
     expect(await auditCount(res.body.id as string, 'role.duplicate')).toBe(1);
   });
 });

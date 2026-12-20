@@ -11,6 +11,11 @@
  *                           the demo transcriber (6 segments, 2 speakers)
  *   subtitles returned      like the first, but returned by the demo moderator with a reason
  *                           and two line comments (a quality_reviews row, round 1)
+ *   subtitles to import     Chichewa subtitles of the same clip (Prompt B8): the transcribe
+ *                           task is approved (7 Chichewa segments, two long enough to split),
+ *                           the subtitle_timing task is in progress with the demo translator
+ *                           and no track yet, so the editor can try "Import transcript"
+ *                           (GET /work/subtitle-tracks/{id}/transcript-import)
  *
  * Media: a generated speech-like clip (20 seconds, 8 kHz mono WAV, 320 KB: synthetic vowel
  * sounds in phrases that follow the cue times; not intelligible speech, no licence needed)
@@ -231,12 +236,14 @@ async function speechClip(
 /* Orders                                                                    */
 /* ------------------------------------------------------------------------- */
 
-type Kind = 'subtitles-submitted' | 'subtitles-returned' | 'transcript-submitted';
+type Kind =
+  'subtitles-submitted' | 'subtitles-returned' | 'transcript-submitted' | 'subtitles-import';
 
 const TITLES: Record<Kind, string> = {
   'subtitles-submitted': `${DEMO} Review: subtitled interview (in review)`,
   'subtitles-returned': `${DEMO} Review: subtitled interview (changes requested)`,
   'transcript-submitted': `${DEMO} Review: interview transcript (in review)`,
+  'subtitles-import': `${DEMO} Subtitles: import the transcript (in progress)`,
 };
 
 async function history(
@@ -270,6 +277,8 @@ async function seedOrder(db: Db, kind: Kind, input: ReviewDemoInput): Promise<bo
     return false;
   }
   const subtitles = kind !== 'transcript-submitted';
+  // Chichewa subtitles of Chichewa speech: the transcript can be imported as cues.
+  const importing = kind === 'subtitles-import';
   const service = subtitles ? 'subtitling' : 'transcription';
   const linguistId = subtitles ? input.translatorId : input.transcriberId;
   const now = Date.now();
@@ -290,7 +299,7 @@ async function seedOrder(db: Db, kind: Kind, input: ReviewDemoInput): Promise<bo
   const phrases = (subtitles ? CUES : EN_SEGMENTS).map(([s, e]) => [s, e] as [number, number]);
   const file = await speechClip(db, project.id, input.clientId, phrases, subtitles ? 7 : 11);
   const source = input.languages.get(subtitles ? 'ny' : 'en')!;
-  const target = subtitles ? input.languages.get('en')! : null;
+  const target = subtitles && !importing ? input.languages.get('en')! : null;
   const request = await db.service_requests.create({
     data: {
       project_id: project.id,
@@ -326,7 +335,9 @@ async function seedOrder(db: Db, kind: Kind, input: ReviewDemoInput): Promise<bo
       : isReviewed
         ? kind === 'subtitles-returned'
           ? 'returned'
-          : 'submitted'
+          : importing
+            ? 'in_progress'
+            : 'submitted'
         : 'queued';
     const assignee = staff
       ? done
@@ -344,7 +355,7 @@ async function seedOrder(db: Db, kind: Kind, input: ReviewDemoInput): Promise<bo
         assignee_id: assignee,
         assigned_at: assignee ? at(5) : null,
         started_at: done || isReviewed ? at(4) : null,
-        submitted_at: isReviewed || (done && !staff) ? at(1) : null,
+        submitted_at: (isReviewed && !importing) || (done && !staff) ? at(1) : null,
         approved_at: done ? at(2) : null,
         due_at: new Date(now + 3 * DAY),
         pay_unit: staff ? null : subtitles ? 'video_minute' : 'audio_minute',
@@ -420,7 +431,8 @@ async function seedOrder(db: Db, kind: Kind, input: ReviewDemoInput): Promise<bo
 
   // The subtitle track (English) with derived fields, as the editor stores them.
   const cueIds: string[] = [];
-  if (subtitles) {
+  // (None for the import demo: the editor creates the track when it opens.)
+  if (subtitles && !importing) {
     const track = await db.subtitle_tracks.create({
       data: {
         service_request_id: request.id,
@@ -461,8 +473,12 @@ async function seedOrder(db: Db, kind: Kind, input: ReviewDemoInput): Promise<bo
   const steps2: [string | null, string, string, Date, string?][] = [
     [null, 'queued', input.officerId, at(5)],
     ['queued', 'in_progress', linguistId, at(4)],
-    ['in_progress', 'submitted', linguistId, at(1)],
   ];
+  if (importing) {
+    await history(db, reviewedId, steps2);
+    return true;
+  }
+  steps2.push(['in_progress', 'submitted', linguistId, at(1)]);
   const returnReason =
     'Please fix the reading speed and the overlap marked on the lines, then submit again.';
   if (kind === 'subtitles-returned') {
@@ -504,13 +520,14 @@ async function seedOrder(db: Db, kind: Kind, input: ReviewDemoInput): Promise<bo
   return true;
 }
 
-/** The three review orders for the individual client. */
+/** The review orders, and the transcript-import order, for the individual client. */
 export async function seedReviewDemo(db: Db, input: ReviewDemoInput): Promise<Result> {
   let created = 0;
   for (const kind of [
     'subtitles-submitted',
     'transcript-submitted',
     'subtitles-returned',
+    'subtitles-import',
   ] as const) {
     if (await seedOrder(db, kind, input)) created += 1;
   }

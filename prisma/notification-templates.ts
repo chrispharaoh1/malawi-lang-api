@@ -259,6 +259,16 @@ const CONTENT: Record<
       button('request_link', 'Open the request'),
     inApp: '{{request_reference}} ({{service_name}}, {{project_reference}}) was assigned to you.',
   },
+  project_officer_assigned: {
+    subject: '{{project_reference}} assigned to you',
+    email:
+      p('Hi {{name}},') +
+      p(
+        '{{assigned_by}} made you a responsible officer for project {{project_reference}}: {{project_title}}, for {{client_name}}.',
+      ) +
+      button('project_link', 'Open the project'),
+    inApp: 'You are now an officer of {{project_reference}} ({{project_title}}).',
+  },
   quote_expired: {
     subject: 'Quote {{quote_reference}} expired',
     email:

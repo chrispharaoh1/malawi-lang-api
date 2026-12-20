@@ -6,7 +6,7 @@ This folder is the reference for building the website, client portal, admin port
 
 ## How to use this reference
 
-- [INDEX.md](INDEX.md): every endpoint (519: 320 implemented, 199 planned) with its access, phase, status and a link to its chapter.
+- [INDEX.md](INDEX.md): every endpoint (524: 325 implemented, 199 planned) with its access, phase, status and a link to its chapter.
 - One chapter per area, each endpoint in the same block: purpose, who can call it, phase and status, request (headers, path and query parameters, body with an example), response (fields with types and nullability, a recorded example), errors, side effects and UI notes:
   - [auth.md](auth.md): Authentication and account
   - [public.md](public.md): Public website
@@ -51,10 +51,10 @@ Example `POST /auth/login` response (recorded):
   "access_token": "eyJhbGciOi…(shortened)",
   "expires_in": 900,
   "refresh_token": "eyJhbGciOi…(shortened)",
-  "refresh_token_expires_at": "2027-01-18T14:17:14.165Z",
+  "refresh_token_expires_at": "2027-01-19T10:04:05.563Z",
   "user": {
     "id": "00000000-0000-4000-8000-000000000001",
-    "email": "translator.demo@example.com",
+    "email": "orgclient.demo@example.com",
     "phone": "+26599*****67",
     "full_name": "Takondwa Mbewe",
     "display_name": null,
@@ -67,8 +67,8 @@ Example `POST /auth/login` response (recorded):
     "two_factor_enabled": false,
     "marketing_opt_in": false,
     "avatar_file_id": null,
-    "last_login_at": "2026-12-19T14:17:14.036Z",
-    "created_at": "2026-12-19T14:17:14.038Z"
+    "last_login_at": "2026-12-20T10:04:05.369Z",
+    "created_at": "2026-12-20T10:04:05.374Z"
   }
 }
 ```
@@ -142,7 +142,7 @@ Every list returns:
 }
 ```
 
-**Lookup lists, unpaginated.** A few short lists return every item at once as `{ "results": [...] }`, with no page, page_size, count, next or previous (`paginated: false` in api-reference.json): [GET /public/payment-methods](public.md#get-public-payment-methods), [GET /public/pricing](public.md#get-public-pricing), [GET /public/stats](public.md#get-public-stats), [GET /public/status-labels](public.md#get-public-status-labels), [GET /projects/{projectId}/quotes](client.md#get-projects-projectid-quotes), [GET /projects/{projectId}/timeline](client.md#get-projects-projectid-timeline), [GET /admin/requests/{requestId}/deliverables](admin-requests-projects-quotes.md#get-admin-requests-requestid-deliverables), [GET /admin/requests/{requestId}/history](admin-requests-projects-quotes.md#get-admin-requests-requestid-history), [GET /admin/requests/{requestId}/revisions](admin-requests-projects-quotes.md#get-admin-requests-requestid-revisions), [GET /admin/permissions](admin-clients-users-linguists.md#get-admin-permissions), [GET /admin/languages](admin-finance-pricing.md#get-admin-languages), [GET /admin/price-modifiers](admin-finance-pricing.md#get-admin-price-modifiers), [GET /admin/services](admin-finance-pricing.md#get-admin-services), [GET /admin/turnaround-options](admin-finance-pricing.md#get-admin-turnaround-options), [GET /admin/integrations](admin-support-audit-settings.md#get-admin-integrations), [GET /work/tasks/{taskId}/files](work.md#get-work-tasks-taskid-files), [GET /work/transcripts/{transcriptId}/speakers](work.md#get-work-transcripts-transcriptid-speakers).
+**Lookup lists, unpaginated.** A few short lists return every item at once as `{ "results": [...] }`, with no page, page_size, count, next or previous (`paginated: false` in api-reference.json): [GET /public/payment-methods](public.md#get-public-payment-methods), [GET /public/pricing](public.md#get-public-pricing), [GET /public/stats](public.md#get-public-stats), [GET /public/status-labels](public.md#get-public-status-labels), [GET /projects/{projectId}/quotes](client.md#get-projects-projectid-quotes), [GET /projects/{projectId}/timeline](client.md#get-projects-projectid-timeline), [GET /admin/projects/{projectId}/officers](admin-requests-projects-quotes.md#get-admin-projects-projectid-officers), [GET /admin/requests/{requestId}/deliverables](admin-requests-projects-quotes.md#get-admin-requests-requestid-deliverables), [GET /admin/requests/{requestId}/history](admin-requests-projects-quotes.md#get-admin-requests-requestid-history), [GET /admin/requests/{requestId}/revisions](admin-requests-projects-quotes.md#get-admin-requests-requestid-revisions), [GET /admin/permissions](admin-clients-users-linguists.md#get-admin-permissions), [GET /admin/languages](admin-finance-pricing.md#get-admin-languages), [GET /admin/price-modifiers](admin-finance-pricing.md#get-admin-price-modifiers), [GET /admin/services](admin-finance-pricing.md#get-admin-services), [GET /admin/turnaround-options](admin-finance-pricing.md#get-admin-turnaround-options), [GET /admin/integrations](admin-support-audit-settings.md#get-admin-integrations), [GET /work/tasks/{taskId}/files](work.md#get-work-tasks-taskid-files), [GET /work/transcripts/{transcriptId}/speakers](work.md#get-work-transcripts-transcriptid-speakers).
 
 Messages use a cursor instead: `GET /conversations/{conversationId}/messages?limit=30` returns `{ "next_cursor": "…" | null, "results": [...] }` with the newest page first (oldest to newest inside the page). Pass `before=<next_cursor>` to load older messages; `null` means there are no more.
 
@@ -176,7 +176,7 @@ Every error has the same shape and an HTTP status that matches it:
 - `request_id` identifies the request in the server logs: show it on unexpected errors.
 - **413** comes as `PAYLOAD_TOO_LARGE` (JSON body) or `FILE_TOO_LARGE` (file; `details` gives the limit). **429** comes as `RATE_LIMITED` with the headers below.
 
-### All error codes (189), by HTTP status
+### All error codes (190), by HTTP status
 
 Found in the code. "Where" is the module or middleware that raises it; each endpoint lists the codes it was seen returning in the tests plus those its middleware can return.
 
@@ -214,7 +214,8 @@ Found in the code. "Where" is the module or middleware that raises it; each endp
 | 403 | `REAUTH_REQUIRED` | Your current password is incorrect | me, middleware | Ask for the current password and repeat the request with current_password in the body. |
 | 403 | `ROLE_LOCKED` | The Super Admin role's permissions cannot be changed | admin/roles | Hide or disable the action and show the message. |
 | 403 | `SUPER_ADMIN_REQUIRED` | Only a Super Admin can assign the Super Admin or Admin role | admin/users | Hide or disable the action and show the message. |
-| 404 | `NOT_FOUND` | Route … … not found | admin/audit, admin/clients, admin/cms, admin/deliverables and 33 more | Show a not-found state; the record does not exist or is not visible to this user. |
+| 404 | `NO_TRANSCRIPT_AVAILABLE` | - | work | Show a not-found state. |
+| 404 | `NOT_FOUND` | Route … … not found | admin/audit, admin/clients, admin/cms, admin/deliverables and 34 more | Show a not-found state; the record does not exist or is not visible to this user. |
 | 409 | `ACCOUNT_EXISTS` | An account with this email address or phone number already exists | admin/clients, admin/users | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `ARTIST_INACTIVE` | This voice artist is deactivated; reactivate them first | admin/voice-artists | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `ASSIGNEE_NOT_ELIGIBLE` | - | admin/tasks | Reload the record and show the message; the action does not fit the current state. |
@@ -342,7 +343,7 @@ Found in the code. "Where" is the module or middleware that raises it; each endp
 | 422 | `NO_EMAIL_ADDRESS` | This account has no email address; password reset by SMS comes in phase 2 | admin/users | Show the message; the request is understood but cannot be applied. |
 | 422 | `NO_PIPELINE` | There is no task pipeline for the service "…". Add the setting "tasks.pipeline.…" or add tasks one by one. | admin/tasks | Show the message; the request is understood but cannot be applied. |
 | 422 | `NO_PUBLIC_SAMPLE` | Add at least one public sample before publishing the artist | admin/voice-artists | Show the message; the request is understood but cannot be applied. |
-| 422 | `OFFICER_NOT_ELIGIBLE` | Choose an active staff member who can view requests | admin/requests | Show the message; the request is understood but cannot be applied. |
+| 422 | `OFFICER_NOT_ELIGIBLE` | Choose an active staff member who can view requests | admin/project-officers, admin/requests | Show the message; the request is understood but cannot be applied. |
 | 422 | `ORGANISATION_NOT_FOUND` | The organisation does not exist | admin/clients | Show the message; the request is understood but cannot be applied. |
 | 422 | `PROJECT_HAS_NO_REQUESTS` | Add at least one service before submitting | projects | Show the message; the request is understood but cannot be applied. |
 | 422 | `PROMO_NOT_VALID` | - | invoices | Show the message; the request is understood but cannot be applied. |

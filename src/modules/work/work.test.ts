@@ -479,3 +479,44 @@ describe('dashboard, list, detail, files, brief and profile', () => {
     }
   });
 });
+
+describe('GET /work/tasks order (Prompt B8)', () => {
+  it('lists the newest assigned first by default; due_at_asc sorts by deadline; each task has its project', async () => {
+    const me = await linguistWith([{ service: 'transcription', language: 'ny' }]);
+    const HOUR = 3_600_000;
+    const now = Date.now();
+    // Assigned oldest to newest; due dates in the other order, one without.
+    const a = await workOrder(client.id, me.id, { dueAt: new Date(now + 1 * HOUR) });
+    const b = await workOrder(client.id, me.id, { dueAt: null });
+    const c = await workOrder(client.id, me.id, { dueAt: new Date(now + 3 * HOUR) });
+    for (const [order, hoursAgo] of [
+      [a, 3],
+      [b, 2],
+      [c, 1],
+    ] as const) {
+      await prisma.tasks.update({
+        where: { id: order.taskId },
+        data: { assigned_at: new Date(now - hoursAgo * HOUR) },
+      });
+    }
+
+    const list = await workGet(me, '/tasks');
+    expect(list.status, JSON.stringify(list.body)).toBe(200);
+    expect(idsOf(list.body.results)).toEqual([c.taskId, b.taskId, a.taskId]);
+    expect(idsOf((await workGet(me, '/tasks?sort=assigned_at_desc')).body.results)).toEqual([
+      c.taskId,
+      b.taskId,
+      a.taskId,
+    ]);
+    // Soonest deadline first, no deadline last.
+    expect(idsOf((await workGet(me, '/tasks?sort=due_at_asc')).body.results)).toEqual([
+      a.taskId,
+      c.taskId,
+      b.taskId,
+    ]);
+    const first = rowsOf<{ project: { id: string; reference: string } }>(list.body.results)[0];
+    expect(first.project).toMatchObject({ id: c.projectId, reference: expect.any(String) });
+
+    expectError(await workGet(me, '/tasks?sort=newest'), 400, 'VALIDATION_ERROR');
+  });
+});

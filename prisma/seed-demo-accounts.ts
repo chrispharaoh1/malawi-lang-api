@@ -12,6 +12,13 @@
  *                                 (awaiting_payment) and a paid one with a confirmed payment
  *                                 (queued), so receipts can be downloaded
  *   notifications                 a few in-app notifications for the individual client
+ *   project officers (Prompt B8)  officer.demo is a responsible officer of the individual
+ *                                 client's demo projects only (assigned by admin.demo); the
+ *                                 organisation client's demo projects have no officer, so
+ *                                 officer.demo does not see them; admin.demo, superadmin.demo
+ *                                 and moderator.demo see every project
+ *   due dates (Prompt B8)         demo requests without due_at get the project deadline, else
+ *                                 created_at + their turnaround's hours (the migration's rule)
  *
  * Password: DEMO_PASSWORD (12+ characters) for every demo account, otherwise one random
  * password, printed once when accounts are created. Emails: <role>.demo@example.com
@@ -562,6 +569,82 @@ async function seedClientNotifications(db: Db, clientId: string): Promise<Result
   return { table: 'notifications (demo client)', inserted: rows.length };
 }
 
+/**
+ * officer.demo is an officer of the individual client's demo projects and of none of the
+ * organisation client's (Prompt B8). Re-running sets the same split again: the demo
+ * organisation's projects lose officer.demo (also as their assigned officer); real projects are
+ * never touched.
+ */
+async function seedProjectOfficers(db: Db, ids: Map<string, string>): Promise<Result> {
+  const officerId = ids.get('officer')!;
+  const demo = (clientKey: string) =>
+    db.projects.findMany({
+      where: { client_user_id: ids.get(clientKey)!, title: { startsWith: DEMO } },
+      select: { id: true, assigned_officer_id: true },
+    });
+  const [mine, others] = [await demo('client'), await demo('orgclient')];
+  const added = await db.project_officers.createMany({
+    data: mine.map((p) => ({
+      project_id: p.id,
+      user_id: officerId,
+      assigned_by: ids.get('admin')!,
+    })),
+    skipDuplicates: true,
+  });
+  await db.projects.updateMany({
+    where: { id: { in: mine.map((p) => p.id) }, assigned_officer_id: null },
+    data: { assigned_officer_id: officerId },
+  });
+  const otherIds = others.map((p) => p.id);
+  await db.project_officers.deleteMany({
+    where: { project_id: { in: otherIds }, user_id: officerId },
+  });
+  await db.projects.updateMany({
+    where: { id: { in: otherIds }, assigned_officer_id: officerId },
+    data: { assigned_officer_id: null },
+  });
+  await db.service_requests.updateMany({
+    where: { project_id: { in: otherIds }, assigned_officer_id: officerId },
+    data: { assigned_officer_id: null },
+  });
+  return { table: 'project_officers (officer.demo)', inserted: added.count };
+}
+
+/**
+ * Demo requests without a due date get one (the rule of the Prompt B8 migration): those with no
+ * turnaround first get the default turnaround, so they have a standard due date.
+ */
+async function backfillDemoDueDates(db: Db): Promise<Result> {
+  await db.$executeRaw`
+    UPDATE service_requests sr
+       SET turnaround_id = d.id
+      FROM projects p,
+           (SELECT id FROM turnaround_options
+             WHERE is_default AND is_active AND service_id IS NULL
+             ORDER BY created_at LIMIT 1) d
+     WHERE p.id = sr.project_id
+       AND sr.turnaround_id IS NULL
+       AND p.title LIKE '[DEMO]%'`;
+  const updated = await db.$executeRaw`
+    UPDATE service_requests sr
+       SET due_at = COALESCE(p.deadline_at, sr.created_at + make_interval(hours => t.hours))
+      FROM projects p, turnaround_options t
+     WHERE p.id = sr.project_id
+       AND t.id = sr.turnaround_id
+       AND sr.due_at IS NULL
+       AND p.title LIKE '[DEMO]%'`;
+  await db.$executeRaw`
+    UPDATE service_requests sr
+       SET deadline_shorter_than_turnaround =
+           (p.deadline_at IS NOT NULL
+            AND p.deadline_at < sr.created_at + make_interval(hours => t.hours))
+      FROM projects p, turnaround_options t
+     WHERE p.id = sr.project_id
+       AND t.id = sr.turnaround_id
+       AND p.title LIKE '[DEMO]%'`;
+  return { table: 'service_requests (demo due dates filled)', inserted: updated };
+}
+
 /** Accounts, organisation, linguists, voice artist and one project per state. */
 export async function seedDemoAccounts(
   db: Db,
@@ -647,5 +730,7 @@ export async function seedDemoAccounts(
     await backfillDeliverableReadyNotifications(db, [ids.get('client')!, ids.get('orgclient')!]),
   );
   results.push(await seedClientNotifications(db, ids.get('client')!));
+  results.push(await seedProjectOfficers(db, ids));
+  results.push(await backfillDemoDueDates(db));
   return results;
 }

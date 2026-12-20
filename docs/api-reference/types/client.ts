@@ -1296,7 +1296,7 @@ export type ListMeConsentsItem = {
   consent_type: string;
   granted: boolean;
   version: null | string;
-  document_id: null | string;
+  document_id: null;
   project_id: null;
   withdraws: null | string;
   /** format: date-time */
@@ -1931,7 +1931,11 @@ export type GetProjectResponse = {
     line_total: string;
     /** values seen: MWK */
     currency: string;
-    due_at: null;
+    /** format: date-time */
+    due_at: string;
+    /** format: date-time */
+    standard_due_at: string;
+    deadline_shorter_than_turnaround: boolean;
     client_notes: null;
     estimated_by_system: boolean;
     /** format: date-time */
@@ -1997,8 +2001,7 @@ export type UpdateProjectResponse = {
   currency: string;
   /** format: decimal */
   total_amount: string;
-  /** format: uuid */
-  organisation_id: string;
+  organisation_id: null | string;
   is_owner: boolean;
   submitted_at: null | string;
   completed_at: null;
@@ -2101,7 +2104,11 @@ export type CancelProjectResponse = {
     line_total: string;
     /** values seen: MWK */
     currency: string;
-    due_at: null;
+    /** format: date-time */
+    due_at: string;
+    /** format: date-time */
+    standard_due_at: string;
+    deadline_shorter_than_turnaround: boolean;
     client_notes: null;
     estimated_by_system: boolean;
     /** format: date-time */
@@ -2356,7 +2363,11 @@ export type ListProjectServiceRequestsItem = {
   line_total: string;
   /** values seen: MWK */
   currency: string;
-  due_at: null;
+  /** format: date-time */
+  due_at: string;
+  /** format: date-time */
+  standard_due_at: string;
+  deadline_shorter_than_turnaround: boolean;
   client_notes: null;
   estimated_by_system: boolean;
   /** format: date-time */
@@ -2439,7 +2450,11 @@ export type CreateProjectServiceRequestResponse = {
   line_total: string;
   /** values seen: MWK, USD */
   currency: string;
-  due_at: null;
+  /** format: date-time */
+  due_at: string;
+  /** format: date-time */
+  standard_due_at: string;
+  deadline_shorter_than_turnaround: boolean;
   client_notes: null | string;
   estimated_by_system: boolean;
   /** format: date-time */
@@ -2547,7 +2562,11 @@ export type SubmitProjectResponse = {
     line_total: string;
     /** values seen: MWK, USD */
     currency: string;
-    due_at: null;
+    /** format: date-time */
+    due_at: string;
+    /** format: date-time */
+    standard_due_at: string;
+    deadline_shorter_than_turnaround: boolean;
     client_notes: null;
     estimated_by_system: boolean;
     /** format: date-time */
@@ -2611,7 +2630,8 @@ export type GetProjectSummaryResponse = {
     paid_at?: null;
   };
   deadline_at: null;
-  due_at: null;
+  /** format: date-time */
+  due_at: string;
   assigned_officer: null | {
     name: string;
   };
@@ -3121,7 +3141,11 @@ export type GetServiceRequestResponse = {
   line_total: string;
   /** values seen: MWK */
   currency: string;
-  due_at: null;
+  /** format: date-time */
+  due_at: string;
+  /** format: date-time */
+  standard_due_at: string;
+  deadline_shorter_than_turnaround: boolean;
   client_notes: null;
   estimated_by_system: boolean;
   /** format: date-time */
@@ -3191,7 +3215,11 @@ export type UpdateServiceRequestResponse = {
   line_total: string;
   /** values seen: MWK */
   currency: string;
-  due_at: null;
+  /** format: date-time */
+  due_at: string;
+  /** format: date-time */
+  standard_due_at: string;
+  deadline_shorter_than_turnaround: boolean;
   client_notes: null;
   estimated_by_system: boolean;
   /** format: date-time */

@@ -3,6 +3,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   adminGet,
+  assignOfficer,
   idsOf,
   rowsOf,
   adminPatch,
@@ -110,7 +111,10 @@ describe('creating a project for a client', () => {
       title: 'Mine',
     });
     expect(res.body.assigned_officer).toMatchObject({ id: officerOwn.id });
-    expect((await adminGet(officerOwn, `/projects/${res.body.id}`)).status).toBe(200);
+    const detail = await adminGet(officerOwn, `/projects/${res.body.id}`);
+    expect(detail.status).toBe(200);
+    // Prompt B8: they are one of its officers, assigned by themselves.
+    expect(detail.body.officers).toEqual([expect.objectContaining({ user_id: officerOwn.id })]);
   });
 
   it('rejects unknown clients, staff accounts and bad bodies', async () => {
@@ -252,7 +256,11 @@ describe('adding requests', () => {
       quantity: '5',
       line_total: '500.00',
       estimated_by_system: true,
+      deadline_shorter_than_turnaround: false,
     });
+    // Prompt B8: due on created_at + the turnaround hours (no project deadline).
+    expect(res.body.due_at).not.toBeNull();
+    expect(res.body.due_at).toBe(res.body.standard_due_at);
     const project = await prisma.projects.findUniqueOrThrow({ where: { id: projectId } });
     expect(project.total_amount.toFixed(2)).toBe('1500.00');
     expect(await auditCount(res.body.id as string, 'service_request.create')).toBe(1);
@@ -331,10 +339,7 @@ describe('staff uploads', () => {
     const { projectId, fileIds } = await submittedProject(client, serviceCode);
     const ownReader = await staffWith(['files:download'], 'own');
     expectError(await api.get(`/api/v1/files/${fileIds[0]}`).set(ownReader.auth), 404, 'NOT_FOUND');
-    await prisma.projects.update({
-      where: { id: projectId },
-      data: { assigned_officer_id: ownReader.id },
-    });
+    await assignOfficer(projectId, ownReader.id);
     expect((await api.get(`/api/v1/files/${fileIds[0]}`).set(ownReader.auth)).status).toBe(200);
   });
 
@@ -373,22 +378,16 @@ describe('staff uploads', () => {
         .set(uploader.auth)
         .send({ ...uploadBody(), project_id: projectId });
     expectError(await direct(), 404, 'NOT_FOUND');
-    await prisma.projects.update({
-      where: { id: projectId },
-      data: { assigned_officer_id: uploader.id },
-    });
+    await assignOfficer(projectId, uploader.id);
     expect((await direct()).status).toBe(201);
   });
 });
 
 describe('scope own', () => {
-  it('lists only projects assigned to the officer (or with a request assigned)', async () => {
-    const { projectId, requestId } = await submittedProject(client, serviceCode);
+  it('lists only projects the officer is assigned to', async () => {
+    const { projectId } = await submittedProject(client, serviceCode);
     expectError(await adminGet(officerOwn, `/projects/${projectId}`), 404, 'NOT_FOUND');
-    await prisma.service_requests.update({
-      where: { id: requestId },
-      data: { assigned_officer_id: officerOwn.id },
-    });
+    await assignOfficer(projectId, officerOwn.id);
     expect((await adminGet(officerOwn, `/projects/${projectId}`)).status).toBe(200);
     const list = await adminGet(officerOwn, '/projects?page_size=100');
     expect(idsOf(list.body.results)).toContain(projectId);

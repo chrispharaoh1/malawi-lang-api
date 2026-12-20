@@ -121,7 +121,7 @@ Everything a signed-in client does. Clients see only their own records, or their
 | GET | `/projects` | List my projects (Filters: status, service, q, from, to) (Each row: services, unread_message_count and allowed_actions) | Client | 1 |
 | POST | `/projects` | Create a project (wizard step 1) (Creates a draft) (Optional Idempotency-Key header: a retry with the same key and body returns the first result; another body: 422 IDEMPOTENCY_KEY_REUSED) | Client | 1 |
 | GET | `/projects/{projectId}` | Project detail with request summaries and status timeline (Also services, unread_message_count and allowed_actions: the action codes the user may do now) | Client | 1 |
-| PATCH | `/projects/{projectId}` | Update title, description, purpose, deadline, confidentiality (Limited fields after submit) | Client | 1 |
+| PATCH | `/projects/{projectId}` | Update title, description, purpose, deadline, confidentiality (Limited fields after submit) (A new deadline_at becomes the due_at of every request of the draft) | Client | 1 |
 | DELETE | `/projects/{projectId}` | Delete a draft project | Client | 1 |
 | POST | `/projects/{projectId}/submit` | Submit the project for review (Validates files, services and terms) (422 FILES_PENDING_SCAN while a file's scan is pending or failed, unless files.allow_unscanned_submit allows it (default: allowed in development and test, refused in production); infected files are always refused. With files.scan_mode off (development) files are clean seconds after upload, so the setting rarely matters there; optional Idempotency-Key header) | Client | 1 |
 | POST | `/projects/{projectId}/cancel` | Cancel a project that has not started | Client | 1 |
@@ -155,7 +155,7 @@ Everything a signed-in client does. Clients see only their own records, or their
 | POST | `/service-requests/estimate` | Price estimate for chosen options without saving | Client | 1 |
 | GET | `/projects/{projectId}/service-requests` | List service requests in a project | Client | 1 |
 | POST | `/projects/{projectId}/service-requests` | Add a service to a file (Body: file, service, languages, options, turnaround) (Optional Idempotency-Key header) | Client | 1 |
-| GET | `/service-requests/{requestId}` | Request detail with status and progress | Client | 1 |
+| GET | `/service-requests/{requestId}` | Request detail with status and progress (due_at is the requested deadline (the project's deadline_at) when given, else created_at + the turnaround's hours; standard_due_at is created_at + the turnaround's hours; deadline_shorter_than_turnaround is true when the requested deadline is earlier than standard_due_at (the price does not change). The same fields on every request in lists and on create and update) | Client | 1 |
 | PATCH | `/service-requests/{requestId}` | Change options before work starts | Client | 1 |
 | DELETE | `/service-requests/{requestId}` | Remove a request from a draft project | Client | 1 |
 | POST | `/projects/{projectId}/service-requests/apply-options` | Apply the same options to all matching files | Client | 2 |
@@ -254,6 +254,8 @@ Everything a signed-in client does. Clients see only their own records, or their
 
 Used by Super Admin, Admin, Moderator, Officer and custom roles. Every endpoint checks a permission (shown in the Access column); the scope (all, team, own) filters the records returned. Base path: /admin.
 
+**Project access (Prompt B8).** Staff holding `projects:view_all` (super admin, admin and moderator) see every project and everything in it. Any other staff member (the officer role) sees a project only while an admin has assigned them to it as a responsible officer (`/admin/projects/{projectId}/officers`, many per project) or a task or staff step in it is assigned to them, and nothing else: project and request lists and their counts, dashboards, alerts and workload, list searches, direct reads by id (404 NOT_FOUND, never 403), files and downloads, project conversations and messages, quotes, invoices, payments and proofs, deliverables, revisions, tasks, notes and tags, clients (through their projects) and staff alerts about a project all follow this. Removing an officer takes effect on their next request. Support tickets and enquiries keep their own support:view scope.
+
 ### Dashboard
 
 | Method | Path | Description | Access | Phase |
@@ -266,11 +268,11 @@ Used by Super Admin, Admin, Moderator, Officer and custom roles. Every endpoint 
 
 | Method | Path | Description | Access | Phase |
 |---|---|---|---|---|
-| GET | `/admin/requests` | List and filter service requests (Filters: status, service, assignee, deadline, priority, q) | requests:view | 1 |
+| GET | `/admin/requests` | List and filter service requests (Filters: status, service, assignee, deadline, priority, q) (Each request has due_at (the client's requested deadline when given, else created_at + the turnaround's hours), standard_due_at (created_at + the turnaround's hours) and deadline_shorter_than_turnaround (the requested deadline is earlier than standard_due_at; prices are unchanged)) | requests:view | 1 |
 | GET | `/admin/requests/{requestId}` | Full request: files, specifications, tasks, client, activity (transcripts [{ id, file_id, version, status, style, word_count, language, updated_at }] and subtitle_tracks [{ id, version, status, track_type, format, cue_count, language, updated_at }] of the request, newest version first; approval { approved_at, automatic, approved_by } once the client approved, approved_by null and automatic true when housekeeping approved it, else null; organisation includes payment_terms_days; delivery_checks { require_payment (setting delivery.require_payment), setting, payment_terms_days (0 when none), payment_checked, payment_required (publishing would answer 409 PAYMENT_REQUIRED now), unpaid_invoices [{ id, reference, status, currency, total, amount_paid, balance_due, issued_at, due_at }] }) | requests:view | 1 |
 | PATCH | `/admin/requests/{requestId}` | Edit priority, difficulty, due date, price | requests:edit | 1 |
 | POST | `/admin/requests/{requestId}/status` | Change status with a reason | requests:change_status | 1 |
-| POST | `/admin/requests/{requestId}/assign` | Assign the responsible officer | requests:assign | 1 |
+| POST | `/admin/requests/{requestId}/assign` | Assign the responsible officer (Called by staff with projects:view_all, the officer also becomes one of the project's officers. Staff without it may only name someone who already reaches the project: 422 OFFICER_NOT_ELIGIBLE with details.reason no_project_access) | requests:assign | 1 |
 | POST | `/admin/requests/{requestId}/hold` | Put on hold with a reason | requests:change_status | 1 |
 | POST | `/admin/requests/{requestId}/cancel` | Cancel with a reason | requests:change_status | 1 |
 | POST | `/admin/requests/{requestId}/generate-tasks` | Create tasks from the service pipeline | tasks:create | 1 |
@@ -300,11 +302,15 @@ Finished work sent to the client. A draft is made from the request's transcript,
 |---|---|---|---|---|
 | GET | `/admin/projects` | List projects | requests:view | 1 |
 | POST | `/admin/projects` | Create a project on behalf of a client (For phone and WhatsApp orders) | requests:create | 1 |
-| GET | `/admin/projects/{projectId}` | Project detail | requests:view | 1 |
-| PATCH | `/admin/projects/{projectId}` | Edit project details | requests:edit | 1 |
+| GET | `/admin/projects/{projectId}` | Project detail (Also officers [{ user_id, full_name, assigned_at }]) | requests:view | 1 |
+| PATCH | `/admin/projects/{projectId}` | Edit project details (A new deadline_at becomes the due_at of every open request) | requests:edit | 1 |
 | POST | `/admin/projects/{projectId}/status` | Override project status | requests:change_status | 1 |
 | POST | `/admin/projects/{projectId}/files` | Add a file on behalf of a client (Uses the upload flow) | requests:edit | 1 |
 | POST | `/admin/projects/{projectId}/service-requests` | Add a service request | requests:create | 1 |
+| GET | `/admin/projects/{projectId}/officers` | The project's responsible officers, first assigned first: [{ user_id, full_name, email, status, assigned_at, assigned_by { id, full_name } or null }] (Lookup list, unpaginated: { results } with every item; no page, page_size, count, next or previous) | requests:assign and projects:view_all (admin and super admin) | 1 |
+| POST | `/admin/projects/{projectId}/officers` | Assign a responsible officer (Body: user_id). An active staff member with requests:view and without projects:view_all (422 OFFICER_NOT_ELIGIBLE with details.reason not_staff, not_active, cannot_view_requests or sees_all_projects). They join the project conversation, become the project's assigned_officer when it has none, and are notified (project_officer_assigned). 201 { created: true, officer }; 200 { created: false, officer } when already assigned. Audited (project.officer_assign: who, whom, when) | requests:assign and projects:view_all (admin and super admin) | 1 |
+| DELETE | `/admin/projects/{projectId}/officers/{userId}` | Remove an officer: they lose the project at once (unless a task in it is assigned to them), leave its conversation, and stop being its assigned_officer (the next officer takes over) and the officer of its requests. 204; 404 when they are not an officer of the project. Audited (project.officer_unassign) | requests:assign and projects:view_all (admin and super admin) | 1 |
+| GET | `/admin/officers/available` | Staff who can be assigned to projects: active, with requests:view, without projects:view_all (q searches name and email; sort full_name or email; project_id marks those already on that project). Each: id, full_name, email, roles [{ slug, name }], project_count, assigned_to_project (null without project_id) | requests:assign and projects:view_all (admin and super admin) | 1 |
 
 ### Quotes
 
@@ -687,7 +693,7 @@ For transcribers, translators, subtitlers, proofreaders and voice artists. Lingu
 | Method | Path | Description | Access | Phase |
 |---|---|---|---|---|
 | GET | `/work/dashboard` | Open tasks, due today, earnings, quality score | Linguist | 1 |
-| GET | `/work/tasks` | My tasks (Filters: status, service, due) (Each task has blocked, blocked_by and unblock_hint, e.g. "Waiting for: Intake check (staff)"; assignee is always null for the linguist) (Each task has review { round, status (not_submitted, in_review, changes_requested, approved), last_decision (returned, approved or null), decision_round, reason, comments [{ target_type, target_id, text }], decided_at, decided_by ("Reviewer" or null; the reviewer is never named) }) | Linguist | 1 |
+| GET | `/work/tasks` | My tasks (Filters: status, service, due) (sort: assigned_at_desc (default: the newest assigned first) or due_at_asc (soonest deadline first, none last); ties by id; the older due_at, -due_at, created_at and -created_at are still accepted. Each task has project { id, reference, title, is_confidential }) (Each task has blocked, blocked_by and unblock_hint, e.g. "Waiting for: Intake check (staff)"; assignee is always null for the linguist) (Each task has review { round, status (not_submitted, in_review, changes_requested, approved), last_decision (returned, approved or null), decision_round, reason, comments [{ target_type, target_id, text }], decided_at, decided_by ("Reviewer" or null; the reviewer is never named) }) | Linguist | 1 |
 | GET | `/work/tasks/{taskId}` | Task with brief, files and deadline (Also blocked, blocked_by and unblock_hint, and review, as in the list: a returned task keeps its reason and line comments through the next round) | Linguist | 1 |
 | POST | `/work/tasks/{taskId}/accept` | Accept a task offered to me | Linguist | 2 |
 | POST | `/work/tasks/{taskId}/decline` | Decline or release a task with a reason | Linguist | 2 |
@@ -739,6 +745,7 @@ For transcribers, translators, subtitlers, proofreaders and voice artists. Lingu
 | POST | `/work/subtitle-tracks/{trackId}/cues` | Add a cue | Linguist | 1 |
 | PATCH | `/work/subtitle-tracks/{trackId}/cues/{cueId}` | Edit text or timing | Linguist | 1 |
 | DELETE | `/work/subtitle-tracks/{trackId}/cues/{cueId}` | Delete a cue | Linguist | 1 |
+| GET | `/work/subtitle-tracks/{trackId}/transcript-import` | Proposed cues from the transcript of the track's own request, nothing saved: { track_id, source_task_id, source_transcript_id, source_version, language { code, name }, cue_count, cues [{ start_ms, end_ms, text, speaker? }], warnings [{ code, message, seq, segment_id }], limits }. The transcript must be in the track's language and submitted or approved (the transcribe task submitted or approved, or the version delivered). Segments keep their times; one that breaks the limits of POST .../check (characters per line, lines per cue, longest duration) is split at sentence ends, then commas, then spaces, its time shared by text length; short pieces are lengthened, cues never overlap, gaps under min_gap_ms are closed, empty text is dropped, speaker labels go to speaker. Warnings: EMPTY_SEGMENT_SKIPPED, LINE_TOO_LONG, TOO_MANY_LINES, TOO_LONG, TOO_SHORT, TRACK_HAS_CUES. 404 NO_TRANSCRIPT_AVAILABLE with details.reason no_transcript, not_submitted or other_language; 404 NOT_FOUND for a track the linguist cannot read | Linguist | 1 |
 | POST | `/work/subtitle-tracks/{trackId}/auto-segment` | Create cues from a transcript | Linguist | 2 |
 | POST | `/work/subtitle-tracks/{trackId}/check` | Run quality checks: length, speed, overlaps, spelling (limits from settings quality.checks.*, the same the reviewer sees; answered in limits. warnings [{ code, message, seq, cue_id, limit, value }] never block; errors are the problems whose rule quality.checks.block_submit lists (none by default), as submit splits them; block_submit lists those rules; passed means no errors. Saving cues never refuses a check problem, only corrupt data: an unknown cue id, end before start, a bad seq) | Linguist | 1 |
 | POST | `/work/subtitle-tracks/{trackId}/import` | Import an SRT or VTT file | Linguist | 2 |

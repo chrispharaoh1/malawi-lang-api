@@ -32,7 +32,7 @@ export type AdminListExchangeRatesItem = {
   rate: string;
   /** format: date-time */
   effective_from: string;
-  set_by: null | {
+  set_by: {
     /** format: uuid */
     id: string;
     full_name: string;
@@ -165,7 +165,7 @@ export type AdminListInvoicesItem = {
     title: string;
   };
   quote_id: null | string;
-  /** values seen: issued, overdue, paid, partially_paid */
+  /** values seen: issued, paid */
   status: string;
   /** values seen: MWK */
   currency: string;
@@ -182,7 +182,8 @@ export type AdminListInvoicesItem = {
   /** format: decimal */
   balance: string;
   promo_code: null;
-  issued_at: null | string;
+  /** format: date-time */
+  issued_at: string;
   due_at: null | string;
   paid_at: null | string;
   /** format: date-time */
@@ -203,23 +204,7 @@ export type AdminListInvoicesItem = {
     /** format: decimal */
     line_total: string;
   }[];
-  payments: Array<{
-    /** format: uuid */
-    id: string;
-    reference: string;
-    /** values seen: airtel_money, cash */
-    method: string;
-    /** format: decimal */
-    amount: string;
-    /** values seen: MWK */
-    currency: string;
-    /** values seen: confirmed, failed, pending */
-    status: string;
-    /** format: date-time */
-    initiated_at: string;
-    confirmed_at: null | string;
-    failure_reason: null | string;
-  }>;
+  payments: unknown[];
   client: {
     /** format: uuid */
     id: string;

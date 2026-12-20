@@ -1,5 +1,6 @@
 import { formatMoney } from '../../common/money.js';
 import type { Language } from '../../middleware/language.js';
+import { standardDueAt } from '../../services/request-due.js';
 import { statusLabel, statusProgress } from '../projects/status-display.js';
 import type { RequestRow } from './service-requests.repository.js';
 
@@ -49,6 +50,11 @@ export function toRequestResponse(
     line_total: formatMoney(row.line_total),
     currency: row.currency,
     due_at: row.due_at?.toISOString() ?? null,
+    /** created_at + the turnaround: the due date without the client's requested deadline. */
+    standard_due_at:
+      standardDueAt(row.created_at, row.turnaround_options?.hours)?.toISOString() ?? null,
+    /** The requested deadline is earlier than standard_due_at (the price is unchanged). */
+    deadline_shorter_than_turnaround: row.deadline_shorter_than_turnaround,
     client_notes: row.client_notes,
     estimated_by_system: row.estimated_by_system,
     created_at: row.created_at.toISOString(),

@@ -11,8 +11,8 @@ export type AdminGetDashboardResponse = {
   /** values seen: all, own */
   scope: string;
   projects_by_status: {
-    quote_sent: number;
-    submitted: number;
+    quote_sent?: number;
+    submitted?: number;
     draft?: number;
     cancelled?: number;
     queued?: number;
@@ -20,12 +20,12 @@ export type AdminGetDashboardResponse = {
     on_hold?: number;
     completed?: number;
     in_progress?: number;
-    delivered?: number;
     awaiting_payment?: number;
+    delivered?: number;
   };
   requests_by_status: {
-    quote_sent: number;
-    submitted: number;
+    quote_sent?: number;
+    submitted?: number;
     cancelled?: number;
     revision_requested?: number;
     queued?: number;
@@ -33,8 +33,8 @@ export type AdminGetDashboardResponse = {
     on_hold?: number;
     completed?: number;
     in_progress?: number;
-    delivered?: number;
     awaiting_payment?: number;
+    delivered?: number;
   };
   submissions: {
     today: number;
@@ -119,7 +119,7 @@ export type AdminListDashboardAlertsResponse = {
       /** format: uuid */
       id: string;
       reference: string;
-      /** values seen: awaiting_payment, queued, quote_sent, revision_requested, submitted */
+      /** values seen: awaiting_payment, in_progress, queued, quote_sent, submitted */
       status: string;
       /** values seen: normal */
       priority: string;
@@ -205,14 +205,14 @@ export type AdminListDashboardAlertsResponse = {
  * @remarks Inferred from recorded responses (fields seen in tests).
  */
 export type AdminGetDashboardWorkloadResponse = {
-  officers: {
-    officer: {
+  officers: Array<{
+    officer: null | {
       /** format: uuid */
       id: string;
       full_name: string;
     };
     open_requests: number;
-  }[];
+  }>;
   assignees: {
     assignee: {
       /** format: uuid */
@@ -379,7 +379,7 @@ export type AdminListProjectsItem = {
   title: string;
   description: null;
   purpose: null;
-  /** values seen: draft, submitted */
+  /** values seen: awaiting_payment, draft, submitted */
   status: string;
   /** values seen: manual, web */
   source: string;
@@ -506,7 +506,7 @@ export type AdminGetProjectResponse = {
   title: string;
   description: null;
   purpose: null;
-  /** values seen: draft, submitted */
+  /** values seen: awaiting_payment, draft, submitted */
   status: string;
   /** values seen: manual, web */
   source: string;
@@ -541,11 +541,18 @@ export type AdminGetProjectResponse = {
   created_at: string;
   /** format: date-time */
   updated_at: string;
-  requests: Array<{
+  officers: {
+    /** format: uuid */
+    user_id: string;
+    full_name: string;
+    /** format: date-time */
+    assigned_at: string;
+  }[];
+  requests: {
     /** format: uuid */
     id: string;
     reference: string;
-    /** values seen: submitted */
+    /** values seen: awaiting_payment, submitted */
     status: string;
     /** values seen: normal */
     priority: string;
@@ -566,14 +573,18 @@ export type AdminGetProjectResponse = {
     /** values seen: MWK */
     currency: string;
     estimated_by_system: boolean;
-    due_at: null;
+    /** format: date-time */
+    due_at: string;
     is_overdue: boolean;
+    /** format: date-time */
+    standard_due_at: string;
+    deadline_shorter_than_turnaround: boolean;
     project: {
       /** format: uuid */
       id: string;
       reference: string;
       title: string;
-      /** values seen: submitted */
+      /** values seen: awaiting_payment, submitted */
       status: string;
     };
     client: {
@@ -589,17 +600,13 @@ export type AdminGetProjectResponse = {
       id: string;
       name: string;
     };
-    assigned_officer: null | {
-      /** format: uuid */
-      id: string;
-      full_name: string;
-    };
+    assigned_officer: null;
     tags: unknown[];
     /** format: date-time */
     created_at: string;
     /** format: date-time */
     updated_at: string;
-  }>;
+  }[];
   files: {
     /** format: uuid */
     id: string;
@@ -620,25 +627,58 @@ export type AdminGetProjectResponse = {
     created_at: string;
     deleted_at: null;
   }[];
-  quotes: unknown[];
-  invoices: unknown[];
+  quotes: {
+    /** format: uuid */
+    id: string;
+    reference: string;
+    version: number;
+    /** values seen: accepted */
+    status: string;
+    /** values seen: MWK */
+    currency: string;
+    /** format: decimal */
+    total: string;
+    /** format: date */
+    valid_until: string;
+    /** format: date-time */
+    sent_at: string;
+  }[];
+  invoices: {
+    /** format: uuid */
+    id: string;
+    reference: string;
+    /** values seen: issued */
+    status: string;
+    /** values seen: MWK */
+    currency: string;
+    /** format: decimal */
+    total: string;
+    /** format: decimal */
+    amount_paid: string;
+    /** format: decimal */
+    balance_due: string;
+    /** format: date-time */
+    issued_at: string;
+    /** format: date */
+    due_at: string;
+  }[];
   payments: unknown[];
-  conversation_id: null;
-  history: {
+  conversation_id: null | string;
+  history: Array<{
     id: number;
-    /** values seen: draft */
+    /** values seen: draft, quote_sent, submitted, under_review */
     from_status: string;
-    /** values seen: submitted */
+    /** values seen: awaiting_payment, quote_sent, submitted, under_review */
     to_status: string;
-    reason: null;
+    reason: null | string;
     /** format: date-time */
     changed_at: string;
-    changed_by: {
+    changed_by: null | {
       /** format: uuid */
       id: string;
       full_name: string;
     };
-  }[];
+  }>;
   notes_count: number;
 };
 
@@ -736,6 +776,61 @@ export type AdminCreateProjectFileResponse = {
     /** format: uri */
     url: string;
   }[];
+};
+
+/**
+ * Response of GET /api/v1/admin/projects/{projectId}/officers.
+ * @remarks Inferred from recorded responses (fields seen in tests).
+ */
+export type AdminListProjectOfficersResponse = {
+  results: {
+    /** format: uuid */
+    user_id: string;
+    full_name: string;
+    /** format: email */
+    email: string;
+    /** values seen: active */
+    status: string;
+    /** format: date-time */
+    assigned_at: string;
+    assigned_by: {
+      /** format: uuid */
+      id: string;
+      full_name: string;
+    };
+  }[];
+};
+
+/**
+ * Request body of POST /api/v1/admin/projects/{projectId}/officers.
+ */
+export type AdminCreateProjectOfficerRequest = {
+  /** format: uuid */
+  user_id: string;
+};
+
+/**
+ * Response of POST /api/v1/admin/projects/{projectId}/officers.
+ * @remarks Inferred from recorded responses (fields seen in tests).
+ */
+export type AdminCreateProjectOfficerResponse = {
+  created: boolean;
+  officer: {
+    /** format: uuid */
+    user_id: string;
+    full_name: string;
+    /** format: email */
+    email: string;
+    /** values seen: active */
+    status: string;
+    /** format: date-time */
+    assigned_at: string;
+    assigned_by: {
+      /** format: uuid */
+      id: string;
+      full_name: string;
+    };
+  };
 };
 
 /**
@@ -871,8 +966,12 @@ export type AdminCreateProjectServiceRequestResponse = {
   /** values seen: MWK */
   currency: string;
   estimated_by_system: boolean;
-  due_at: null;
+  /** format: date-time */
+  due_at: string;
   is_overdue: boolean;
+  /** format: date-time */
+  standard_due_at: string;
+  deadline_shorter_than_turnaround: boolean;
   project: {
     /** format: uuid */
     id: string;
@@ -1414,7 +1513,7 @@ export type AdminListRequestsItem = {
   /** format: uuid */
   id: string;
   reference: string;
-  /** values seen: awaiting_payment, delivered, queued, quote_sent, submitted */
+  /** values seen: awaiting_payment, delivered, in_progress, queued, quote_sent, submitted */
   status: string;
   /** values seen: normal, urgent */
   priority: string;
@@ -1426,7 +1525,7 @@ export type AdminListRequestsItem = {
   source_language: null | string;
   target_language: null | string;
   quantity: string;
-  /** values seen: audio_minute, word */
+  /** values seen: audio_minute, video_minute, word */
   unit: string;
   /** format: decimal */
   unit_price: string;
@@ -1437,12 +1536,14 @@ export type AdminListRequestsItem = {
   estimated_by_system: boolean;
   due_at: null | string;
   is_overdue: boolean;
+  standard_due_at: null | string;
+  deadline_shorter_than_turnaround: boolean;
   project: {
     /** format: uuid */
     id: string;
     reference: string;
     title: string;
-    /** values seen: completed, draft, in_progress, queued, quote_sent, submitted */
+    /** values seen: awaiting_payment, completed, draft, in_progress, queued, quote_sent, submitted */
     status: string;
   };
   client: {
@@ -1493,7 +1594,7 @@ export type AdminGetRequestResponse = {
   /** format: uuid */
   id: string;
   reference: string;
-  /** values seen: completed, delivered, in_progress, submitted */
+  /** values seen: awaiting_payment, completed, delivered, in_progress, submitted */
   status: string;
   /** values seen: normal */
   priority: string;
@@ -1514,8 +1615,10 @@ export type AdminGetRequestResponse = {
   /** values seen: MWK */
   currency: string;
   estimated_by_system: boolean;
-  due_at: null;
+  due_at: null | string;
   is_overdue: boolean;
+  standard_due_at: null | string;
+  deadline_shorter_than_turnaround: boolean;
   project: {
     /** format: uuid */
     id: string;
@@ -1523,7 +1626,7 @@ export type AdminGetRequestResponse = {
     title: string;
     description: null;
     purpose: null;
-    /** values seen: completed, delivered, in_progress, submitted */
+    /** values seen: awaiting_payment, completed, delivered, in_progress, submitted */
     status: string;
     deadline_at: null;
     is_confidential: boolean;
@@ -1534,7 +1637,11 @@ export type AdminGetRequestResponse = {
     currency: string;
     /** format: decimal */
     total_amount: string;
-    assigned_officer: null;
+    assigned_officer: null | {
+      /** format: uuid */
+      id: string;
+      full_name: string;
+    };
   };
   client: {
     /** format: uuid */
@@ -1584,6 +1691,7 @@ export type AdminGetRequestResponse = {
   turnaround: null | {
     code: string;
     name: string;
+    hours: number;
   };
   client_notes: null;
   tasks: Array<{
@@ -1602,8 +1710,23 @@ export type AdminGetRequestResponse = {
       full_name: string;
     };
   }>;
-  quotes: unknown[];
-  invoices: {
+  quotes: {
+    /** format: uuid */
+    id: string;
+    reference: string;
+    version: number;
+    /** values seen: accepted */
+    status: string;
+    /** values seen: MWK */
+    currency: string;
+    /** format: decimal */
+    total: string;
+    /** format: date */
+    valid_until: string;
+    /** format: date-time */
+    sent_at: string;
+  }[];
+  invoices: Array<{
     /** format: uuid */
     id: string;
     reference: string;
@@ -1619,23 +1742,23 @@ export type AdminGetRequestResponse = {
     balance_due: string;
     /** format: date-time */
     issued_at: string;
-    due_at: null;
-  }[];
-  history: {
+    due_at: null | string;
+  }>;
+  history: Array<{
     id: number;
-    /** values seen: delivered, in_progress, quality_review, queued, revision_requested */
+    /** values seen: delivered, in_progress, quality_review, queued, quote_sent, revision_requested, submitted, under_review */
     from_status: string;
-    /** values seen: completed, delivered, in_progress, quality_review, revision_requested */
+    /** values seen: awaiting_payment, completed, delivered, in_progress, quality_review, quote_sent, revision_requested, under_review */
     to_status: string;
     reason: string;
     /** format: date-time */
     changed_at: string;
-    changed_by: {
+    changed_by: null | {
       /** format: uuid */
       id: string;
       full_name: string;
     };
-  }[];
+  }>;
   notes_count: number;
   transcripts: unknown[];
   subtitle_tracks: {
@@ -1672,7 +1795,7 @@ export type AdminGetRequestResponse = {
     payment_terms_days: number;
     payment_checked: boolean;
     payment_required: boolean;
-    unpaid_invoices: {
+    unpaid_invoices: Array<{
       /** format: uuid */
       id: string;
       reference: string;
@@ -1688,8 +1811,8 @@ export type AdminGetRequestResponse = {
       balance_due: string;
       /** format: date-time */
       issued_at: string;
-      due_at: null;
-    }[];
+      due_at: null | string;
+    }>;
   };
 };
 
@@ -1733,8 +1856,12 @@ export type AdminUpdateRequestResponse = {
   /** values seen: MWK */
   currency: string;
   estimated_by_system: boolean;
-  due_at: null | string;
+  /** format: date-time */
+  due_at: string;
   is_overdue: boolean;
+  /** format: date-time */
+  standard_due_at: string;
+  deadline_shorter_than_turnaround: boolean;
   project: {
     /** format: uuid */
     id: string;
@@ -1801,8 +1928,12 @@ export type AdminAssignRequestResponse = {
   /** values seen: MWK */
   currency: string;
   estimated_by_system: boolean;
-  due_at: null;
+  /** format: date-time */
+  due_at: string;
   is_overdue: boolean;
+  /** format: date-time */
+  standard_due_at: string;
+  deadline_shorter_than_turnaround: boolean;
   project: {
     /** format: uuid */
     id: string;
@@ -1873,8 +2004,12 @@ export type AdminCancelRequestResponse = {
   /** values seen: MWK */
   currency: string;
   estimated_by_system: boolean;
-  due_at: null;
+  /** format: date-time */
+  due_at: string;
   is_overdue: boolean;
+  /** format: date-time */
+  standard_due_at: string;
+  deadline_shorter_than_turnaround: boolean;
   project: {
     /** format: uuid */
     id: string;
@@ -2241,8 +2376,12 @@ export type AdminHoldRequestResponse = {
   /** values seen: MWK */
   currency: string;
   estimated_by_system: boolean;
-  due_at: null;
+  /** format: date-time */
+  due_at: string;
   is_overdue: boolean;
+  /** format: date-time */
+  standard_due_at: string;
+  deadline_shorter_than_turnaround: boolean;
   project: {
     /** format: uuid */
     id: string;
@@ -2406,8 +2545,12 @@ export type AdminStatusRequestResponse = {
   /** values seen: MWK */
   currency: string;
   estimated_by_system: boolean;
-  due_at: null;
+  /** format: date-time */
+  due_at: string;
   is_overdue: boolean;
+  /** format: date-time */
+  standard_due_at: string;
+  deadline_shorter_than_turnaround: boolean;
   project: {
     /** format: uuid */
     id: string;

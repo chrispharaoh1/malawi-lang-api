@@ -2,7 +2,7 @@ import type { Prisma } from '@prisma/client';
 import { AppError, ConflictError, NotFoundError } from '../../common/errors.js';
 import { todayIso } from '../../common/dates.js';
 import { formatMoney } from '../../common/money.js';
-import { buildPage, orderByArgs, pageArgs } from '../../common/pagination.js';
+import { buildPage, pageArgs } from '../../common/pagination.js';
 import type { AuthUser } from '../../common/types.js';
 import { usesTranscriptEditor } from '../../config/transcripts.js';
 import { auditService, type AuditContext } from '../../services/audit.service.js';
@@ -34,6 +34,7 @@ import {
   OPEN_WORK_STATUSES,
   type ListWorkTasksQuery,
   type PatchProfileBody,
+  type WorkTaskSort,
 } from './work.schema.js';
 import {
   ownTasksWhere,
@@ -220,6 +221,30 @@ export const hasTranscript = (row: {
 /** The automatic transcript checks run when a transcribe task is submitted. */
 const usesTranscript = (row: WorkTaskRow) => row.task_type === 'transcribe' && hasTranscript(row);
 
+/**
+ * ORDER BY of the task list: newest assigned first by default; tasks without a deadline (or
+ * never assigned) last; id breaks ties so pages never repeat or skip a task.
+ */
+function workTaskOrder(sort: WorkTaskSort): Prisma.tasksOrderByWithRelationInput[] {
+  switch (sort) {
+    case 'assigned_at_desc':
+      return [{ assigned_at: { sort: 'desc', nulls: 'last' } }, { id: 'desc' }];
+    case 'due_at_asc':
+    case 'due_at':
+      return [
+        { due_at: { sort: 'asc', nulls: 'last' } },
+        { assigned_at: { sort: 'desc', nulls: 'last' } },
+        { id: 'desc' },
+      ];
+    case '-due_at':
+      return [{ due_at: { sort: 'desc', nulls: 'last' } }, { id: 'asc' }];
+    case 'created_at':
+      return [{ created_at: 'asc' }, { id: 'asc' }];
+    case '-created_at':
+      return [{ created_at: 'desc' }, { id: 'asc' }];
+  }
+}
+
 export const workService = {
   async dashboard(user: AuthUser) {
     const own = ownTasksWhere(user.id);
@@ -284,13 +309,7 @@ export const workService = {
           : []),
       ],
     };
-    // Tasks without a deadline last.
-    const orderBy = orderByArgs<Prisma.tasksOrderByWithRelationInput>(query.sort).map(
-      (o): Prisma.tasksOrderByWithRelationInput =>
-        o.due_at === 'asc' || o.due_at === 'desc'
-          ? { due_at: { sort: o.due_at, nulls: 'last' } }
-          : o,
-    );
+    const orderBy = workTaskOrder(query.sort);
     const { rows, count } = await repo.list({ where, orderBy, ...pageArgs(query) });
     return buildPage(await withBlocks(rows, language), count, query, url);
   },

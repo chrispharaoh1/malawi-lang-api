@@ -46,7 +46,7 @@ Example (recorded):
 ```json
 {
   "full_name": "Takondwa Mbewe",
-  "email": "translator.demo@example.com",
+  "email": "orgclient.demo@example.com",
   "password": "S3cure-example-passw0rd",
   "terms_version": "2026-01",
   "accept_terms": true,
@@ -94,10 +94,10 @@ Example (recorded, ids fake, personal data replaced):
   "access_token": "eyJhbGciOi…(shortened)",
   "expires_in": 900,
   "refresh_token": "eyJhbGciOi…(shortened)",
-  "refresh_token_expires_at": "2027-01-18T14:17:14.032Z",
+  "refresh_token_expires_at": "2027-01-19T10:04:05.366Z",
   "user": {
     "id": "00000000-0000-4000-8000-000000000001",
-    "email": "translator.demo@example.com",
+    "email": "orgclient.demo@example.com",
     "phone": "+26599*****67",
     "full_name": "Takondwa Mbewe",
     "display_name": null,
@@ -110,8 +110,8 @@ Example (recorded, ids fake, personal data replaced):
     "two_factor_enabled": false,
     "marketing_opt_in": false,
     "avatar_file_id": null,
-    "last_login_at": "2026-12-19T14:17:14.036Z",
-    "created_at": "2026-12-19T14:17:14.038Z"
+    "last_login_at": "2026-12-20T10:04:05.369Z",
+    "created_at": "2026-12-20T10:04:05.374Z"
   }
 }
 ```
@@ -166,7 +166,7 @@ Example (recorded):
 
 ```json
 {
-  "email": "client.demo@example.com",
+  "email": "orgclient.demo@example.com",
   "password": "S3cure-example-passw0rd"
 }
 ```
@@ -210,10 +210,10 @@ Example (recorded, ids fake, personal data replaced):
   "access_token": "eyJhbGciOi…(shortened)",
   "expires_in": 900,
   "refresh_token": "eyJhbGciOi…(shortened)",
-  "refresh_token_expires_at": "2027-01-18T14:17:14.165Z",
+  "refresh_token_expires_at": "2027-01-19T10:04:05.563Z",
   "user": {
     "id": "00000000-0000-4000-8000-000000000001",
-    "email": "translator.demo@example.com",
+    "email": "orgclient.demo@example.com",
     "phone": "+26599*****67",
     "full_name": "Takondwa Mbewe",
     "display_name": null,
@@ -226,8 +226,8 @@ Example (recorded, ids fake, personal data replaced):
     "two_factor_enabled": false,
     "marketing_opt_in": false,
     "avatar_file_id": null,
-    "last_login_at": "2026-12-19T14:17:14.036Z",
-    "created_at": "2026-12-19T14:17:14.038Z"
+    "last_login_at": "2026-12-20T10:04:05.369Z",
+    "created_at": "2026-12-20T10:04:05.374Z"
   }
 }
 ```
@@ -329,10 +329,10 @@ Example (recorded, ids fake, personal data replaced):
   "access_token": "eyJhbGciOi…(shortened)",
   "expires_in": 900,
   "refresh_token": "eyJhbGciOi…(shortened)",
-  "refresh_token_expires_at": "2027-01-18T14:17:18.533Z",
+  "refresh_token_expires_at": "2027-01-19T10:04:11.328Z",
   "user": {
     "id": "00000000-0000-4000-8000-000000000001",
-    "email": "client.demo@example.com",
+    "email": "admin.demo@example.com",
     "phone": null,
     "full_name": "Chikondi Banda",
     "display_name": null,
@@ -345,8 +345,8 @@ Example (recorded, ids fake, personal data replaced):
     "two_factor_enabled": false,
     "marketing_opt_in": false,
     "avatar_file_id": null,
-    "last_login_at": "2026-12-19T14:17:18.535Z",
-    "created_at": "2026-12-19T14:17:18.537Z"
+    "last_login_at": "2026-12-20T10:04:11.333Z",
+    "created_at": "2026-12-20T10:04:11.338Z"
   }
 }
 ```
@@ -450,7 +450,7 @@ Example (recorded, ids fake, personal data replaced):
   "access_token": "eyJhbGciOi…(shortened)",
   "expires_in": 900,
   "refresh_token": "eyJhbGciOi…(shortened)",
-  "refresh_token_expires_at": "2027-01-18T14:17:16.592Z",
+  "refresh_token_expires_at": "2027-01-19T10:04:08.812Z",
   "user": {
     "id": "00000000-0000-4000-8000-000000000001",
     "email": "officer.demo@example.com",
@@ -466,8 +466,8 @@ Example (recorded, ids fake, personal data replaced):
     "two_factor_enabled": false,
     "marketing_opt_in": false,
     "avatar_file_id": null,
-    "last_login_at": "2026-12-19T14:17:16.565Z",
-    "created_at": "2026-12-19T14:17:16.567Z"
+    "last_login_at": "2026-12-20T10:04:08.771Z",
+    "created_at": "2026-12-20T10:04:08.776Z"
   }
 }
 ```
@@ -681,7 +681,7 @@ Example (recorded):
 
 ```json
 {
-  "email": "orgclient.demo@example.com"
+  "email": "admin.demo@example.com"
 }
 ```
 
@@ -769,7 +769,7 @@ Example (recorded):
 
 ```json
 {
-  "email": "client.demo@example.com"
+  "email": "orgclient.demo@example.com"
 }
 ```
 
@@ -905,8 +905,7 @@ Example (recorded):
 ```json
 {
   "token": "eyJhbGciOi…(shortened)",
-  "password": "S3cure-example-passw0rd",
-  "full_name": "Limbani Gondwe"
+  "password": "S3cure-example-passw0rd"
 }
 ```
 
@@ -949,14 +948,14 @@ Example (recorded, ids fake, personal data replaced):
   "access_token": "eyJhbGciOi…(shortened)",
   "expires_in": 900,
   "refresh_token": "eyJhbGciOi…(shortened)",
-  "refresh_token_expires_at": "2027-01-18T14:17:18.155Z",
+  "refresh_token_expires_at": "2027-01-19T10:06:52.718Z",
   "user": {
     "id": "00000000-0000-4000-8000-000000000001",
-    "email": "client.demo@example.com",
+    "email": "translator.demo@example.com",
     "phone": null,
     "full_name": "Limbani Gondwe",
     "display_name": null,
-    "user_type": "staff",
+    "user_type": "linguist",
     "status": "active",
     "language": "en",
     "timezone": "Africa/Blantyre",
@@ -965,8 +964,8 @@ Example (recorded, ids fake, personal data replaced):
     "two_factor_enabled": false,
     "marketing_opt_in": false,
     "avatar_file_id": null,
-    "last_login_at": "2026-12-19T14:17:18.253Z",
-    "created_at": "2026-12-19T14:17:18.054Z"
+    "last_login_at": "2026-12-20T10:06:52.838Z",
+    "created_at": "2026-12-20T10:06:52.620Z"
   }
 }
 ```

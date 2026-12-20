@@ -1,6 +1,6 @@
 # Phase 1 backend status
 
-As of 2026-12-19 (Prompt B7, file scanning and non-blocking checks; Prompt B5, quality review backend; before that Prompt B4, task assignment and
+As of 2026-12-20 (Prompt B8, due dates, officer access to assigned projects, task order and transcript import; Prompt B7, file scanning and non-blocking checks; Prompt B5, quality review backend; before that Prompt B4, task assignment and
 workflow fixes, Prompt B1, backend changes requested by the frontend, and Prompt 16, webhooks,
 hardening and Phase 1 close-out).
 
@@ -199,6 +199,35 @@ expired with expires_at; a PayPal provider (USD only, off until configured in se
 - *API reference recording.* CMS lists, voice artists and price modifiers were recorded only
   before their tests created rows, so a fresh test database recorded empty lists; the tests now
   list them again after creating content.
+
+### Prompt B8: due dates, officer access, task order, transcript import
+
+Migration `prisma/migrations/2026-12-20_request_due_dates_and_project_officers.sql`
+(idempotent; mirrored in docs/schema.sql).
+
+- *Due dates.* Every request-creating path (client wizard, admin add request) sets due_at: the
+  project's deadline_at when given, else created_at + the turnaround's hours. New column
+  service_requests.deadline_shorter_than_turnaround; client and admin responses also give
+  standard_due_at (created_at + turnaround hours, computed on read). Prices do not change. A new
+  project deadline (client PATCH on a draft, admin PATCH) becomes the due_at of its open
+  requests. The migration fills due_at where null and sets the flag. Before: due_at stayed null
+  on create.
+- *Officer access.* New permission projects:view_all (super_admin, admin, moderator) and table
+  project_officers (many officers per project). Staff without it see a project only while they
+  are one of its officers or a task in it is assigned to them; everything about a project follows
+  (src/services/admin-scope.ts), hidden records answer 404, staff alerts about a project go only
+  to staff who reach it. New endpoints GET/POST /admin/projects/{id}/officers, DELETE
+  /admin/projects/{id}/officers/{userId}, GET /admin/officers/available (requests:assign and
+  projects:view_all). The migration copies existing projects.assigned_officer_id and
+  service_requests.assigned_officer_id into project_officers. Before: the officer role had
+  scope all and saw every project.
+- *Task order.* GET /work/tasks: newest assigned first (assigned_at desc, then id);
+  sort=due_at_asc for the deadline order. Before: due_at ascending.
+- *Transcript import.* GET /work/subtitle-tracks/{id}/transcript-import proposes cues from the
+  submitted transcript of the track's own request (src/modules/work/transcript-import.ts), saves
+  nothing; 404 NO_TRANSCRIPT_AVAILABLE with a reason. Linguists only (as every /work route).
+- *Demo.* officer.demo is an officer of client.demo's demo projects only; a Chichewa subtitle
+  order to try the import (docs/DEMO_ACCOUNTS.md).
 
 ## Deferred work: TODO(phase-N) markers by module
 

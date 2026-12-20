@@ -190,6 +190,58 @@ describe('demo seed', () => {
     });
   });
 
+  it("assigns officer.demo to the individual client's demo projects only (Prompt B8)", async () => {
+    const [officer, client, orgClient] = await Promise.all(
+      ['officer', 'client', 'orgclient'].map((k) =>
+        prisma.users.findUniqueOrThrow({ where: { email: `${k}.demo@example.com` } }),
+      ),
+    );
+    const officerOf = (clientId: string) =>
+      prisma.projects.count({
+        where: {
+          client_user_id: clientId,
+          title: { startsWith: '[DEMO]' },
+          project_officers: { some: { user_id: officer.id } },
+        },
+      });
+    expect(await officerOf(client.id)).toBeGreaterThan(0);
+    expect(await officerOf(orgClient.id)).toBe(0);
+    // Every demo request has a due date.
+    expect(
+      await prisma.service_requests.count({
+        where: { due_at: null, projects: { title: { startsWith: '[DEMO]' } } },
+      }),
+    ).toBe(0);
+  });
+
+  it('has a Chichewa subtitle task whose approved transcript can be imported (Prompt B8)', async () => {
+    const task = await prisma.tasks.findFirstOrThrow({
+      where: {
+        task_type: 'subtitle_timing',
+        service_requests: { projects: { title: { startsWith: '[DEMO] Subtitles: import' } } },
+      },
+      select: {
+        status: true,
+        users: { select: { email: true } },
+        service_requests: {
+          select: {
+            target_language_id: true,
+            subtitle_tracks: { select: { id: true } },
+            transcripts: { select: { _count: { select: { transcript_segments: true } } } },
+            tasks: { where: { task_type: 'transcribe' }, select: { status: true } },
+          },
+        },
+      },
+    });
+    expect(task.status).toBe('in_progress');
+    expect(task.users?.email).toBe('translator.demo@example.com');
+    const request = task.service_requests;
+    expect(request.target_language_id).toBeNull();
+    expect(request.subtitle_tracks).toEqual([]);
+    expect(request.tasks).toEqual([{ status: 'approved' }]);
+    expect(request.transcripts[0]._count.transcript_segments).toBe(7);
+  });
+
   it('makes the same clip on every run', () => {
     const a = speechLikeSamples([[0, 1000]], 7);
     const b = speechLikeSamples([[0, 1000]], 7);

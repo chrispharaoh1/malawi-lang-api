@@ -1077,6 +1077,7 @@ model projects {
   files                                     files[]
   invoices                                  invoices[]
   portfolio_items                           portfolio_items[]
+  project_officers                          project_officers[]
   users_projects_assigned_officer_idTousers users?                @relation("projects_assigned_officer_idTousers", fields: [assigned_officer_id], references: [id], onUpdate: NoAction, map: "fk_projects_assigned_officer_id")
   users_projects_client_user_idTousers      users                 @relation("projects_client_user_idTousers", fields: [client_user_id], references: [id], onUpdate: NoAction, map: "fk_projects_client_user_id")
   organisations                             organisations?        @relation(fields: [organisation_id], references: [id], onUpdate: NoAction, map: "fk_projects_organisation_id")
@@ -1092,6 +1093,19 @@ model projects {
   @@index([status], map: "ix_projects_status")
   @@index([status, deadline_at], map: "ix_projects_status_deadline_at")
   @@index([title(ops: raw("gin_trgm_ops"))], map: "ix_projects_title_trgm", type: Gin)
+}
+
+model project_officers {
+  project_id                                String    @db.Uuid
+  user_id                                   String    @db.Uuid
+  assigned_by                               String?   @db.Uuid
+  assigned_at                               DateTime  @default(now()) @db.Timestamptz(6)
+  users_project_officers_assigned_byTousers users?    @relation("project_officers_assigned_byTousers", fields: [assigned_by], references: [id], onUpdate: NoAction, map: "fk_project_officers_assigned_by")
+  projects                                  projects  @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_project_officers_project_id")
+  users_project_officers_user_idTousers     users     @relation("project_officers_user_idTousers", fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_project_officers_user_id")
+
+  @@id([project_id, user_id])
+  @@index([user_id], map: "ix_project_officers_user_id")
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
@@ -1372,6 +1386,7 @@ model service_requests {
   estimated_by_system                                      Boolean             @default(true)
   created_at                                               DateTime            @default(now()) @db.Timestamptz(6)
   updated_at                                               DateTime            @default(now()) @db.Timestamptz(6)
+  deadline_shorter_than_turnaround                         Boolean             @default(false)
   ai_jobs                                                  ai_jobs[]
   deliverables                                             deliverables[]
   invoice_items                                            invoice_items[]
@@ -1880,6 +1895,8 @@ model users {
   price_rules                                                 price_rules[]
   projects_projects_assigned_officer_idTousers                projects[]                  @relation("projects_assigned_officer_idTousers")
   projects_projects_client_user_idTousers                     projects[]                  @relation("projects_client_user_idTousers")
+  project_officers_project_officers_assigned_byTousers        project_officers[]          @relation("project_officers_assigned_byTousers")
+  project_officers_project_officers_user_idTousers            project_officers[]          @relation("project_officers_user_idTousers")
   promo_redemptions                                           promo_redemptions[]
   quality_reviews                                             quality_reviews[]
   quotes_quotes_accepted_byTousers                            quotes[]                    @relation("quotes_accepted_byTousers")

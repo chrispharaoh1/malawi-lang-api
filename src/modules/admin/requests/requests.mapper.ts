@@ -1,5 +1,6 @@
 import { formatDate } from '../../../common/dates.js';
 import { formatMoney } from '../../../common/money.js';
+import { standardDueAt } from '../../../services/request-due.js';
 import { formatQuantity, formatUnitPrice } from '../../invoices/invoices.mapper.js';
 import type {
   AdminRequestDetailRow,
@@ -32,6 +33,10 @@ export function toAdminRequest(row: AdminRequestRow, tags: Tag[] = []) {
       row.due_at !== null &&
       row.due_at < new Date() &&
       !['delivered', 'completed', 'cancelled'].includes(row.status),
+    /** created_at + the turnaround: the due date without the client's requested deadline. */
+    standard_due_at: standardDueAt(row.created_at, row.turnaround_options?.hours),
+    /** The client's requested deadline is earlier than standard_due_at (price unchanged). */
+    deadline_shorter_than_turnaround: row.deadline_shorter_than_turnaround,
     project: {
       id: row.projects.id,
       reference: row.projects.reference,

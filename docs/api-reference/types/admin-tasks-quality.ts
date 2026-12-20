@@ -286,7 +286,7 @@ export type AdminGetTaskResponse = {
       /** format: uuid */
       id: string;
       full_name: string;
-      /** values seen: linguist */
+      /** values seen: linguist, staff */
       user_type: string;
     };
   }>;

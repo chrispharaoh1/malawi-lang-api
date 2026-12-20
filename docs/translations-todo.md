@@ -530,3 +530,32 @@ API error and check messages (English; Chichewa to be written by the owner).
 
 The scan_error rows are codes in the API; the frontend shows its own text for them. The demo
 deliverable_ready notifications (`prisma/seed-demo-delivery.ts`) are English demo data.
+
+## Prompt B8: due dates, project officers, transcript import
+
+API messages, the new notification and import warnings (English; Chichewa to be written by
+the owner).
+
+| Key | English | Chichewa |
+|---|---|---|
+| OFFICER_NOT_ELIGIBLE not_staff | Choose a staff member | |
+| OFFICER_NOT_ELIGIBLE not_active | This staff account is not active | |
+| OFFICER_NOT_ELIGIBLE cannot_view_requests | This staff member cannot view requests | |
+| OFFICER_NOT_ELIGIBLE sees_all_projects | This staff member already sees every project | |
+| OFFICER_NOT_ELIGIBLE no_project_access | This staff member is not assigned to the project; ask an administrator to add them | |
+| NO_TRANSCRIPT_AVAILABLE no_transcript (no step) | This order has no transcription step, so there is no transcript to import | |
+| NO_TRANSCRIPT_AVAILABLE no_transcript (not started) | The transcription of this order has not been started, so there is no transcript yet | |
+| NO_TRANSCRIPT_AVAILABLE not_submitted | The transcript has not been submitted yet; import it once the transcription is submitted | |
+| NO_TRANSCRIPT_AVAILABLE other_language | The transcript is in {transcript language}, but these subtitles are in {track language} | |
+| import EMPTY_SEGMENT_SKIPPED | An empty segment was skipped / A segment without duration was skipped | |
+| import LINE_TOO_LONG | Cue {seq} has a word longer than {n} characters | |
+| import TOO_MANY_LINES | Cue {seq} could not be split into {n} lines | |
+| import TOO_LONG | Cue {seq} stays on screen longer than {n} seconds | |
+| import TOO_SHORT | Cue {seq} is shorter than {n} second(s) | |
+| import TRACK_HAS_CUES | The track already has {n} cue(s); saving these cues replaces them | |
+| template project_officer_assigned (subject) | {{project_reference}} assigned to you | |
+| template project_officer_assigned (email) | Hi {{name}}, {{assigned_by}} made you a responsible officer for project {{project_reference}}: {{project_title}}, for {{client_name}}. [Open the project] | |
+| template project_officer_assigned (in-app) | You are now an officer of {{project_reference}} ({{project_title}}). | |
+
+The new demo order "[DEMO] Subtitles: import the transcript (in progress)" reuses the Chichewa
+placeholder transcript of the review demo (already listed above for the owner to replace).

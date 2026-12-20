@@ -8,6 +8,7 @@ import { env } from '../../config/env.js';
 import type { Language } from '../../middleware/language.js';
 import { billingManagerCheck } from '../../services/billing-access.service.js';
 import { hasPermission } from '../../services/permission.service.js';
+import { applyProjectDeadline } from '../../services/request-due.js';
 import { settingsService } from '../../services/settings.service.js';
 import { localizeService } from '../public/service-text.js';
 import { projectAllowedActions, type ProjectAction } from './allowed-actions.js';
@@ -415,6 +416,10 @@ export const projectsService = {
         const rows = await serviceRequestsRepository.listForProject(project.id, tx);
         data.currency = newCurrency;
         data.total_amount = await repriceRequests(tx, rows, newCurrency);
+      }
+      if (body.deadline_at !== undefined) {
+        // The requested deadline is every request's due date (services/request-due.ts).
+        await applyProjectDeadline(tx, project.id, body.deadline_at);
       }
       return projectsRepository.update(project.id, data, tx);
     });

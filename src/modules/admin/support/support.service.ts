@@ -3,7 +3,11 @@ import { AppError, NotFoundError } from '../../../common/errors.js';
 import { buildPage, orderByArgs, pageArgs } from '../../../common/pagination.js';
 import type { AuthUser } from '../../../common/types.js';
 import type { Scope } from '../../../config/permissions.js';
-import { scopedOfficerId, staffProjectWhere } from '../../../services/admin-scope.js';
+import {
+  projectAccessUserId,
+  scopedOfficerId,
+  staffProjectWhere,
+} from '../../../services/admin-scope.js';
 import { auditService, type AuditContext } from '../../../services/audit.service.js';
 import { invitationService } from '../../../services/invitation.service.js';
 import { scopeWhere } from '../../../services/permission.service.js';
@@ -16,6 +20,7 @@ import {
   toMessageResponse,
 } from '../../messaging/messaging.service.js';
 import { clientsRepository } from '../clients/clients.repository.js';
+import { projectOfficersRepository } from '../project-officers/project-officers.repository.js';
 import { adminProjectsRepository } from '../projects/projects.repository.js';
 import {
   adminSupportRepository as repo,
@@ -58,22 +63,32 @@ const ticketScope = (user: AuthUser, scope: Scope): Prisma.support_ticketsWhereI
 const enquiryScope = (user: AuthUser, scope: Scope): Prisma.enquiriesWhereInput =>
   scopeWhere(user, scope, { ownerField: 'assigned_to' });
 
+/**
+ * Project conversations follow project access (services/admin-scope.ts: projects:view_all, or
+ * assigned to the project); support conversations follow the support:view scope (own = tickets
+ * assigned to me).
+ */
 function conversationScope(user: AuthUser, scope: Scope): Prisma.conversationsWhereInput {
-  const officerId = scopedOfficerId(user, scope);
+  const ticketOwner = scopedOfficerId(user, scope);
+  const projectsLimited = projectAccessUserId(user) !== null;
   const types: Prisma.conversationsWhereInput = {
     conversation_type: { in: ['project', 'support'] },
   };
-  if (!officerId) return types;
+  if (!ticketOwner && !projectsLimited) return types;
   return {
     AND: [
       types,
       {
         OR: [
-          {
-            conversation_type: 'project',
-            projects: { AND: [{ deleted_at: null }, staffProjectWhere(user, scope)] },
-          },
-          { conversation_type: 'support', support_tickets: { assigned_to: officerId } },
+          projectsLimited
+            ? {
+                conversation_type: 'project',
+                projects: { AND: [{ deleted_at: null }, staffProjectWhere(user, scope)] },
+              }
+            : { conversation_type: 'project' },
+          ticketOwner
+            ? { conversation_type: 'support', support_tickets: { assigned_to: ticketOwner } }
+            : { conversation_type: 'support' },
         ],
       },
     ],
@@ -753,8 +768,11 @@ export const adminSupportService = {
           currency: body.currency ?? 'MWK',
           source: 'web',
           status: 'draft',
-          assigned_officer_id: scopedOfficerId(user, scope),
+          // Staff without projects:view_all become its officer, so they keep seeing it.
+          assigned_officer_id: projectAccessUserId(user),
         });
+        const officerId = projectAccessUserId(user);
+        if (officerId) await projectOfficersRepository.add(tx, project.id, officerId, user.id);
         await repo.insertNote(tx, {
           entityType: 'project',
           entityId: project.id,
@@ -776,6 +794,7 @@ export const adminSupportService = {
             status: 'draft',
             source: 'web',
             from_enquiry: enquiryId,
+            officers: projectAccessUserId(user) ? [user.id] : [],
           },
           context,
           tx,
@@ -853,7 +872,13 @@ export const adminSupportService = {
         query.assignee === 'me' ? user.id : query.assignee === 'none' ? null : query.assignee;
       and.push({
         OR: [
-          { conversation_type: 'project', projects: { assigned_officer_id: id } },
+          // A project's officers are in project_officers (Prompt B8).
+          {
+            conversation_type: 'project',
+            projects: id
+              ? { project_officers: { some: { user_id: id } } }
+              : { project_officers: { none: {} } },
+          },
           { conversation_type: 'support', support_tickets: { assigned_to: id } },
         ],
       });

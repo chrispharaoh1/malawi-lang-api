@@ -51,6 +51,8 @@ export const PERMISSIONS = [
   'support:reply',
   'support:assign',
   'files:download',
+  // Prompt B8: every project and what is in it; without it staff see only assigned projects.
+  'projects:view_all',
 ] as const;
 
 export type PermissionCode = (typeof PERMISSIONS)[number];

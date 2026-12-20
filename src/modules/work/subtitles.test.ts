@@ -556,3 +556,157 @@ async function trackBase(trackId: string) {
   const t = await prisma.subtitle_tracks.findUniqueOrThrow({ where: { id: trackId } });
   return t.updated_at.toISOString();
 }
+
+describe('GET /subtitle-tracks/{id}/transcript-import (Prompt B8)', () => {
+  /** A transcript for the order's transcribe task, in `language`, with these segments. */
+  async function transcriptFor(
+    order: { requestId: string },
+    language: string,
+    segments: { start: number; end: number; text: string; speaker?: string }[],
+    status = 'draft',
+  ) {
+    const request = await prisma.service_requests.findUniqueOrThrow({
+      where: { id: order.requestId },
+      select: { file_id: true },
+    });
+    const lang = await prisma.languages.findUniqueOrThrow({ where: { code: language } });
+    const transcript = await prisma.transcripts.create({
+      data: {
+        service_request_id: order.requestId,
+        file_id: request.file_id!,
+        language_id: lang.id,
+        status,
+      },
+    });
+    const speakers = new Map<string, string>();
+    for (const name of new Set(segments.flatMap((s) => (s.speaker ? [s.speaker] : [])))) {
+      const row = await prisma.transcript_speakers.create({
+        data: { transcript_id: transcript.id, label: `Speaker ${speakers.size + 1}`, name },
+      });
+      speakers.set(name, row.id);
+    }
+    await prisma.transcript_segments.createMany({
+      data: segments.map((s, i) => ({
+        transcript_id: transcript.id,
+        seq: i + 1,
+        start_ms: s.start,
+        end_ms: s.end,
+        text: s.text,
+        speaker_id: s.speaker ? speakers.get(s.speaker)! : null,
+      })),
+    });
+    return transcript;
+  }
+
+  /** A subtitling order in Chichewa (no target: the track is in the source language). */
+  async function chichewaEditing(user: SignedInUser = linguist) {
+    const order = await subtitleOrder(client.id, user.id);
+    await prisma.service_requests.update({
+      where: { id: order.requestId },
+      data: { target_language_id: null },
+    });
+    await setTaskStatus(order.timingId, 'in_progress');
+    const s = await openSubtitles(user, order.timingId);
+    return { ...order, trackId: s.track.id };
+  }
+
+  const LONG =
+    'Takulandirani ku pulogalamu ya mmawa uno pa wailesi yathu. ' +
+    'Lero tikambirana za ulimi, mvula ndi misika ya chigawo chapakati. ' +
+    'Mlendo wathu woyamba walima chimanga pafupi ndi Lilongwe kwa zaka makumi awiri.';
+
+  it('proposes cues from the submitted transcript: long segments split, no overlaps, nothing saved', async () => {
+    const order = await chichewaEditing();
+    const transcript = await transcriptFor(order, 'ny', [
+      { start: 0, end: 21_000, text: LONG, speaker: 'Chisomo' },
+      { start: 20_500, end: 23_000, text: 'Zikomo kwambiri.' },
+      { start: 23_000, end: 24_000, text: '  ' },
+    ]);
+    await setTaskStatus(order.transcribeId, 'submitted');
+
+    const res = await workGet(linguist, `/subtitle-tracks/${order.trackId}/transcript-import`);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body).toMatchObject({
+      track_id: order.trackId,
+      source_task_id: order.transcribeId,
+      source_transcript_id: transcript.id,
+      source_version: 1,
+      language: { code: 'ny' },
+    });
+    const cues = res.body.cues as {
+      start_ms: number;
+      end_ms: number;
+      text: string;
+      speaker?: string;
+    }[];
+    expect(res.body.cue_count).toBe(cues.length);
+    expect(cues.length).toBeGreaterThan(3);
+    for (const [i, c] of cues.entries()) {
+      expect(c.end_ms).toBeGreaterThan(c.start_ms);
+      for (const line of c.text.split('\n')) expect(line.length).toBeLessThanOrEqual(42);
+      if (cues[i + 1]) expect(cues[i + 1].start_ms).toBeGreaterThanOrEqual(c.end_ms);
+    }
+    expect(cues[0]).toMatchObject({ start_ms: 0, speaker: 'Chisomo' });
+    expect(cues.at(-1)).toMatchObject({ text: 'Zikomo kwambiri.' });
+    expect(res.body.warnings).toEqual(
+      expect.arrayContaining([expect.objectContaining({ code: 'EMPTY_SEGMENT_SKIPPED' })]),
+    );
+    // Nothing is saved.
+    expect(await prisma.subtitle_cues.count({ where: { track_id: order.trackId } })).toBe(0);
+  });
+
+  it('answers 404 NO_TRANSCRIPT_AVAILABLE with the reason', async () => {
+    const order = await chichewaEditing();
+    const path = `/subtitle-tracks/${order.trackId}/transcript-import`;
+    const none = expectError(await workGet(linguist, path), 404, 'NO_TRANSCRIPT_AVAILABLE');
+    expect(none.details).toMatchObject({ reason: 'no_transcript' });
+
+    await transcriptFor(order, 'ny', [{ start: 0, end: 2000, text: 'Moni.' }]);
+    const draft = expectError(await workGet(linguist, path), 404, 'NO_TRANSCRIPT_AVAILABLE');
+    expect(draft.details).toMatchObject({ reason: 'not_submitted' });
+
+    // Subtitles in English, transcript in Chichewa.
+    const english = await editing();
+    await transcriptFor(english, 'ny', [{ start: 0, end: 2000, text: 'Moni.' }]);
+    await setTaskStatus(english.transcribeId, 'approved');
+    const other = expectError(
+      await workGet(linguist, `/subtitle-tracks/${english.trackId}/transcript-import`),
+      404,
+      'NO_TRANSCRIPT_AVAILABLE',
+    );
+    expect(other.details).toMatchObject({
+      reason: 'other_language',
+      transcript_language: 'ny',
+      track_language: 'en',
+    });
+  });
+
+  it("never uses another request's transcript, and strangers get 404", async () => {
+    const mine = await chichewaEditing();
+    const elsewhere = await subtitleOrder(client.id, linguist.id);
+    await transcriptFor(elsewhere, 'ny', [{ start: 0, end: 2000, text: 'Not this one.' }]);
+    await setTaskStatus(elsewhere.transcribeId, 'approved');
+    expectError(
+      await workGet(linguist, `/subtitle-tracks/${mine.trackId}/transcript-import`),
+      404,
+      'NO_TRANSCRIPT_AVAILABLE',
+    );
+
+    const other = await linguistWith([{ service: 'subtitling', language: 'ny' }]);
+    expectError(
+      await workGet(other, `/subtitle-tracks/${mine.trackId}/transcript-import`),
+      404,
+      'NOT_FOUND',
+    );
+    expectError(
+      await workGet(client, `/subtitle-tracks/${mine.trackId}/transcript-import`),
+      403,
+      'LINGUIST_ONLY',
+    );
+    expectError(
+      await workGet(linguist, '/subtitle-tracks/x/transcript-import'),
+      400,
+      'VALIDATION_ERROR',
+    );
+  });
+});

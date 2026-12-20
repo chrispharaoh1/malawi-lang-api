@@ -338,6 +338,12 @@ export const NOTIFICATION_EVENTS = {
       'request_link',
     ],
   },
+  /** To an officer an admin made responsible for a project (Prompt B8). */
+  project_officer_assigned: {
+    audience: 'staff',
+    title: 'Project assigned to you',
+    variables: ['project_reference', 'project_title', 'client_name', 'assigned_by', 'project_link'],
+  },
 } as const satisfies Record<string, EventDefinition>;
 
 export type EventKey = keyof typeof NOTIFICATION_EVENTS;

@@ -59,7 +59,11 @@ const scanFlag = async (id: string) =>
 
 beforeAll(async () => {
   client = await newClient();
-  const role = await createCustomRole([{ code: 'files:download', scope: 'all' }]);
+  // projects:view_all: staff reach project files only on projects they see (Prompt B8).
+  const role = await createCustomRole([
+    { code: 'files:download', scope: 'all' },
+    { code: 'projects:view_all', scope: 'all' },
+  ]);
   staff = await createUserWithRoles([role.id]);
   noFiles = await createUserWithRoles([
     (await createCustomRole([{ code: 'tasks:view', scope: 'all' }])).id,

@@ -1,6 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { makeQuote } from '../../../../scripts/lib/make-quote.js';
-import { adminGet, staffWith, submittedProject } from '../../../../tests/helpers/admin.js';
+import {
+  adminGet,
+  assignOfficer,
+  staffWith,
+  submittedProject,
+} from '../../../../tests/helpers/admin.js';
 import { expectError } from '../../../../tests/helpers/auth.js';
 import { TEST_TAX_RATE } from '../../../../tests/helpers/billing.js';
 import { newClient, pricedService } from '../../../../tests/helpers/projects.js';
@@ -41,10 +46,9 @@ beforeAll(async () => {
   });
   quoteId = (await makeQuote(prisma, b.projectId, { taxRatePercent: TEST_TAX_RATE, validDays: 2 }))
     .id;
-  await prisma.projects.updateMany({
-    where: { id: { in: [a.projectId, b.projectId] } },
-    data: { assigned_officer_id: officer.id },
-  });
+  // Prompt B8: the officer reaches the projects an admin assigned them to.
+  await assignOfficer(a.projectId, officer.id);
+  await assignOfficer(b.projectId, officer.id);
 });
 afterAll(async () => {
   await prisma.$disconnect();
@@ -125,8 +129,12 @@ describe('GET /admin/dashboard/workload', () => {
     });
     const res = await adminGet(officer, '/dashboard/workload');
     expect(res.status, JSON.stringify(res.body)).toBe(200);
+    // Counted over the officer's projects (Prompt B8): their request, and two without officer.
     expect(res.body).toEqual({
-      officers: [{ officer: { id: officer.id, full_name: expect.any(String) }, open_requests: 1 }],
+      officers: [
+        { officer: null, open_requests: 2 },
+        { officer: { id: officer.id, full_name: expect.any(String) }, open_requests: 1 },
+      ],
       assignees: [{ assignee: { id: officer.id, full_name: expect.any(String) }, open_tasks: 1 }],
     });
   });

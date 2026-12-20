@@ -11,13 +11,13 @@ remove the demo users or seed a fresh database.
 | Role | Email | Notes |
 |------|-------|-------|
 | Super admin | superadmin.demo@example.com | All permissions |
-| Admin | admin.demo@example.com | |
-| Moderator (demo reviewer) | moderator.demo@example.com | quality:view, quality:review and quality:approve without tasks:edit: opens GET /admin/tasks/{id}/work and approves or returns submitted tasks only; returned the demo "changes requested" task |
-| Officer | officer.demo@example.com | Prepared the demo quotes, confirmed the demo payments; assigned officer of the review demo orders; tasks:edit (every task move) |
+| Admin | admin.demo@example.com | Sees every project (projects:view_all); assigns project officers |
+| Moderator (demo reviewer) | moderator.demo@example.com | Sees every project (projects:view_all). quality:view, quality:review and quality:approve without tasks:edit: opens GET /admin/tasks/{id}/work and approves or returns submitted tasks only; returned the demo "changes requested" task |
+| Officer | officer.demo@example.com | Sees only the projects they are assigned to (Prompt B8): a responsible officer (assigned by admin.demo) of every demo project of client.demo, and of none of orgclient.demo's, so the organisation's demo projects are hidden from them (404). Prepared the demo quotes, confirmed the demo payments; tasks:edit (every task move) |
 | Client (organisation) | orgclient.demo@example.com | Owner of "[DEMO] Lilongwe Media Ltd" |
 | Client (individual) | client.demo@example.com | |
 | Linguist (transcriber) | transcriber.demo@example.com | Transcription, Chichewa and English; available |
-| Linguist (translator, subtitler) | translator.demo@example.com | Translation and subtitling, Chichewa and English; available. The demo linguist of the quality review data: one subtitle task in review, one returned with comments |
+| Linguist (translator, subtitler) | translator.demo@example.com | Translation and subtitling, Chichewa and English; available. The demo linguist of the quality review data: one subtitle task in review, one returned with comments, and one in progress to try the transcript import |
 
 Also seeded:
 
@@ -43,6 +43,13 @@ Also seeded:
   - *subtitled interview (changes requested)*: like the first, but the task is **returned** by
     moderator.demo with a reason and two line comments (cues 2 and 5), round 1. The translator
     sees them in GET /work/tasks/{id} (review block, reviewer not named).
+
+  - *Subtitles: import the transcript (in progress)* (Prompt B8; title "[DEMO] Subtitles: import
+    the transcript (in progress)"): subtitling of the same clip into Chichewa (no target
+    language). The transcribe task is **approved** with the 7-segment Chichewa transcript (two
+    segments long enough to be split); the subtitle_timing task (translator.demo) is **in
+    progress** with no track yet. Open the subtitle editor, then
+    GET /work/subtitle-tracks/{trackId}/transcript-import proposes the cues.
 
   Each submitted round also has its snapshot in storage (`reviews/tasks/{taskId}/round-1.json`).
   The Chichewa transcript text is a placeholder (see docs/translations-todo.md).
@@ -103,3 +110,14 @@ Also seeded:
   password nobody knows.
 
 All emails use the reserved `example.com` domain, so no real mail is ever delivered.
+
+## Project access and due dates (Prompt B8)
+
+- **Who sees which project.** superadmin.demo, admin.demo and moderator.demo hold
+  projects:view_all and see every project. officer.demo sees a project only while they are one
+  of its officers or a task in it is assigned to them: every "[DEMO]" project of client.demo, none
+  of orgclient.demo's. Log in as officer.demo and open an organisation project by its URL: 404.
+  Assign or remove officers at /admin/projects/{id}/officers (admin.demo or superadmin.demo).
+  Re-running the demo seed restores this split for the demo projects only.
+- **Due dates.** Demo requests without one get due_at = the project's deadline, else created_at
+  + the turnaround's hours (requests with no turnaround first get the default turnaround).

@@ -452,6 +452,10 @@ export type AdminListLinguistsItem = {
   status: string;
   /** values seen: linguist, staff */
   candidate_type: string;
+  roles?: {
+    slug: string;
+    name: string;
+  }[];
   tier: null | string;
   availability: null | string;
   quality_score: null | string;
@@ -472,17 +476,14 @@ export type AdminListLinguistsItem = {
     level: string;
     rate_override: null;
   }[];
-  last_login_at: null | string;
+  /** format: date-time */
+  last_login_at: string;
   /** format: date-time */
   created_at: string;
   suitability?: {
     rank: number;
     warnings: string[];
   };
-  roles?: {
-    slug: string;
-    name: string;
-  }[];
 };
 
 /**
@@ -709,7 +710,7 @@ export type AdminListPermissionsResponse = {
       /** format: uuid */
       id: string;
       code: string;
-      /** values seen: approve, assign, change_status, confirm_payment, create, delete, download, edit, export, manage, payout, publish, refund, reply, review, send, suspend, view, work */
+      /** values seen: approve, assign, change_status, confirm_payment, create, delete, download, edit, export, manage, payout, publish, refund, reply, review, send, suspend, view, view_all, work */
       action: string;
       description: null;
       is_sensitive: boolean;
@@ -897,7 +898,7 @@ export type AdminDuplicateRoleResponse = {
   permissions: {
     code: string;
     module: string;
-    /** values seen: approve, assign, change_status, confirm_payment, create, delete, download, edit, export, payout, publish, refund, reply, review, send, suspend, view, work */
+    /** values seen: approve, assign, change_status, confirm_payment, create, delete, download, edit, export, payout, publish, refund, reply, review, send, suspend, view, view_all, work */
     action: string;
     /** values seen: all */
     scope: string;

@@ -69,7 +69,7 @@ export type PublicCreateCastingRequestResponse = {
  * @remarks Inferred from recorded responses (fields seen in tests).
  */
 export type PublicGetConfigResponse = {
-  business_name: null;
+  business_name: null | string;
   currencies: string[];
   /** values seen: MWK */
   default_currency: string;
@@ -101,7 +101,7 @@ export type PublicGetConfigResponse = {
   };
   tax_name: null;
   tax_rate_percent: null;
-  terms_version: string;
+  terms_version: null | string;
   auth_methods: {
     password: boolean;
     google: boolean;
@@ -272,7 +272,7 @@ export type PublicListFaqsQuery = {
 export type PublicListFaqsItem = {
   /** format: uuid */
   id: string;
-  /** values seen: catce0a554c6f */
+  /** values seen: catfcde7f0a8c */
   category: string;
   question: string;
   answer: string;
@@ -338,8 +338,8 @@ export type PublicGetPageResponse = {
   page_type: string;
   title: string;
   seo: {
-    description?: string;
     title?: string;
+    description?: string;
   };
   published_at: null | string;
   /** format: date-time */
@@ -490,7 +490,7 @@ export type PublicGetPortfolioResponse2 = {
     sort_order: number;
     url: null;
   }[];
-  related: Array<{
+  related: {
     slug: string;
     title: string;
     summary: null;
@@ -500,11 +500,11 @@ export type PublicGetPortfolioResponse2 = {
     };
     sector: string;
     languages: string[];
-    client_name: null | string;
+    client_name: null;
     year: null;
     is_featured: boolean;
     cover_url: null;
-  }>;
+  }[];
 };
 
 /**
