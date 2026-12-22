@@ -24,6 +24,7 @@
     "dev:make-quote": "tsx scripts/dev-make-quote.ts",
     "dev:make-deliverable": "tsx scripts/dev-make-deliverable.ts",
     "dev:make-waveforms": "tsx scripts/dev-make-waveforms.ts",
+    "dev:send-test-email": "tsx scripts/dev-send-test-email.ts",
     "worker": "tsx watch src/jobs/worker.ts",
     "db:seed:templates": "tsx prisma/seed-templates.ts"
   },
