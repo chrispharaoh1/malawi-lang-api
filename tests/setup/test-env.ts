@@ -26,6 +26,13 @@ export function testEnv(): Record<string, string> {
     SIGNED_URL_TTL_SECONDS: '300',
     UPLOAD_PART_SIZE_MB: '5',
     PUBLIC_UPLOAD_MAX_MB: '1',
+    // Email: never real sending in tests, whatever .env says (tests use fake mailers).
+    EMAIL_PROVIDER: 'log',
+    SMTP_HOST: '',
+    SMTP_USER: '',
+    SMTP_PASSWORD: '',
+    MAIL_FROM: '',
+    MAIL_FROM_NAME: '',
     PAYMENT_PROVIDER_MODE: 'sandbox',
     PAYMENT_SIMULATOR_CONFIRM_SECONDS: '0',
     PAYMENT_SIMULATOR_WEBHOOK_SECRET: 'test-simulator-webhook-secret-of-32-characters-plus',

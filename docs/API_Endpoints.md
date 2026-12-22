@@ -637,7 +637,7 @@ Scope "own" (and "team", which is own for now) means tickets and enquiries assig
 | Provider | Environment variables (secrets in bold) | Live possible today |
 |---|---|---|
 | payment | PAYMENT_PROVIDER_MODE (sandbox uses the simulator) | No: no live adapter yet |
-| email | SMTP_HOST, SMTP_PORT, **SMTP_USER**, **SMTP_PASSWORD**, SMTP_SECURE, MAIL_FROM | Yes, when SMTP_HOST is set |
+| email | EMAIL_PROVIDER, SMTP_HOST, SMTP_PORT, **SMTP_USER**, **SMTP_PASSWORD**, SMTP_SECURE, MAIL_FROM, MAIL_FROM_NAME | Yes, when EMAIL_PROVIDER=smtp (docs/Email_Setup.md) |
 | sms | SMS_PROVIDER, **SMS_API_KEY**, SMS_SENDER_ID | No: no live adapter yet (Phase 2) |
 | whatsapp | WHATSAPP_API_URL, **WHATSAPP_ACCESS_TOKEN**, WHATSAPP_PHONE_NUMBER_ID | No: no live adapter yet (Phase 2) |
 | storage | STORAGE_DRIVER, S3_ENDPOINT, S3_REGION, S3_BUCKET, **S3_ACCESS_KEY**, **S3_SECRET_KEY** (local driver: **STORAGE_SIGNING_SECRET**) | Yes, when STORAGE_DRIVER=s3 |

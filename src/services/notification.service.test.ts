@@ -9,8 +9,9 @@ import { createCustomRole, createUserWithRoles } from '../../tests/helpers/staff
 import { workOrder } from '../../tests/helpers/work.js';
 import { sendEmail } from '../jobs/processors/send-email.js';
 import { sendSms } from '../jobs/processors/send-sms.js';
-import { clearTestJobs, testJobs, type DeliveryJobData } from '../jobs/queues.js';
-import { setMailerForTests, type MailMessage } from '../lib/mailer.js';
+import { clearTestJobs, QUEUE_OPTIONS, testJobs, type DeliveryJobData } from '../jobs/queues.js';
+import { logger } from '../lib/logger.js';
+import { createMailer, setMailerForTests, type MailMessage } from '../lib/mailer.js';
 import { prisma } from '../lib/prisma.js';
 import { setSmsProviderForTests } from '../lib/sms.js';
 import { notificationRepository } from './notification.repository.js';
@@ -270,6 +271,53 @@ describe('delivery processors', () => {
     row = await prisma.notification_deliveries.findUniqueOrThrow({ where: { id: email.id } });
     expect(row.status).toBe('failed');
     expect(row.sent_at).toBeNull();
+  });
+
+  it('retries an SMTP failure through the job rules and never logs or stores the SMTP secrets', async () => {
+    const password = 'smtp-app-password-Kx7Qp2';
+    const user = 'smtp.login@example-mail.test';
+    const sendMail = vi.fn(() =>
+      Promise.reject(
+        Object.assign(new Error(`Invalid login ${user}/${password}`), { code: 'EAUTH' }),
+      ),
+    );
+    setMailerForTests(
+      createMailer(
+        { provider: 'smtp', host: 'smtp.example-mail.test', user, password, from: 'a@b.mw' },
+        { createTransport: () => ({ sendMail }) },
+      ),
+    );
+    const warn = vi.spyOn(logger, 'warn');
+    const client = await clientWithPhone();
+    await notify({
+      userId: client.id,
+      eventKey: 'password_reset',
+      data: { reset_link: 'http://localhost:3000/reset-password?token=reset-secret-9' },
+    });
+    const email = (await deliveriesOf(client.id))[0];
+    const job = jobFor(email.id);
+    const retryLimit = QUEUE_OPTIONS['send-email'].retryLimit!;
+    expect(retryLimit).toBeGreaterThan(0);
+
+    // Attempts before the last: rethrown (pg-boss retries), the row stays queued.
+    await expect(sendEmail(job, { final: false })).rejects.toThrow('EAUTH');
+    let row = await prisma.notification_deliveries.findUniqueOrThrow({ where: { id: email.id } });
+    expect(row.status).toBe('queued');
+    expect(row.error).toBe('EAUTH: Invalid login [redacted]/[redacted]');
+
+    // The last attempt: recorded as failed, not rethrown.
+    expect(await sendEmail(job, { final: true })).toBe('failed');
+    row = await prisma.notification_deliveries.findUniqueOrThrow({ where: { id: email.id } });
+    expect(row.status).toBe('failed');
+    expect(sendMail).toHaveBeenCalledTimes(2);
+
+    const logged = JSON.stringify(warn.mock.calls);
+    expect(logged).toContain('EAUTH');
+    for (const secret of [password, user, 'reset-secret-9']) {
+      expect(logged).not.toContain(secret);
+      expect(row.error).not.toContain(secret);
+    }
+    warn.mockRestore();
   });
 
   it('fails at once when the template uses an unknown variable', async () => {

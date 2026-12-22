@@ -165,13 +165,22 @@ export const envSchema = z
     APP_VERSION: optionalString,
     GIT_COMMIT: optionalString,
 
-    // Mail
+    // Mail (docs/Email_Setup.md). EMAIL_PROVIDER: "log" (default outside production: writes
+    // the recipient, masked, and subject to the log; sends nothing), "outbox" (development:
+    // whole emails as .eml files in ./outbox-dev; sends nothing) or "smtp" (real sending).
+    // Production requires "smtp" with SMTP_HOST, SMTP_USER, SMTP_PASSWORD and MAIL_FROM.
+    EMAIL_PROVIDER: z.preprocess(emptyToUndefined, z.enum(['log', 'outbox', 'smtp']).optional()),
     SMTP_HOST: optionalString,
+    /** Default: 465 when SMTP_SECURE=true, otherwise 587 (STARTTLS). */
     SMTP_PORT: optionalPort,
     SMTP_USER: optionalString,
     SMTP_PASSWORD: optionalString,
+    /** true = TLS from the first byte (port 465); false = STARTTLS upgrade (port 587). */
     SMTP_SECURE: optionalBoolean,
+    /** Sender address (no-reply@example.mw), or "Name <address>" when MAIL_FROM_NAME is unset. */
     MAIL_FROM: optionalString,
+    /** Sender display name, e.g. Malawi Language Services. */
+    MAIL_FROM_NAME: optionalString,
 
     // SMS
     SMS_PROVIDER: optionalString,
@@ -234,6 +243,46 @@ export const envSchema = z
           'the payment simulator fakes confirmations; set PAYMENT_PROVIDER_MODE=live in production',
       });
     }
+    // Email: production must really send; "smtp" needs its settings in every environment.
+    if (env.NODE_ENV === 'production' && env.EMAIL_PROVIDER && env.EMAIL_PROVIDER !== 'smtp') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['EMAIL_PROVIDER'],
+        message: `"${env.EMAIL_PROVIDER}" sends nothing; set EMAIL_PROVIDER=smtp in production`,
+      });
+    }
+    if (env.NODE_ENV === 'production') {
+      required('EMAIL_PROVIDER', 'required in production (smtp)');
+    }
+    if (env.EMAIL_PROVIDER === 'smtp') {
+      required('SMTP_HOST', 'required when EMAIL_PROVIDER=smtp');
+      required('MAIL_FROM', 'required when EMAIL_PROVIDER=smtp');
+      if (env.NODE_ENV === 'production') {
+        required('SMTP_USER', 'required in production');
+        required('SMTP_PASSWORD', 'required in production');
+      }
+    }
+    const loginRequired = env.EMAIL_PROVIDER === 'smtp' && env.NODE_ENV === 'production';
+    if (!loginRequired && Boolean(env.SMTP_USER) !== Boolean(env.SMTP_PASSWORD)) {
+      const key = env.SMTP_USER ? 'SMTP_PASSWORD' : 'SMTP_USER';
+      ctx.addIssue({
+        code: 'custom',
+        path: [key],
+        message: 'set SMTP_USER and SMTP_PASSWORD together',
+      });
+    }
+    if (env.MAIL_FROM) {
+      const parsed = parseMailFrom(env.MAIL_FROM);
+      if (!parsed || (env.MAIL_FROM_NAME && parsed.name)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['MAIL_FROM'],
+          message: env.MAIL_FROM_NAME
+            ? 'must be a plain email address when MAIL_FROM_NAME is set'
+            : 'must be an email address, or "Name <address>"',
+        });
+      }
+    }
     if (env.PAYMENT_SIMULATOR_WEBHOOK_SECRET && env.PAYMENT_SIMULATOR_WEBHOOK_SECRET.length < 32) {
       ctx.addIssue({
         code: 'custom',
@@ -292,6 +341,15 @@ export function weakSecret(value: string): boolean {
   return new Set(value).size < 12;
 }
 
+/** "a@b.mw" -> { address }; "Name <a@b.mw>" -> { name, address }; anything else -> null. */
+export function parseMailFrom(value: string): { name: string | null; address: string } | null {
+  const named = /^\s*"?([^"<>]*?)"?\s*<([^<>\s]+)>\s*$/.exec(value);
+  const name = named ? named[1].trim() : null;
+  const address = (named ? named[2] : value).trim();
+  if (!z.email().safeParse(address).success) return null;
+  return { name: name || null, address };
+}
+
 export type Env = z.infer<typeof envSchema>;
 
 function loadEnv(): Env {
@@ -321,6 +379,9 @@ export const env = loadEnv();
 export const isDevelopment = env.NODE_ENV === 'development';
 export const isTest = env.NODE_ENV === 'test';
 export const isProduction = env.NODE_ENV === 'production';
+
+/** How email goes out: "log" unless EMAIL_PROVIDER says otherwise (production requires smtp). */
+export const emailProvider = env.EMAIL_PROVIDER ?? 'log';
 
 /** Run the job processors inside the API process (one terminal in development). */
 export const runWorkerInApi = env.RUN_WORKER_IN_API ?? env.NODE_ENV === 'development';

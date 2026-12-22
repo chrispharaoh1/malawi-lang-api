@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto';
 import type { Prisma } from '@prisma/client';
 import { AppError, ForbiddenError, ValidationError } from '../../../common/errors.js';
 import type { AuthUser } from '../../../common/types.js';
-import { env, isProduction } from '../../../config/env.js';
-import { mailer } from '../../../lib/mailer.js';
+import { emailProvider, env, isProduction } from '../../../config/env.js';
+import { fromAddress, mailer } from '../../../lib/mailer.js';
 import { paymentProvider } from '../../../lib/payments/index.js';
 import { smsProvider } from '../../../lib/sms.js';
 import { storage } from '../../../lib/storage.js';
@@ -27,7 +27,7 @@ import {
  * staff choose: enabled, mode (sandbox or live), non-secret config, and the last test.
  *
  * In Phase 1 the adapters still choose themselves from the environment (e.g.
- * PAYMENT_PROVIDER_MODE, SMTP_HOST, STORAGE_DRIVER); the stored mode is the recorded choice,
+ * PAYMENT_PROVIDER_MODE, EMAIL_PROVIDER, STORAGE_DRIVER); the stored mode is the recorded choice,
  * shown next to the effective one ("matches_environment"). Switching to live needs a super
  * admin and the password again, and is refused (503 PROVIDER_NOT_CONFIGURED) when the
  * environment cannot run the provider live (variables missing, or no live adapter yet).
@@ -88,27 +88,31 @@ export function environmentStatus(provider: Provider): EnvironmentStatus {
         },
       };
     case 'email': {
-      const smtp = Boolean(env.SMTP_HOST);
+      const smtp = emailProvider === 'smtp';
+      const from = fromAddress({ from: env.MAIL_FROM, fromName: env.MAIL_FROM_NAME });
       return {
-        adapter: smtp ? 'smtp' : isProduction ? 'none' : 'outbox-dev',
+        adapter: smtp ? 'smtp' : emailProvider === 'outbox' ? 'outbox-dev' : 'log',
         mode: smtp ? 'live' : 'sandbox',
         live_available: smtp,
         live_unavailable_reason: smtp
           ? null
-          : 'Set SMTP_HOST (and SMTP_USER, SMTP_PASSWORD, MAIL_FROM)',
+          : 'Set EMAIL_PROVIDER=smtp with SMTP_HOST, SMTP_USER, SMTP_PASSWORD and MAIL_FROM',
         variables: [
+          variable('EMAIL_PROVIDER', env.EMAIL_PROVIDER, false),
           variable('SMTP_HOST', env.SMTP_HOST, false),
           variable('SMTP_PORT', env.SMTP_PORT, false),
+          variable('SMTP_SECURE', env.SMTP_SECURE, false),
           variable('SMTP_USER', env.SMTP_USER, true),
           variable('SMTP_PASSWORD', env.SMTP_PASSWORD, true),
           variable('MAIL_FROM', env.MAIL_FROM, false),
+          variable('MAIL_FROM_NAME', env.MAIL_FROM_NAME, false),
         ],
         summary: {
           host: env.SMTP_HOST ?? null,
           port: env.SMTP_PORT ?? null,
           secure: env.SMTP_SECURE ?? false,
           user: maskValue(env.SMTP_USER),
-          from: env.MAIL_FROM ?? null,
+          from: env.MAIL_FROM ? `${from.name} <${from.address}>` : null,
         },
       };
     }
@@ -243,13 +247,18 @@ async function runTest(provider: Provider, actor: { email: string | null; phone:
     case 'email': {
       if (!actor.email)
         throw new AppError(409, 'NO_EMAIL', 'Your account has no email address to test with');
-      const result = await mailer().send({
+      const email = mailer();
+      const result = await email.send({
         to: actor.email,
         subject: 'Test email from the admin integrations page',
         text: 'This is a test of the email integration. You asked for it from the admin integrations page; nobody else received it.',
         html: '<p>This is a test of the email integration. You asked for it from the admin integrations page; nobody else received it.</p>',
       });
-      return `Sent to your own address with ${mailer().name}${result.messageId ? '' : ' (no message id)'}`;
+      if (email.name === 'log')
+        return 'Written to the log only (EMAIL_PROVIDER=log); nothing was sent';
+      if (email.name === 'outbox-dev')
+        return 'Written to ./outbox-dev (EMAIL_PROVIDER=outbox); nothing was sent';
+      return `Sent to your own address with ${email.name}${result.messageId ? '' : ' (no message id)'}`;
     }
     case 'sms': {
       if (!actor.phone)
