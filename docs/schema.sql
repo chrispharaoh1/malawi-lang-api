@@ -1784,6 +1784,24 @@ CREATE INDEX ix_audit_logs_actor_id ON audit_logs (actor_id);
 CREATE INDEX ix_audit_logs_action ON audit_logs (action);
 CREATE INDEX ix_audit_logs_entity_type_entity_id ON audit_logs (entity_type, entity_id);
 CREATE INDEX ix_audit_logs_occurred_at ON audit_logs (occurred_at);
+-- Prompt B11: date ranges the admin reports filter on.
+CREATE INDEX ix_service_requests_created_at ON service_requests (created_at);
+CREATE INDEX ix_projects_submitted_at ON projects (submitted_at);
+CREATE INDEX ix_tasks_approved_at ON tasks (approved_at);
+CREATE INDEX ix_deliverables_delivered_at ON deliverables (delivered_at);
+CREATE INDEX ix_quality_reviews_reviewed_at ON quality_reviews (reviewed_at);
+CREATE INDEX ix_revision_requests_created_at ON revision_requests (created_at);
+CREATE INDEX ix_invoices_issued_at ON invoices (issued_at);
+CREATE INDEX ix_payments_initiated_at ON payments (initiated_at);
+CREATE INDEX ix_payments_confirmed_at ON payments (confirmed_at);
+CREATE INDEX ix_users_user_type_created_at ON users (user_type, created_at);
+CREATE INDEX ix_enquiries_created_at ON enquiries (created_at);
+CREATE INDEX ix_support_tickets_created_at ON support_tickets (created_at);
+CREATE INDEX ix_support_tickets_resolved_at ON support_tickets (resolved_at);
+CREATE INDEX ix_notification_deliveries_created_at ON notification_deliveries (created_at);
+CREATE INDEX ix_webhook_events_created_at ON webhook_events (created_at);
+CREATE INDEX ix_files_created_at ON files (created_at);
+CREATE INDEX ix_files_scan_status ON files (scan_status);
 CREATE INDEX ix_ai_dataset_items_dataset_id ON ai_dataset_items (dataset_id);
 CREATE INDEX ix_ai_jobs_service_request_id ON ai_jobs (service_request_id);
 CREATE INDEX ix_ai_jobs_status ON ai_jobs (status);
@@ -2185,15 +2203,13 @@ SELECT r.id, p.id, 'all' FROM roles r, permissions p WHERE r.slug = 'admin' AND 
 INSERT INTO role_permissions (role_id, permission_id, scope)
 SELECT r.id, p.id, 'all' FROM roles r, permissions p WHERE r.slug = 'moderator' AND p.code IN ('quality:view', 'quality:review', 'quality:approve', 'content:view', 'content:edit', 'content:publish', 'requests:view', 'tasks:view', 'tasks:work', 'clients:view', 'support:view', 'files:download');
 INSERT INTO role_permissions (role_id, permission_id, scope)
-SELECT r.id, p.id, 'team' FROM roles r, permissions p WHERE r.slug = 'moderator' AND p.code IN ('reports:view');
-INSERT INTO role_permissions (role_id, permission_id, scope)
 SELECT r.id, p.id, 'all' FROM roles r, permissions p WHERE r.slug = 'officer' AND p.code IN ('requests:view', 'requests:create', 'requests:edit', 'requests:assign', 'requests:change_status', 'requests:delete', 'tasks:view', 'tasks:create', 'tasks:edit', 'tasks:assign', 'tasks:work', 'support:view', 'support:reply', 'support:assign', 'quotes:view', 'quotes:create', 'quotes:send', 'clients:view', 'clients:create', 'clients:edit', 'finance:view', 'files:download', 'quality:view');
 INSERT INTO role_permissions (role_id, permission_id, scope)
-SELECT r.id, p.id, 'team' FROM roles r, permissions p WHERE r.slug = 'officer' AND p.code IN ('users:view', 'reports:view');
+SELECT r.id, p.id, 'team' FROM roles r, permissions p WHERE r.slug = 'officer' AND p.code IN ('users:view');
 INSERT INTO role_permissions (role_id, permission_id, scope)
 SELECT r.id, p.id, 'all' FROM roles r, permissions p WHERE r.slug IN ('super_admin', 'admin', 'moderator') AND p.code IN ('projects:view_all');
 INSERT INTO role_permissions (role_id, permission_id, scope)
-SELECT r.id, p.id, 'own' FROM roles r, permissions p WHERE r.slug = 'linguist' AND p.code IN ('requests:view', 'tasks:view', 'tasks:work', 'files:download', 'reports:view');
+SELECT r.id, p.id, 'own' FROM roles r, permissions p WHERE r.slug = 'linguist' AND p.code IN ('requests:view', 'tasks:view', 'tasks:work', 'files:download');
 INSERT INTO role_permissions (role_id, permission_id, scope)
 SELECT r.id, p.id, 'org' FROM roles r, permissions p WHERE r.slug = 'client' AND p.code IN ('requests:view', 'requests:create', 'files:download');
 

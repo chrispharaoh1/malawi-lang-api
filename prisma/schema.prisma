@@ -286,6 +286,7 @@ model deliverables {
 
   @@unique([service_request_id, version, format], map: "uq_deliverables_service_request_id_version_format")
   @@index([service_request_id], map: "ix_deliverables_service_request_id")
+  @@index([delivered_at], map: "ix_deliverables_delivered_at")
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
@@ -311,6 +312,7 @@ model enquiries {
   projects             projects? @relation(fields: [converted_project_id], references: [id], onUpdate: NoAction, map: "fk_enquiries_converted_project_id")
 
   @@index([status], map: "ix_enquiries_status")
+  @@index([created_at], map: "ix_enquiries_created_at")
 }
 
 model entity_tags {
@@ -393,6 +395,8 @@ model files {
   @@index([delete_after], map: "ix_files_delete_after")
   @@index([project_id], map: "ix_files_project_id")
   @@index([project_id, kind], map: "ix_files_project_id_kind")
+  @@index([created_at], map: "ix_files_created_at")
+  @@index([scan_status], map: "ix_files_scan_status")
 }
 
 model glossaries {
@@ -513,6 +517,7 @@ model invoices {
   @@index([due_at], map: "ix_invoices_due_at")
   @@index([project_id], map: "ix_invoices_project_id")
   @@index([status], map: "ix_invoices_status")
+  @@index([issued_at], map: "ix_invoices_issued_at")
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
@@ -707,6 +712,7 @@ model notification_deliveries {
 
   @@index([notification_id], map: "ix_notification_deliveries_notification_id")
   @@index([status], map: "ix_notification_deliveries_status")
+  @@index([created_at], map: "ix_notification_deliveries_created_at")
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
@@ -919,6 +925,8 @@ model payments {
   @@index([invoice_id, status], map: "ix_payments_invoice_id_status")
   @@index([status], map: "ix_payments_status")
   @@index([status, expires_at], map: "ix_payments_status_expires_at")
+  @@index([initiated_at], map: "ix_payments_initiated_at")
+  @@index([confirmed_at], map: "ix_payments_confirmed_at")
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
@@ -1112,6 +1120,7 @@ model projects {
   @@index([status], map: "ix_projects_status")
   @@index([status, deadline_at], map: "ix_projects_status_deadline_at")
   @@index([title(ops: raw("gin_trgm_ops"))], map: "ix_projects_title_trgm", type: Gin)
+  @@index([submitted_at], map: "ix_projects_submitted_at")
 }
 
 model project_officers {
@@ -1185,6 +1194,7 @@ model quality_reviews {
 
   @@index([reviewer_id], map: "ix_quality_reviews_reviewer_id")
   @@index([task_id], map: "ix_quality_reviews_task_id")
+  @@index([reviewed_at], map: "ix_quality_reviews_reviewed_at")
 }
 
 model quote_items {
@@ -1322,6 +1332,7 @@ model revision_requests {
 
   @@index([deliverable_id], map: "ix_revision_requests_deliverable_id")
   @@index([status], map: "ix_revision_requests_status")
+  @@index([created_at], map: "ix_revision_requests_created_at")
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
@@ -1430,6 +1441,7 @@ model service_requests {
   @@index([service_id], map: "ix_service_requests_service_id")
   @@index([service_id, status], map: "ix_service_requests_service_id_status")
   @@index([status], map: "ix_service_requests_status")
+  @@index([created_at], map: "ix_service_requests_created_at")
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
@@ -1596,6 +1608,8 @@ model support_tickets {
   @@index([assigned_to], map: "ix_support_tickets_assigned_to")
   @@index([status], map: "ix_support_tickets_status")
   @@index([user_id], map: "ix_support_tickets_user_id")
+  @@index([created_at], map: "ix_support_tickets_created_at")
+  @@index([resolved_at], map: "ix_support_tickets_resolved_at")
 }
 
 model tags {
@@ -1640,6 +1654,7 @@ model tasks {
   @@index([service_request_id], map: "ix_tasks_service_request_id")
   @@index([service_request_id, sequence], map: "ix_tasks_service_request_id_sequence")
   @@index([status], map: "ix_tasks_status")
+  @@index([approved_at], map: "ix_tasks_approved_at")
 }
 
 model tax_rates {
@@ -1952,6 +1967,7 @@ model users {
   @@index([full_name(ops: raw("gin_trgm_ops"))], map: "ix_users_name_trgm", type: Gin)
   @@index([status], map: "ix_users_status")
   @@index([user_type], map: "ix_users_user_type")
+  @@index([user_type, created_at], map: "ix_users_user_type_created_at")
 }
 
 model voice_artists {
@@ -2071,4 +2087,5 @@ model webhook_events {
   updated_at   DateTime  @default(now()) @db.Timestamptz(6)
 
   @@unique([provider, event_id], map: "uq_webhook_events_provider_event_id")
+  @@index([created_at], map: "ix_webhook_events_created_at")
 }

@@ -79,7 +79,7 @@ export type AdminListDashboardAlertsResponse = {
       /** format: uuid */
       id: string;
       reference: string;
-      /** values seen: submitted */
+      /** values seen: in_progress, submitted */
       status: string;
       /** values seen: normal */
       priority: string;
@@ -119,7 +119,7 @@ export type AdminListDashboardAlertsResponse = {
       /** format: uuid */
       id: string;
       reference: string;
-      /** values seen: awaiting_payment, in_progress, queued, quote_sent, submitted */
+      /** values seen: in_progress, queued, quote_sent, submitted */
       status: string;
       /** values seen: normal */
       priority: string;
@@ -180,13 +180,13 @@ export type AdminListDashboardAlertsResponse = {
       /** format: uuid */
       id: string;
       reference: string;
-      /** values seen: overdue */
+      /** values seen: issued, overdue, partially_paid */
       status: string;
       /** format: date */
       due_at: string;
       /** format: decimal */
       balance_due: string;
-      /** values seen: MWK */
+      /** values seen: MWK, USD */
       currency: string;
       project: {
         /** format: uuid */
@@ -1513,7 +1513,7 @@ export type AdminListRequestsItem = {
   /** format: uuid */
   id: string;
   reference: string;
-  /** values seen: awaiting_payment, delivered, queued, quote_sent, submitted */
+  /** values seen: awaiting_payment, in_progress, queued, submitted */
   status: string;
   /** values seen: normal, urgent */
   priority: string;
@@ -1525,7 +1525,7 @@ export type AdminListRequestsItem = {
   source_language: null | string;
   target_language: null | string;
   quantity: string;
-  /** values seen: audio_minute, word */
+  /** values seen: audio_minute, video_minute, word */
   unit: string;
   /** format: decimal */
   unit_price: string;
@@ -1543,7 +1543,7 @@ export type AdminListRequestsItem = {
     id: string;
     reference: string;
     title: string;
-    /** values seen: awaiting_payment, completed, draft, in_progress, queued, quote_sent, submitted */
+    /** values seen: awaiting_payment, completed, draft, in_progress, queued, submitted */
     status: string;
   };
   client: {

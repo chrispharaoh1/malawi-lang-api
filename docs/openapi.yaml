@@ -12729,139 +12729,141 @@ paths:
         required: true
         schema:
           type: string
-  /admin/reports/overview:
+  /admin/reports:
     get:
-      summary: Delivery, turnaround, revision rate, repeat clients
+      summary: "The report catalogue"
       tags:
-      - Admin and Staff Portal
-      x-access: reports:view
-      x-phase: 2
+        - "Admin and Staff Portal"
+      x-access: "reports:view"
+      x-phase: 1
+      description: "Prompt B11. Lookup list, unpaginated: { results [{ key, title, group (operations, finance, linguists, quality, customers, delivery, system), description, uses_range, filters, status_values, group_by { options, default } or null, tables [{ key, title, uses_group_by }], definitions [{ term, meaning }] }], time_zone, default_range_days (30), max_range_months (24), max_csv_rows (100000) }. Needs reports:view with scope all (super_admin and admin); officers, moderators and linguists get 403. Cache-Control: no-store."
       responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
-      parameters:
-      - $ref: '#/components/parameters/Page'
-      - $ref: '#/components/parameters/PageSize'
-  /admin/reports/revenue:
+        "200":
+          description: "Catalogue"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, without reports:view, or a scope other than all)"
+        - "VALIDATION_ERROR (400): any query parameter"
+  /admin/reports/{key}:
     get:
-      summary: Revenue over time
+      summary: "Run a report (JSON or CSV)"
       tags:
-      - Admin and Staff Portal
-      x-access: reports:view
-      x-phase: 2
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+        - "Admin and Staff Portal"
+      x-access: "reports:view"
+      x-phase: 1
+      description: "Prompt B11. Keys: requests-overview, turnaround, queue-by-stage, revenue, payments, client-balances, linguist-pay, linguist-workload, quality-reviews, revisions, customers, delivery, system-health (filters, group_by options, tables and definitions per report: GET /admin/reports and docs/API_Endpoints.md, Reports). Range: from and to are whole days in Malawi time (Africa/Blantyre), inclusive; default the last 30 days; at most 24 months. A parameter the report does not take answers 400 REPORT_PARAMETER_NOT_SUPPORTED. JSON: { key, title, group, from, to, time_zone, uses_range, generated_at, group_by, table, filters, currency_notes, summary [{ key, label, value, unit, currency? }], series [{ key, label, unit, currency?, points [{ x, y }] }], columns [{ key, label, type, currency? }], rows, pagination { count, page, page_size, next, previous } }. Money is a decimal string and never added across currencies (MWK and USD are separate summary items, series and rows). format=csv: text/csv (UTF-8 with BOM), same labels as the columns, every row of the table (at most 100000), datetimes with +02:00, formula-injection guard (cells starting with = + - @, tab or CR get an apostrophe); Content-Disposition attachment; filename report-<key>-<from>-<to>.csv; header X-Report-Rows; audited as report.export. Nothing is cached (Cache-Control: no-store)."
       parameters:
-      - $ref: '#/components/parameters/Page'
-      - $ref: '#/components/parameters/PageSize'
-  /admin/reports/services:
-    get:
-      summary: Volume and revenue by service
-      tags:
-      - Admin and Staff Portal
-      x-access: reports:view
-      x-phase: 2
+        - name: "key"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            enum: ["requests-overview", "turnaround", "queue-by-stage", "revenue", "payments", "client-balances", "linguist-pay", "linguist-workload", "quality-reviews", "revisions", "customers", "delivery", "system-health"]
+        - name: "from"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            format: "date"
+        - name: "to"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            format: "date"
+        - name: "group_by"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            enum: ["day", "week", "month", "status", "service", "language_pair", "organisation", "payment_method", "provider", "linguist", "task_type", "stage", "reason_type"]
+        - name: "table"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            enum: ["breakdown", "late", "no_pay_rate", "return_reasons", "top_clients", "notifications", "webhooks", "files", "jobs", "maintenance"]
+        - name: "format"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            enum: ["json", "csv"]
+            default: "json"
+        - name: "service"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        - name: "source_language"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        - name: "target_language"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        - name: "organisation"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "linguist"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "status"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        - name: "currency"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            enum: ["MWK", "USD"]
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
       responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
-      parameters:
-      - $ref: '#/components/parameters/Page'
-      - $ref: '#/components/parameters/PageSize'
-  /admin/reports/turnaround:
-    get:
-      summary: Turnaround and on-time delivery
-      tags:
-      - Admin and Staff Portal
-      x-access: reports:view
-      x-phase: 2
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
-      parameters:
-      - $ref: '#/components/parameters/Page'
-      - $ref: '#/components/parameters/PageSize'
-  /admin/reports/quality:
-    get:
-      summary: Quality scores and revision rates
-      tags:
-      - Admin and Staff Portal
-      x-access: reports:view
-      x-phase: 2
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
-      parameters:
-      - $ref: '#/components/parameters/Page'
-      - $ref: '#/components/parameters/PageSize'
-  /admin/reports/clients:
-    get:
-      summary: Top clients and retention
-      tags:
-      - Admin and Staff Portal
-      x-access: reports:view
-      x-phase: 2
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
-      parameters:
-      - $ref: '#/components/parameters/Page'
-      - $ref: '#/components/parameters/PageSize'
-  /admin/reports/linguists:
-    get:
-      summary: Linguist performance
-      tags:
-      - Admin and Staff Portal
-      x-access: reports:view
-      x-phase: 2
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
-      parameters:
-      - $ref: '#/components/parameters/Page'
-      - $ref: '#/components/parameters/PageSize'
+        "200":
+          description: "The report (application/json), or the CSV download (text/csv)"
+          content:
+            application/json:
+              schema:
+                type: "object"
+            text/csv:
+              schema:
+                type: "string"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, without reports:view, or a scope other than all)"
+        - "NOT_FOUND (404): details.reason REPORT_NOT_FOUND"
+        - "REPORT_PARAMETER_NOT_SUPPORTED (400): a filter, group_by or table the report does not take"
+        - "REPORT_RANGE_TOO_LONG (400): more than 24 months"
+        - "VALIDATION_ERROR (400): bad date, from after to, unknown parameter, unknown status"
+        - "REPORT_TOO_LARGE (422): CSV over 100000 rows"
   /admin/reports/exports:
     post:
       summary: Create a CSV or PDF export

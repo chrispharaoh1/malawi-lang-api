@@ -1,6 +1,6 @@
 # Phase 1 backend status
 
-As of 2026-12-23 (Prompt B10, invitation check, enquiry by id, notification template API and maintenance mode; Prompt B8, due dates, officer access to assigned projects, task order and transcript import; Prompt B7, file scanning and non-blocking checks; Prompt B5, quality review backend; before that Prompt B4, task assignment and
+As of 2026-12-23 (Prompt B11, admin reports with CSV export; Prompt B10, invitation check, enquiry by id, notification template API and maintenance mode; Prompt B8, due dates, officer access to assigned projects, task order and transcript import; Prompt B7, file scanning and non-blocking checks; Prompt B5, quality review backend; before that Prompt B4, task assignment and
 workflow fixes, Prompt B1, backend changes requested by the frontend, and Prompt 16, webhooks,
 hardening and Phase 1 close-out).
 
@@ -254,6 +254,26 @@ notification_template_history only; idempotent; mirrored in docs/schema.sql).
   GET /public/maintenance and a gate (src/middleware/maintenance-gate.ts) answering
   503 MAINTENANCE_MODE with Retry-After; rules in docs/API_Endpoints.md (Settings).
 
+### Prompt B11: admin reports with CSV export
+
+Migration `prisma/migrations/2026-12-23_reports_permission_and_indexes.sql` (reports:view kept
+for super_admin and admin only, removed from moderator, officer and linguist; 17 date-range
+indexes; no table or column changed; idempotent; mirrored in docs/schema.sql and the
+@@index lines of prisma/schema.prisma).
+
+- *Reports* (src/modules/admin/reports): GET /admin/reports (catalogue) and
+  GET /admin/reports/{key} for 13 reports (operations, finance, linguist pay and workload,
+  quality, customers, delivery, system health), JSON or format=csv. Needs reports:view with
+  scope all. Aggregated in SQL (raw queries in reports.repository.ts), tables paged with
+  LIMIT/OFFSET, the CSV streamed in batches of 1000 (at most 100000 rows), audited as
+  report.export. Money per currency, never added together. Status sets are the dashboard's
+  (FINISHED, OPEN_TASK, UNPAID_INVOICE) and the finance summary's rules (invoiced, collected,
+  outstanding, overdue). Definitions in docs/API_Endpoints.md (Reports).
+- *CSV helper* src/common/csv.ts: BOM, CRLF, quoting, formula-injection guard.
+- Replaces the planned Phase 2 rows GET /admin/reports/overview, revenue, services,
+  turnaround, quality, clients and linguists. POST /admin/reports/exports and
+  GET /admin/reports/exports/{exportId} (background CSV or PDF, reports:export) stay Phase 2.
+
 ## Deferred work: TODO(phase-N) markers by module
 
 | Module | Phase 2 | Phase 3 | Phase 4 |
@@ -264,6 +284,7 @@ notification_template_history only; idempotent; mirrored in docs/schema.sql).
 | admin/finance | 2 | | |
 | admin/linguists | 2 | | |
 | admin/pricing | 1 | | |
+| admin/reports | 1 (background exports) | | |
 | admin/requests | 2 | | |
 | admin/settings | 1 | | |
 | admin/support | 1 | | |

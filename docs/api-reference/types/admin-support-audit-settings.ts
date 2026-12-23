@@ -31,7 +31,7 @@ export type AdminListAuditLogsQuery = {
  */
 export type AdminListAuditLogsItem = {
   id: string;
-  /** values seen: setting.update, td66a6de4.create, td66a6de4.secret, td66a6de4.update */
+  /** values seen: setting.update, t22ffa65c.create, t22ffa65c.secret, t22ffa65c.update */
   action: string;
   /** values seen: fixture, setting */
   entity_type: string;
@@ -64,7 +64,7 @@ export type AdminListAuditLogsResponse = Page<AdminListAuditLogsItem>;
  */
 export type AdminGetAuditLogResponse = {
   id: string;
-  /** values seen: td66a6de4.secret */
+  /** values seen: t22ffa65c.secret */
   action: string;
   /** values seen: fixture */
   entity_type: string;
@@ -121,11 +121,7 @@ export type AdminListConversationsItem = {
     /** values seen: closed, in_progress, open */
     status: string;
   };
-  assignee: null | {
-    /** format: uuid */
-    id: string;
-    full_name: string;
-  };
+  assignee: null;
   last_message: {
     /** format: uuid */
     id: string;
@@ -133,7 +129,7 @@ export type AdminListConversationsItem = {
       /** format: uuid */
       id: string;
       name: string;
-      /** values seen: client, staff */
+      /** values seen: client, linguist, staff */
       user_type: string;
     };
     /** values seen: deleted, sent */
@@ -229,7 +225,7 @@ export type AdminListEnquiriesQuery = {
 export type AdminListEnquiriesItem = {
   /** format: uuid */
   id: string;
-  /** values seen: contact, join_team, quote */
+  /** values seen: casting, contact, join_team, quote, voice_audition */
   enquiry_type: string;
   /** values seen: contacted, converted, new */
   status: string;
@@ -240,23 +236,23 @@ export type AdminListEnquiriesItem = {
   message: null | string;
   /** values seen: text */
   message_format: string;
-  service_interest: null;
+  service_interest: null | string;
   attachments: {
     /** format: uuid */
     file_id: string;
     name: string;
     size_bytes: number;
-    /** values seen: audio/mpeg */
+    /** values seen: audio/mpeg, image/jpeg */
     mime_type: string;
   }[];
   source: null | string;
   utm: {
-    utm_term?: string;
-    utm_medium?: string;
     /** values seen: facebook */
     utm_source?: string;
-    utm_content?: string;
     utm_campaign?: string;
+    utm_term?: string;
+    utm_medium?: string;
+    utm_content?: string;
   };
   consent_privacy: boolean;
   assignee: null | {
@@ -710,7 +706,7 @@ export type AdminCreateNotificationTemplateRequest = {
 export type AdminCreateNotificationTemplateResponse = {
   /** format: uuid */
   id: string;
-  /** values seen: new_enquiry */
+  /** values seen: quote_accepted */
   event: string;
   /** values seen: email */
   channel: string;
@@ -1011,6 +1007,140 @@ export type AdminGetOfficerAvailableItem = {
  * @remarks Inferred from recorded responses (fields seen in tests).
  */
 export type AdminGetOfficerAvailableResponse = Page<AdminGetOfficerAvailableItem>;
+
+/**
+ * Response of GET /api/v1/admin/reports.
+ * @remarks Inferred from recorded responses (fields seen in tests).
+ */
+export type AdminListReportsResponse = {
+  results: Array<{
+    key: string;
+    title: string;
+    group: string;
+    description: string;
+    uses_range: boolean;
+    filters: string[];
+    status_values: string[] | null;
+    group_by: null | {
+      options: string[];
+      default: string;
+    };
+    tables: {
+      key: string;
+      title: string;
+      uses_group_by: boolean;
+    }[];
+    definitions: {
+      term: string;
+      meaning: string;
+    }[];
+  }>;
+  time_zone: string;
+  default_range_days: number;
+  max_range_months: number;
+  max_csv_rows: number;
+};
+
+/**
+ * Query parameters of GET /api/v1/admin/reports/{key}.
+ */
+export type AdminGetReportQuery = {
+  /** format: date */
+  from?: string;
+  /** format: date */
+  to?: string;
+  group_by?: "day" | "week" | "month" | "status" | "service" | "language_pair" | "organisation" | "payment_method" | "provider" | "linguist" | "task_type" | "stage" | "reason_type";
+  table?: "breakdown" | "late" | "no_pay_rate" | "return_reasons" | "top_clients" | "notifications" | "webhooks" | "files" | "jobs" | "maintenance";
+  /** default "json" */
+  format?: "json" | "csv";
+  /** minimum 1; default 1 */
+  page?: number;
+  /** minimum 1; maximum 100; default 20 */
+  page_size?: number;
+  /** min length 1; max length 30 */
+  service?: string;
+  /** min length 1; max length 8 */
+  source_language?: string;
+  /** min length 1; max length 8 */
+  target_language?: string;
+  /** format: uuid */
+  organisation?: string;
+  /** format: uuid */
+  linguist?: string;
+  /** min length 1; max length 30 */
+  status?: string;
+  currency?: "MWK" | "USD";
+};
+
+/**
+ * Response of GET /api/v1/admin/reports/{key}.
+ * @remarks Inferred from recorded responses (fields seen in tests).
+ */
+export type AdminGetReportResponse = {
+  key: string;
+  title: string;
+  group: string;
+  /** format: date */
+  from: string;
+  /** format: date */
+  to: string;
+  time_zone: string;
+  uses_range: boolean;
+  /** format: date-time */
+  generated_at: string;
+  group_by: null | string;
+  table: string;
+  filters: {
+    /** values seen: MWK, USD */
+    currency?: string;
+    service?: string;
+    /** values seen: failed, submitted */
+    status?: string;
+    /** format: uuid */
+    organisation?: string;
+    /** format: uuid */
+    linguist?: string;
+  };
+  currency_notes: string[];
+  summary: Array<{
+    key: string;
+    label: string;
+    value: null | number | string;
+    /** values seen: MWK, USD, count, hours, number, percent */
+    unit: string;
+    /** values seen: MWK, USD */
+    currency?: string;
+  }>;
+  series: Array<{
+    key: string;
+    label: string;
+    /** values seen: MWK, USD, count */
+    unit: string;
+    points: Array<{
+      /** format: date */
+      x: string;
+      y: number | string;
+    }>;
+    /** values seen: MWK, USD */
+    currency?: string;
+  }>;
+  columns: {
+    key: string;
+    label: string;
+    /** values seen: boolean, count, date, datetime, hours, money, number, percent, text */
+    type: string;
+    /** values seen: MWK, USD */
+    currency?: string;
+  }[];
+  rows: unknown[];
+  pagination: {
+    count: number;
+    page: number;
+    page_size: number;
+    next: null | string;
+    previous: null;
+  };
+};
 
 /**
  * Response of GET /api/v1/admin/revisions/{revisionId}.
@@ -1371,7 +1501,7 @@ export type AdminListSupportTicketsItem = {
   reference: string;
   subject: string;
   description: string;
-  /** values seen: billing, delivery, other */
+  /** values seen: billing, delivery, other, technical */
   category: string;
   /** values seen: high, normal */
   priority: string;
@@ -1386,10 +1516,10 @@ export type AdminListSupportTicketsItem = {
     /** format: email */
     email: string;
     phone: null;
-    /** values seen: client */
+    /** values seen: client, linguist */
     user_type: string;
   };
-  organisation_id: null;
+  organisation_id: null | string;
   project: null | {
     /** format: uuid */
     id: string;
