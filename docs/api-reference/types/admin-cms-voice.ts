@@ -27,7 +27,7 @@ export type AdminListCmFaqsQuery = {
 export type AdminListCmFaqsItem = {
   /** format: uuid */
   id: string;
-  /** values seen: c384d4211, general */
+  /** values seen: c384d4211, c71c03d19, cat93ed850d62, catfcde7f0a8c, general */
   category: string;
   question: {
     en: string;
@@ -78,7 +78,7 @@ export type AdminCreateCmFaqRequest = {
 export type AdminCreateCmFaqResponse = {
   /** format: uuid */
   id: string;
-  /** values seen: c384d4211, general */
+  /** values seen: c56ecb282, general */
   category: string;
   question: {
     en: string;
@@ -123,7 +123,7 @@ export type AdminUpdateCmFaqRequest = {
 export type AdminUpdateCmFaqResponse = {
   /** format: uuid */
   id: string;
-  /** values seen: c384d4211 */
+  /** values seen: c56ecb282 */
   category: string;
   question: {
     en: string;
@@ -168,7 +168,7 @@ export type AdminSetCmFaqOrderResponse = {
   results: {
     /** format: uuid */
     id: string;
-    /** values seen: c384d4211 */
+    /** values seen: c56ecb282 */
     category: string;
     question: {
       en: string;
@@ -231,13 +231,13 @@ export type AdminListCmPagesItem = {
   /** format: uuid */
   id: string;
   slug: string;
-  /** values seen: custom */
+  /** values seen: custom, landing */
   page_type: string;
   title: {
     en: string;
-    ny: string;
+    ny?: string;
   };
-  /** values seen: draft, published */
+  /** values seen: archived, draft, published */
   status: string;
   published_at: null | string;
   has_unpublished_changes: boolean;
@@ -246,7 +246,7 @@ export type AdminListCmPagesItem = {
   created_at: string;
   /** format: date-time */
   updated_at: string;
-  updated_by: {
+  updated_by: null | {
     /** format: uuid */
     id: string;
     full_name: string;
@@ -1008,24 +1008,27 @@ export type AdminGetCmPortfolioItem = {
     ny?: string;
   };
   summary: {
-    en: string;
+    en?: string;
     ny?: string;
   };
   /** Free-form JSON */
   body: unknown;
-  service: null;
-  sector: null;
-  languages: unknown[];
-  client_name: string;
-  year: number;
+  service: null | {
+    code: string;
+    name: string;
+  };
+  sector: null | string;
+  languages: string[];
+  client_name: null | string;
+  year: null | number;
   cover_file_id: null | string;
   cover_url: null | string;
   project_id: null;
-  /** values seen: approved, pending */
+  /** values seen: anonymised, approved, pending */
   consent_status: string;
   consent_record_id: null;
   is_featured: boolean;
-  /** values seen: archived, draft */
+  /** values seen: archived, draft, published */
   status: string;
   sort_order: number;
   has_unpublished_changes: boolean;
@@ -1567,7 +1570,7 @@ export type AdminSetCmStatsResponse = {
     key: string;
     label: {
       en: string;
-      ny: string;
+      ny?: string;
     };
     /** format: decimal */
     value: string;
@@ -1752,15 +1755,21 @@ export type AdminListCmTestimonialsItem = {
   id: string;
   author_name: string;
   author_role: null | string;
-  organisation_name: null;
+  organisation_name: null | string;
   quote: {
     en: string;
     ny: string;
   };
-  rating: null;
+  rating: null | number;
   avatar_file_id: null;
   avatar_url: null;
-  portfolio_item: null;
+  portfolio_item: null | {
+    /** format: uuid */
+    id: string;
+    slug: string;
+    /** values seen: approved */
+    consent_status: string;
+  };
   consent_record_id: null | string;
   has_consent: boolean;
   is_visible: boolean;
@@ -1922,12 +1931,12 @@ export type AdminListVoiceArtistsItem = {
   /** format: uuid */
   id: string;
   display_name: string;
-  gender: string;
-  age_range: null;
-  accent: string;
+  gender: null | string;
+  age_range: null | string;
+  accent: null | string;
   languages: string[];
   tone_tags: string[];
-  bio: null;
+  bio: null | string;
   photo_file_id: null;
   photo_url: null;
   user: null | {
@@ -1944,34 +1953,33 @@ export type AdminListVoiceArtistsItem = {
   listed_publicly: boolean;
   voice_line_count: number;
   sort_order: number;
-  samples: {
+  samples: Array<{
     /** format: uuid */
     id: string;
     title: string;
-    language: {
+    language: null | {
       code: string;
       name: string;
     };
-    tone: string;
-    use_case: string;
-    duration_seconds: number;
+    tone: null | string;
+    use_case: null | string;
+    duration_seconds: null | number;
     is_public: boolean;
     sort_order: number;
     file: {
       /** format: uuid */
       id: string;
       original_name: string;
-      /** values seen: audio/wav */
+      /** values seen: audio/mpeg, audio/wav */
       mime_type: string;
       size_bytes: number;
-      /** values seen: pending */
+      /** values seen: clean, pending */
       scan_status: string;
     };
-    /** format: uri */
-    url: string;
+    url: null | string;
     /** format: date-time */
     created_at: string;
-  }[];
+  }>;
   /** format: date-time */
   created_at: string;
   /** format: date-time */

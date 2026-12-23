@@ -38,6 +38,8 @@ export const RATE_LIMITS = {
   refresh: { limit: 30, windowMs: MINUTE },
   /** POST /auth/invitations/accept (guessing tokens). */
   invitationAccept: { limit: 10, windowMs: MINUTE },
+  /** POST /auth/invitations/check (guessing tokens). */
+  invitationCheck: { limit: 10, windowMs: MINUTE },
   /** Public form POSTs (enquiries, quote requests, auditions, casting). */
   publicForm: { limit: 5, windowMs: MINUTE },
   /** POST /public/uploads. */
@@ -50,6 +52,8 @@ export const RATE_LIMITS = {
   message: { limit: 30, windowMs: MINUTE },
   /** CMS and voice artist writes, per staff member. */
   contentWrite: { limit: 120, windowMs: MINUTE },
+  /** POST /admin/notification-templates/{id}/test, per staff member. */
+  templateTest: { limit: 5, windowMs: 10 * MINUTE },
   /** POST /webhooks/payments/{provider}. */
   webhook: { limit: 300, windowMs: MINUTE },
 } as const satisfies Record<string, RateLimit>;

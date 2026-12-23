@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { SUPPORTED_LANGUAGES } from '../../middleware/language.js';
+import type { UserType } from '../../config/constants.js';
 
 /* ---- Field rules (mirror the users table and its CHECK constraints) ---- */
 
@@ -132,6 +133,10 @@ export const acceptInvitationBody = z
   .strict();
 export type AcceptInvitationBody = z.infer<typeof acceptInvitationBody>;
 
+/** POST /auth/invitations/check: the token travels in the body, never in a URL. */
+export const checkInvitationBody = z.object({ token: tokenField }).strict();
+export type CheckInvitationBody = z.infer<typeof checkInvitationBody>;
+
 /* ---- Responses ---- */
 
 export interface UserResponse {
@@ -151,6 +156,19 @@ export interface UserResponse {
   avatar_file_id: string | null;
   last_login_at: string | null;
   created_at: string;
+}
+
+/** POST /auth/invitations/check. No token, hash or id. */
+export interface InvitationCheckResponse {
+  email: string | null;
+  full_name: string;
+  user_type: UserType;
+  role: { slug: string; name: string } | null;
+  organisation: { name: string } | null;
+  invited_by: { full_name: string } | null;
+  expires_at: string;
+  /** True only when the account has no name yet: send full_name with accept. */
+  name_required: boolean;
 }
 
 export interface TokenResponse {

@@ -82,6 +82,12 @@ adminSupportRouter.get(
   validate({ query: listEnquiriesQuery }),
   c.listEnquiries,
 );
+adminSupportRouter.get(
+  '/enquiries/:enquiryId',
+  VIEW,
+  validate({ params: enquiryIdParams }),
+  c.getEnquiry,
+);
 adminSupportRouter.patch(
   '/enquiries/:enquiryId',
   REPLY,

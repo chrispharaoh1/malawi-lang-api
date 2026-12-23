@@ -1,6 +1,6 @@
 # Phase 1 backend status
 
-As of 2026-12-20 (Prompt B8, due dates, officer access to assigned projects, task order and transcript import; Prompt B7, file scanning and non-blocking checks; Prompt B5, quality review backend; before that Prompt B4, task assignment and
+As of 2026-12-23 (Prompt B11, admin reports with CSV export; Prompt B10, invitation check, enquiry by id, notification template API and maintenance mode; Prompt B8, due dates, officer access to assigned projects, task order and transcript import; Prompt B7, file scanning and non-blocking checks; Prompt B5, quality review backend; before that Prompt B4, task assignment and
 workflow fixes, Prompt B1, backend changes requested by the frontend, and Prompt 16, webhooks,
 hardening and Phase 1 close-out).
 
@@ -229,6 +229,51 @@ Migration `prisma/migrations/2026-12-20_request_due_dates_and_project_officers.s
 - *Demo.* officer.demo is an officer of client.demo's demo projects only; a Chichewa subtitle
   order to try the import (docs/DEMO_ACCOUNTS.md).
 
+### Prompt B10: invitation check, enquiry by id, template API, maintenance mode
+
+Migration `prisma/migrations/2026-12-23_notification_template_history.sql` (new table
+notification_template_history only; idempotent; mirrored in docs/schema.sql).
+
+- *Invitations.* POST /auth/invitations/check { token } (rate limited like accept) shows the
+  invited email, name, user type, role, organisation, inviter and expiry; never the token or ids.
+  Check and accept tell problems apart: INVALID_TOKEN, INVITATION_EXPIRED,
+  INVITATION_ALREADY_ACCEPTED, INVITATION_REVOKED (replaced or account_closed),
+  EMAIL_ALREADY_REGISTERED. A refused accept no longer uses the token up. Invitation emails
+  already linked to /accept-invite. Before: one INVALID_TOKEN for every case.
+- *Enquiry by id.* GET /admin/enquiries/{id} (support:view, same scope as the list).
+- *Notification templates* (Phase 2 rows built ahead, now Phase 1): list, events (variables,
+  samples, placeholder syntax, limits), one, create a language version, edit with version
+  check, preview with sample data, test send to your own verified address, reset to the
+  English default, history. The English defaults moved to
+  src/services/notification-template-defaults.ts (prisma/notification-templates.ts re-exports
+  them). The seeder never overwrites a template staff created or edited. Rendering: only the
+  highest version of a channel and language counts (an inactive one falls back to English,
+  never to an older version), and every variable the event allows is always filled (empty
+  when missing). Before: templates were editable only in the database.
+- *Maintenance mode.* Settings maintenance.* (off when absent), POST /admin/maintenance-mode,
+  GET /public/maintenance and a gate (src/middleware/maintenance-gate.ts) answering
+  503 MAINTENANCE_MODE with Retry-After; rules in docs/API_Endpoints.md (Settings).
+
+### Prompt B11: admin reports with CSV export
+
+Migration `prisma/migrations/2026-12-23_reports_permission_and_indexes.sql` (reports:view kept
+for super_admin and admin only, removed from moderator, officer and linguist; 17 date-range
+indexes; no table or column changed; idempotent; mirrored in docs/schema.sql and the
+@@index lines of prisma/schema.prisma).
+
+- *Reports* (src/modules/admin/reports): GET /admin/reports (catalogue) and
+  GET /admin/reports/{key} for 13 reports (operations, finance, linguist pay and workload,
+  quality, customers, delivery, system health), JSON or format=csv. Needs reports:view with
+  scope all. Aggregated in SQL (raw queries in reports.repository.ts), tables paged with
+  LIMIT/OFFSET, the CSV streamed in batches of 1000 (at most 100000 rows), audited as
+  report.export. Money per currency, never added together. Status sets are the dashboard's
+  (FINISHED, OPEN_TASK, UNPAID_INVOICE) and the finance summary's rules (invoiced, collected,
+  outstanding, overdue). Definitions in docs/API_Endpoints.md (Reports).
+- *CSV helper* src/common/csv.ts: BOM, CRLF, quoting, formula-injection guard.
+- Replaces the planned Phase 2 rows GET /admin/reports/overview, revenue, services,
+  turnaround, quality, clients and linguists. POST /admin/reports/exports and
+  GET /admin/reports/exports/{exportId} (background CSV or PDF, reports:export) stay Phase 2.
+
 ## Deferred work: TODO(phase-N) markers by module
 
 | Module | Phase 2 | Phase 3 | Phase 4 |
@@ -239,6 +284,7 @@ Migration `prisma/migrations/2026-12-20_request_due_dates_and_project_officers.s
 | admin/finance | 2 | | |
 | admin/linguists | 2 | | |
 | admin/pricing | 1 | | |
+| admin/reports | 1 (background exports) | | |
 | admin/requests | 2 | | |
 | admin/settings | 1 | | |
 | admin/support | 1 | | |

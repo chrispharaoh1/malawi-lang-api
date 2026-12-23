@@ -54,6 +54,8 @@ publicRouter.get(
   c.paymentMethods,
 );
 publicRouter.get('/config', content, c.config);
+// Maintenance status: polled by the website, so cheap and never cached.
+publicRouter.get('/maintenance', noStore, c.maintenance);
 publicRouter.get('/status-labels', content, validate({ query: statusLabelsQuery }), c.statusLabels);
 
 /* ---- Showcase content ---- */

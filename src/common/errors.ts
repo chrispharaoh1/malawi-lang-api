@@ -68,3 +68,16 @@ export class RateLimitError extends AppError {
     super(429, 'RATE_LIMITED', message, details);
   }
 }
+
+/**
+ * 503 MAINTENANCE_MODE: the API is closed for maintenance. The error handler adds
+ * "Retry-After: <retryAfterSeconds>" and "Cache-Control: no-store".
+ */
+export class MaintenanceModeError extends AppError {
+  readonly retryAfterSeconds: number;
+
+  constructor(retryAfterSeconds: number, details: ErrorDetails = null) {
+    super(503, 'MAINTENANCE_MODE', 'The service is closed for maintenance. Please try again later.', details);
+    this.retryAfterSeconds = retryAfterSeconds;
+  }
+}

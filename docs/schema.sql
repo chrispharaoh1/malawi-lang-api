@@ -1216,6 +1216,22 @@ CREATE TABLE notification_templates (
   CONSTRAINT uq_notification_templates_code_channel_language_id_version UNIQUE (code, channel, language_id, version)
 );
 
+-- Changes to a notification template through the API (create, edit, reset) or by the seeder
+-- (seed), plus an "original" row with the text from before the first change (Prompt B10).
+CREATE TABLE notification_template_history (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  template_id uuid NOT NULL,
+  version integer NOT NULL,
+  action varchar(10) NOT NULL,
+  CONSTRAINT ck_notification_template_history_action CHECK (action IN ('original', 'create', 'edit', 'reset', 'seed')),
+  subject varchar(200),
+  body text NOT NULL,
+  is_active boolean NOT NULL,
+  changed_fields jsonb NOT NULL DEFAULT '[]'::jsonb,
+  changed_by uuid,
+  changed_at timestamptz NOT NULL DEFAULT now()
+);
+
 -- Events shown in the in-app notification panel.
 CREATE TABLE notifications (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -1756,6 +1772,7 @@ CREATE INDEX ix_enquiries_status ON enquiries (status);
 CREATE INDEX ix_notifications_user_id_is_read_created_at ON notifications (user_id, is_read, created_at);
 CREATE INDEX ix_notification_deliveries_notification_id ON notification_deliveries (notification_id);
 CREATE INDEX ix_notification_deliveries_status ON notification_deliveries (status);
+CREATE INDEX ix_notification_template_history_template_id ON notification_template_history (template_id, changed_at);
 CREATE INDEX ix_page_sections_page_id_sort_order ON page_sections (page_id, sort_order);
 CREATE INDEX ix_portfolio_items_service_id ON portfolio_items (service_id);
 CREATE INDEX ix_portfolio_item_media_portfolio_item_id ON portfolio_item_media (portfolio_item_id);
@@ -1767,6 +1784,24 @@ CREATE INDEX ix_audit_logs_actor_id ON audit_logs (actor_id);
 CREATE INDEX ix_audit_logs_action ON audit_logs (action);
 CREATE INDEX ix_audit_logs_entity_type_entity_id ON audit_logs (entity_type, entity_id);
 CREATE INDEX ix_audit_logs_occurred_at ON audit_logs (occurred_at);
+-- Prompt B11: date ranges the admin reports filter on.
+CREATE INDEX ix_service_requests_created_at ON service_requests (created_at);
+CREATE INDEX ix_projects_submitted_at ON projects (submitted_at);
+CREATE INDEX ix_tasks_approved_at ON tasks (approved_at);
+CREATE INDEX ix_deliverables_delivered_at ON deliverables (delivered_at);
+CREATE INDEX ix_quality_reviews_reviewed_at ON quality_reviews (reviewed_at);
+CREATE INDEX ix_revision_requests_created_at ON revision_requests (created_at);
+CREATE INDEX ix_invoices_issued_at ON invoices (issued_at);
+CREATE INDEX ix_payments_initiated_at ON payments (initiated_at);
+CREATE INDEX ix_payments_confirmed_at ON payments (confirmed_at);
+CREATE INDEX ix_users_user_type_created_at ON users (user_type, created_at);
+CREATE INDEX ix_enquiries_created_at ON enquiries (created_at);
+CREATE INDEX ix_support_tickets_created_at ON support_tickets (created_at);
+CREATE INDEX ix_support_tickets_resolved_at ON support_tickets (resolved_at);
+CREATE INDEX ix_notification_deliveries_created_at ON notification_deliveries (created_at);
+CREATE INDEX ix_webhook_events_created_at ON webhook_events (created_at);
+CREATE INDEX ix_files_created_at ON files (created_at);
+CREATE INDEX ix_files_scan_status ON files (scan_status);
 CREATE INDEX ix_ai_dataset_items_dataset_id ON ai_dataset_items (dataset_id);
 CREATE INDEX ix_ai_jobs_service_request_id ON ai_jobs (service_request_id);
 CREATE INDEX ix_ai_jobs_status ON ai_jobs (status);
@@ -1937,6 +1972,8 @@ ALTER TABLE support_tickets ADD CONSTRAINT fk_support_tickets_assigned_to FOREIG
 ALTER TABLE enquiries ADD CONSTRAINT fk_enquiries_assigned_to FOREIGN KEY (assigned_to) REFERENCES users (id) ON DELETE SET NULL;
 ALTER TABLE enquiries ADD CONSTRAINT fk_enquiries_converted_project_id FOREIGN KEY (converted_project_id) REFERENCES projects (id) ON DELETE SET NULL;
 ALTER TABLE notification_templates ADD CONSTRAINT fk_notification_templates_language_id FOREIGN KEY (language_id) REFERENCES languages (id) ON DELETE RESTRICT;
+ALTER TABLE notification_template_history ADD CONSTRAINT fk_notification_template_history_template_id FOREIGN KEY (template_id) REFERENCES notification_templates (id) ON DELETE CASCADE;
+ALTER TABLE notification_template_history ADD CONSTRAINT fk_notification_template_history_changed_by FOREIGN KEY (changed_by) REFERENCES users (id) ON DELETE SET NULL;
 ALTER TABLE notifications ADD CONSTRAINT fk_notifications_user_id FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE;
 ALTER TABLE notification_deliveries ADD CONSTRAINT fk_notification_deliveries_notification_id FOREIGN KEY (notification_id) REFERENCES notifications (id) ON DELETE SET NULL;
 ALTER TABLE notification_deliveries ADD CONSTRAINT fk_notification_deliveries_user_id FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE SET NULL;
@@ -2166,15 +2203,13 @@ SELECT r.id, p.id, 'all' FROM roles r, permissions p WHERE r.slug = 'admin' AND 
 INSERT INTO role_permissions (role_id, permission_id, scope)
 SELECT r.id, p.id, 'all' FROM roles r, permissions p WHERE r.slug = 'moderator' AND p.code IN ('quality:view', 'quality:review', 'quality:approve', 'content:view', 'content:edit', 'content:publish', 'requests:view', 'tasks:view', 'tasks:work', 'clients:view', 'support:view', 'files:download');
 INSERT INTO role_permissions (role_id, permission_id, scope)
-SELECT r.id, p.id, 'team' FROM roles r, permissions p WHERE r.slug = 'moderator' AND p.code IN ('reports:view');
-INSERT INTO role_permissions (role_id, permission_id, scope)
 SELECT r.id, p.id, 'all' FROM roles r, permissions p WHERE r.slug = 'officer' AND p.code IN ('requests:view', 'requests:create', 'requests:edit', 'requests:assign', 'requests:change_status', 'requests:delete', 'tasks:view', 'tasks:create', 'tasks:edit', 'tasks:assign', 'tasks:work', 'support:view', 'support:reply', 'support:assign', 'quotes:view', 'quotes:create', 'quotes:send', 'clients:view', 'clients:create', 'clients:edit', 'finance:view', 'files:download', 'quality:view');
 INSERT INTO role_permissions (role_id, permission_id, scope)
-SELECT r.id, p.id, 'team' FROM roles r, permissions p WHERE r.slug = 'officer' AND p.code IN ('users:view', 'reports:view');
+SELECT r.id, p.id, 'team' FROM roles r, permissions p WHERE r.slug = 'officer' AND p.code IN ('users:view');
 INSERT INTO role_permissions (role_id, permission_id, scope)
 SELECT r.id, p.id, 'all' FROM roles r, permissions p WHERE r.slug IN ('super_admin', 'admin', 'moderator') AND p.code IN ('projects:view_all');
 INSERT INTO role_permissions (role_id, permission_id, scope)
-SELECT r.id, p.id, 'own' FROM roles r, permissions p WHERE r.slug = 'linguist' AND p.code IN ('requests:view', 'tasks:view', 'tasks:work', 'files:download', 'reports:view');
+SELECT r.id, p.id, 'own' FROM roles r, permissions p WHERE r.slug = 'linguist' AND p.code IN ('requests:view', 'tasks:view', 'tasks:work', 'files:download');
 INSERT INTO role_permissions (role_id, permission_id, scope)
 SELECT r.id, p.id, 'org' FROM roles r, permissions p WHERE r.slug = 'client' AND p.code IN ('requests:view', 'requests:create', 'files:download');
 

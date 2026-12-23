@@ -2,8 +2,11 @@ openapi: 3.0.3
 info:
   title: Malawi Language and Media Services API
   version: 1.0.0
-  description: Skeleton generated from the API Endpoints Specification. Request and
-    response schemas to be completed during build.
+  description: "Skeleton generated from the API Endpoints Specification. Request and
+    response schemas to be completed during build. While maintenance mode is on, every
+    operation except health checks, GET /public/maintenance, GET /public/config, webhooks,
+    POST /auth/refresh, POST /auth/logout and allowed staff answers 503 MAINTENANCE_MODE with
+    a Retry-After header (seconds) and details { message, ends_at } (see POST /admin/maintenance-mode)."
 servers:
 - url: https://api.example.com/api/v1
 security:
@@ -308,27 +311,106 @@ paths:
             schema:
               type: object
       security: []
+  /auth/invitations/check:
+    post:
+      summary: "Check an invitation before accepting it"
+      tags:
+        - "Authentication and Account"
+      x-access: "Public (invite token)"
+      x-phase: 1
+      description: "The token travels in the body, never in a URL. Shows who invited whom, with which role and organisation. Never returns the token, hashes or ids, and does not use the invitation up. Rate limited like accept (10 a minute per IP)."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              additionalProperties: false
+              required: ["token"]
+              properties:
+                token:
+                  type: "string"
+      responses:
+        "200":
+          description: "The invitation"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  email: { type: "string", nullable: true }
+                  full_name: { type: "string" }
+                  user_type: { type: "string", enum: ["client", "staff", "linguist"] }
+                  role:
+                    type: "object"
+                    nullable: true
+                    properties:
+                      slug: { type: "string" }
+                      name: { type: "string" }
+                  organisation:
+                    type: "object"
+                    nullable: true
+                    properties:
+                      name: { type: "string" }
+                  invited_by:
+                    type: "object"
+                    nullable: true
+                    properties:
+                      full_name: { type: "string" }
+                  expires_at: { type: "string", format: "date-time" }
+                  name_required: { type: "boolean" }
+        "400":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "VALIDATION_ERROR (400)"
+        - "INVALID_TOKEN (400: unknown or mistyped token)"
+        - "INVITATION_EXPIRED (400)"
+        - "INVITATION_ALREADY_ACCEPTED (409: details.action sign_in)"
+        - "INVITATION_REVOKED (409: details.reason replaced or account_closed)"
+        - "EMAIL_ALREADY_REGISTERED (409: the account is already active; details.action sign_in)"
+        - "RATE_LIMITED (429)"
+      security: []
   /auth/invitations/accept:
     post:
-      summary: Accept a staff, linguist or team invitation and set a password
+      summary: "Accept a staff, linguist or team invitation and set a password"
       tags:
-      - Authentication and Account
-      x-access: Public (invite token)
+        - "Authentication and Account"
+      x-access: "Public (invite token)"
       x-phase: 1
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+      description: "full_name is optional unless POST /auth/invitations/check says name_required. A refused accept never uses the token."
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              type: object
+              type: "object"
+              additionalProperties: false
+              required: ["token", "password"]
+              properties:
+                token: { type: "string" }
+                password: { type: "string" }
+                full_name: { type: "string" }
+      responses:
+        "200":
+          description: "Tokens and the user, as POST /auth/login"
+        "400":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "VALIDATION_ERROR (400)"
+        - "INVALID_TOKEN (400: unknown or mistyped token)"
+        - "INVITATION_EXPIRED (400)"
+        - "INVITATION_ALREADY_ACCEPTED (409: details.action sign_in)"
+        - "INVITATION_REVOKED (409: details.reason replaced or account_closed)"
+        - "EMAIL_ALREADY_REGISTERED (409: the account is already active; details.action sign_in)"
+        - "RATE_LIMITED (429)"
       security: []
   /me:
     get:
@@ -1160,6 +1242,32 @@ paths:
         required: true
         schema:
           type: string
+      security: []
+  /public/maintenance:
+    get:
+      summary: "Maintenance status"
+      tags:
+        - "Public Website"
+      x-access: "Public"
+      x-phase: 1
+      description: "Polled by the website. Cache-Control: no-store. Open while maintenance is on. No staff names or ids."
+      responses:
+        "200":
+          description: "The status"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  enabled: { type: "boolean" }
+                  message:
+                    type: "object"
+                    properties:
+                      en: { type: "string", nullable: true }
+                      ny: { type: "string", nullable: true }
+                  ends_at: { type: "string", format: "date-time", nullable: true }
+                  allow_admin_sign_in: { type: "boolean" }
+                  updated_at: { type: "string", format: "date-time", nullable: true }
       security: []
   /public/legal/{type}:
     get:
@@ -11693,6 +11801,36 @@ paths:
         - "PERMISSION_DENIED (403: not staff, or without the permission)"
         - "VALIDATION_ERROR (400)"
   /admin/enquiries/{enquiryId}:
+    get:
+      summary: "One enquiry"
+      tags:
+        - "Admin and Staff Portal"
+      x-access: "support:view"
+      x-phase: 1
+      description: "Shaped as an item of GET /admin/enquiries. Same scope as the list (own: assigned to you); 404 when not visible."
+      parameters:
+        - name: "enquiryId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "200":
+          description: "The enquiry"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, or without the permission)"
+        - "VALIDATION_ERROR (400)"
+        - "NOT_FOUND (404: unknown or outside your scope)"
     patch:
       summary: "Update status or assignee"
       tags:
@@ -11963,97 +12101,325 @@ paths:
         - "RATE_LIMITED (429)"
   /admin/notification-templates:
     get:
-      summary: List templates
+      summary: "Notification templates"
       tags:
-      - Admin and Staff Portal
-      x-access: settings:view
-      x-phase: 2
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+        - "Admin and Staff Portal"
+      x-access: "settings:view"
+      x-phase: 1
+      description: "The current template of each event, channel (email, sms, in_app) and language (en, ny). Lookup list, unpaginated: { results }. Each: id, event, channel, language, subject (null for sms), body, is_active, version, updated_at, updated_by { id, full_name } or null, is_edited, has_default, variables [{ name, required, description, sample }]."
       parameters:
-      - $ref: '#/components/parameters/Page'
-      - $ref: '#/components/parameters/PageSize'
+        - { name: "event", in: "query", schema: { type: "string" } }
+        - { name: "channel", in: "query", schema: { type: "string", enum: ["email", "sms", "in_app"] } }
+        - { name: "language", in: "query", schema: { type: "string", enum: ["en", "ny"] } }
+        - { name: "is_active", in: "query", schema: { type: "boolean" } }
+        - { name: "q", in: "query", schema: { type: "string", maxLength: 200 } }
+      responses:
+        "200":
+          description: "Success"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403)"
+        - "VALIDATION_ERROR (400)"
     post:
-      summary: Create a template version
+      summary: "Add a language version"
       tags:
-      - Admin and Staff Portal
-      x-access: settings:edit
-      x-phase: 2
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+        - "Admin and Staff Portal"
+      x-access: "settings:edit"
+      x-phase: 1
+      description: "For an event, channel and language without a template yet, e.g. the first Chichewa one (typed by staff). Audited."
       requestBody:
-        content:
-          application/json:
-            schema:
-              type: object
-  /admin/notification-templates/{id}:
-    patch:
-      summary: Edit a template
-      tags:
-      - Admin and Staff Portal
-      x-access: settings:edit
-      x-phase: 2
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
-      parameters:
-      - name: id
-        in: path
         required: true
-        schema:
-          type: string
-      requestBody:
         content:
-          application/json:
+          "application/json":
             schema:
-              type: object
+              type: "object"
+              additionalProperties: false
+              required: ["event","channel","language","body"]
+              properties:
+                event: { type: "string" }
+                channel: { type: "string", enum: ["email", "sms", "in_app"] }
+                language: { type: "string", enum: ["en", "ny"] }
+                subject: { type: "string", nullable: true }
+                body: { type: "string" }
+                is_active: { type: "boolean" }
+      responses:
+        "201":
+          description: "Success"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403)"
+        - "VALIDATION_ERROR (400)"
+        - "TEMPLATE_EXISTS (409: details.id)"
+        - "TEMPLATE_INVALID (422: details.issues [{ path, code, message }])"
+  /admin/notification-templates/events:
+    get:
+      summary: "Template events and variables"
+      tags:
+        - "Admin and Staff Portal"
+      x-access: "settings:view"
+      x-phase: 1
+      description: "For each event: audience, account, title, variables [{ name, required, description, sample }]. Also placeholder (syntax {{name}}, name_pattern, spaces_inside_braces, logic false, escaping), formats, limits (email subject 200 / body 20000; in_app 200 / 1000; sms body 480), sms (GSM-7 160 / 153 per part, UCS-2 70 / 67, maxParts 3), email_html (allowed tags, href schemes) and required_variables_on."
+      responses:
+        "200":
+          description: "Success"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403)"
+  /admin/notification-templates/preview:
+    post:
+      summary: "Preview unsaved template text"
+      tags:
+        - "Admin and Staff Portal"
+      x-access: "settings:view"
+      x-phase: 1
+      description: "Rendered with sample values only, never customer data: { subject, body, text (email plain text), sms { encoding, characters, parts } or null }."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              additionalProperties: false
+              required: ["event","channel","body"]
+              properties:
+                event: { type: "string" }
+                channel: { type: "string", enum: ["email", "sms", "in_app"] }
+                language: { type: "string", enum: ["en", "ny"] }
+                subject: { type: "string", nullable: true }
+                body: { type: "string" }
+      responses:
+        "200":
+          description: "Success"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403)"
+        - "VALIDATION_ERROR (400)"
+        - "TEMPLATE_INVALID (422: details.issues [{ path, code, message }])"
+  /admin/notification-templates/{id}:
+    get:
+      summary: "One notification template"
+      tags:
+        - "Admin and Staff Portal"
+      x-access: "settings:view"
+      x-phase: 1
+      description: "The current template (404 for an older version)."
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "200":
+          description: "Success"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403)"
+        - "VALIDATION_ERROR (400)"
+        - "NOT_FOUND (404)"
+    patch:
+      summary: "Edit a notification template"
+      tags:
+        - "Admin and Staff Portal"
+      x-access: "settings:edit"
+      x-phase: 1
+      description: "subject is the email subject or in-app title (none for SMS). Send the version you edited; the saved template has version + 1. Audited; kept in the history."
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              additionalProperties: false
+              required: ["version"]
+              properties:
+                subject: { type: "string", nullable: true }
+                body: { type: "string" }
+                is_active: { type: "boolean" }
+                version: { type: "integer", minimum: 1 }
+      responses:
+        "200":
+          description: "Success"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403)"
+        - "VALIDATION_ERROR (400)"
+        - "NOT_FOUND (404)"
+        - "VERSION_CONFLICT (409: details.current_version)"
+        - "TEMPLATE_INVALID (422: details.issues [{ path, code, message }])"
   /admin/notification-templates/{id}/test:
     post:
-      summary: Send a test
+      summary: "Send a test"
       tags:
-      - Admin and Staff Portal
-      x-access: settings:edit
-      x-phase: 2
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+        - "Admin and Staff Portal"
+      x-access: "settings:edit"
+      x-phase: 1
+      description: "The saved template with sample values, sent only to your own verified email or phone through the normal provider (in_app: a notification in your own panel): { sent, channel, to (masked) }. Rate limited (5 per 10 minutes per staff member). Audited."
       parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "200":
+          description: "Success"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/Error"
+        "502":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403)"
+        - "VALIDATION_ERROR (400)"
+        - "NOT_FOUND (404)"
+        - "NO_EMAIL (409: no verified email)"
+        - "NO_PHONE (409: no verified phone)"
+        - "RATE_LIMITED (429)"
+        - "SEND_FAILED (502)"
+  /admin/notification-templates/{id}/reset:
+    post:
+      summary: "Restore the default"
+      tags:
+        - "Admin and Staff Portal"
+      x-access: "settings:edit"
+      x-phase: 1
+      description: "English templates only: back to the default text, switched on. Audited; kept in the history."
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
       requestBody:
         content:
-          application/json:
+          "application/json":
             schema:
-              type: object
+              type: "object"
+              additionalProperties: false
+              properties:
+                version: { type: "integer", minimum: 1 }
+      responses:
+        "200":
+          description: "Success"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403)"
+        - "VALIDATION_ERROR (400)"
+        - "NOT_FOUND (404)"
+        - "NO_DEFAULT (409)"
+        - "VERSION_CONFLICT (409)"
+  /admin/notification-templates/{id}/versions:
+    get:
+      summary: "Template history"
+      tags:
+        - "Admin and Staff Portal"
+      x-access: "settings:view"
+      x-phase: 1
+      description: "Newest first, paginated: version, action (original, create, edit, reset, seed), subject, body, is_active, changed_fields, changed_by { id, full_name } or null, changed_at."
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "200":
+          description: "Success"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403)"
+        - "VALIDATION_ERROR (400)"
+        - "NOT_FOUND (404)"
   /admin/notification-deliveries:
     get:
       summary: Delivery log
@@ -12363,139 +12729,141 @@ paths:
         required: true
         schema:
           type: string
-  /admin/reports/overview:
+  /admin/reports:
     get:
-      summary: Delivery, turnaround, revision rate, repeat clients
+      summary: "The report catalogue"
       tags:
-      - Admin and Staff Portal
-      x-access: reports:view
-      x-phase: 2
+        - "Admin and Staff Portal"
+      x-access: "reports:view"
+      x-phase: 1
+      description: "Prompt B11. Lookup list, unpaginated: { results [{ key, title, group (operations, finance, linguists, quality, customers, delivery, system), description, uses_range, filters, status_values, group_by { options, default } or null, tables [{ key, title, uses_group_by }], definitions [{ term, meaning }] }], time_zone, default_range_days (30), max_range_months (24), max_csv_rows (100000) }. Needs reports:view with scope all (super_admin and admin); officers, moderators and linguists get 403. Cache-Control: no-store."
       responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
-      parameters:
-      - $ref: '#/components/parameters/Page'
-      - $ref: '#/components/parameters/PageSize'
-  /admin/reports/revenue:
+        "200":
+          description: "Catalogue"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, without reports:view, or a scope other than all)"
+        - "VALIDATION_ERROR (400): any query parameter"
+  /admin/reports/{key}:
     get:
-      summary: Revenue over time
+      summary: "Run a report (JSON or CSV)"
       tags:
-      - Admin and Staff Portal
-      x-access: reports:view
-      x-phase: 2
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+        - "Admin and Staff Portal"
+      x-access: "reports:view"
+      x-phase: 1
+      description: "Prompt B11. Keys: requests-overview, turnaround, queue-by-stage, revenue, payments, client-balances, linguist-pay, linguist-workload, quality-reviews, revisions, customers, delivery, system-health (filters, group_by options, tables and definitions per report: GET /admin/reports and docs/API_Endpoints.md, Reports). Range: from and to are whole days in Malawi time (Africa/Blantyre), inclusive; default the last 30 days; at most 24 months. A parameter the report does not take answers 400 REPORT_PARAMETER_NOT_SUPPORTED. JSON: { key, title, group, from, to, time_zone, uses_range, generated_at, group_by, table, filters, currency_notes, summary [{ key, label, value, unit, currency? }], series [{ key, label, unit, currency?, points [{ x, y }] }], columns [{ key, label, type, currency? }], rows, pagination { count, page, page_size, next, previous } }. Money is a decimal string and never added across currencies (MWK and USD are separate summary items, series and rows). format=csv: text/csv (UTF-8 with BOM), same labels as the columns, every row of the table (at most 100000), datetimes with +02:00, formula-injection guard (cells starting with = + - @, tab or CR get an apostrophe); Content-Disposition attachment; filename report-<key>-<from>-<to>.csv; header X-Report-Rows; audited as report.export. Nothing is cached (Cache-Control: no-store)."
       parameters:
-      - $ref: '#/components/parameters/Page'
-      - $ref: '#/components/parameters/PageSize'
-  /admin/reports/services:
-    get:
-      summary: Volume and revenue by service
-      tags:
-      - Admin and Staff Portal
-      x-access: reports:view
-      x-phase: 2
+        - name: "key"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            enum: ["requests-overview", "turnaround", "queue-by-stage", "revenue", "payments", "client-balances", "linguist-pay", "linguist-workload", "quality-reviews", "revisions", "customers", "delivery", "system-health"]
+        - name: "from"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            format: "date"
+        - name: "to"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            format: "date"
+        - name: "group_by"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            enum: ["day", "week", "month", "status", "service", "language_pair", "organisation", "payment_method", "provider", "linguist", "task_type", "stage", "reason_type"]
+        - name: "table"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            enum: ["breakdown", "late", "no_pay_rate", "return_reasons", "top_clients", "notifications", "webhooks", "files", "jobs", "maintenance"]
+        - name: "format"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            enum: ["json", "csv"]
+            default: "json"
+        - name: "service"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        - name: "source_language"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        - name: "target_language"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        - name: "organisation"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "linguist"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "status"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        - name: "currency"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            enum: ["MWK", "USD"]
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
       responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
-      parameters:
-      - $ref: '#/components/parameters/Page'
-      - $ref: '#/components/parameters/PageSize'
-  /admin/reports/turnaround:
-    get:
-      summary: Turnaround and on-time delivery
-      tags:
-      - Admin and Staff Portal
-      x-access: reports:view
-      x-phase: 2
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
-      parameters:
-      - $ref: '#/components/parameters/Page'
-      - $ref: '#/components/parameters/PageSize'
-  /admin/reports/quality:
-    get:
-      summary: Quality scores and revision rates
-      tags:
-      - Admin and Staff Portal
-      x-access: reports:view
-      x-phase: 2
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
-      parameters:
-      - $ref: '#/components/parameters/Page'
-      - $ref: '#/components/parameters/PageSize'
-  /admin/reports/clients:
-    get:
-      summary: Top clients and retention
-      tags:
-      - Admin and Staff Portal
-      x-access: reports:view
-      x-phase: 2
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
-      parameters:
-      - $ref: '#/components/parameters/Page'
-      - $ref: '#/components/parameters/PageSize'
-  /admin/reports/linguists:
-    get:
-      summary: Linguist performance
-      tags:
-      - Admin and Staff Portal
-      x-access: reports:view
-      x-phase: 2
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
-      parameters:
-      - $ref: '#/components/parameters/Page'
-      - $ref: '#/components/parameters/PageSize'
+        "200":
+          description: "The report (application/json), or the CSV download (text/csv)"
+          content:
+            application/json:
+              schema:
+                type: "object"
+            text/csv:
+              schema:
+                type: "string"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403: not staff, without reports:view, or a scope other than all)"
+        - "NOT_FOUND (404): details.reason REPORT_NOT_FOUND"
+        - "REPORT_PARAMETER_NOT_SUPPORTED (400): a filter, group_by or table the report does not take"
+        - "REPORT_RANGE_TOO_LONG (400): more than 24 months"
+        - "VALIDATION_ERROR (400): bad date, from after to, unknown parameter, unknown status"
+        - "REPORT_TOO_LARGE (422): CSV over 100000 rows"
   /admin/reports/exports:
     post:
       summary: Create a CSV or PDF export
@@ -12840,25 +13208,43 @@ paths:
         - "NO_PHONE (409: you have no phone)"
   /admin/maintenance-mode:
     post:
-      summary: Switch maintenance mode on or off
+      summary: "Switch maintenance mode on or off"
       tags:
-      - Admin and Staff Portal
-      x-access: settings:edit
-      x-phase: 2
-      responses:
-        '200':
-          description: Success
-        '400':
-          $ref: '#/components/responses/Error'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
+        - "Admin and Staff Portal"
+      x-access: "settings:edit"
+      x-phase: 1
+      description: "A field left out keeps its value; an empty message clears it. Returns the status as GET /public/maintenance plus updated_by, switched_at and switched_by. Audited as maintenance.enable, maintenance.disable or maintenance.update. Who may still work while it is on: super admins always, admins while allow_admin_sign_in is true."
       requestBody:
+        required: true
         content:
-          application/json:
+          "application/json":
             schema:
-              type: object
+              type: "object"
+              additionalProperties: false
+              required: ["enabled"]
+              properties:
+                enabled: { type: "boolean" }
+                message:
+                  type: "object"
+                  additionalProperties: false
+                  properties:
+                    en: { type: "string", nullable: true, maxLength: 1000 }
+                    ny: { type: "string", nullable: true, maxLength: 1000 }
+                ends_at: { type: "string", format: "date-time", nullable: true }
+                allow_admin_sign_in: { type: "boolean" }
+      responses:
+        "200":
+          description: "The status"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+      x-error-codes:
+        - "UNAUTHORIZED (401)"
+        - "PERMISSION_DENIED (403)"
+        - "VALIDATION_ERROR (400: e.g. ends_at in the past)"
   /admin/legal-documents:
     get:
       summary: List legal document versions

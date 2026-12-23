@@ -4,12 +4,12 @@
 
 Unauthenticated catalogue, showcase content and website forms.
 
-31 endpoints: 25 implemented, 6 planned. Shared conventions (auth, errors, pagination, files, statuses): [README](README.md). All endpoints: [INDEX](INDEX.md).
+32 endpoints: 26 implemented, 6 planned. Shared conventions (auth, errors, pagination, files, statuses): [README](README.md). All endpoints: [INDEX](INDEX.md).
 
 ## Contents
 
 - Catalogue and pricing: [GET /public/services](#get-public-services), [GET /public/services/{code}](#get-public-services-code), [GET /public/languages](#get-public-languages), [GET /public/turnaround-options](#get-public-turnaround-options), [GET /public/pricing](#get-public-pricing), [POST /public/estimates](#post-public-estimates), [GET /public/payment-methods](#get-public-payment-methods), [GET /public/config](#get-public-config), [GET /public/status-labels](#get-public-status-labels)
-- Showcase content: [GET /public/pages/{slug}](#get-public-pages-slug), [GET /public/portfolio](#get-public-portfolio), [GET /public/portfolio/{slug}](#get-public-portfolio-slug), [GET /public/voices](#get-public-voices), [GET /public/voices/{id}](#get-public-voices-id), [GET /public/partners](#get-public-partners), [GET /public/testimonials](#get-public-testimonials), [GET /public/team](#get-public-team), [GET /public/stats](#get-public-stats), [GET /public/faqs](#get-public-faqs), [GET /public/blog](#get-public-blog), [GET /public/blog/{slug}](#get-public-blog-slug), [GET /public/legal/{type}](#get-public-legal-type), [GET /public/search](#get-public-search)
+- Showcase content: [GET /public/pages/{slug}](#get-public-pages-slug), [GET /public/portfolio](#get-public-portfolio), [GET /public/portfolio/{slug}](#get-public-portfolio-slug), [GET /public/voices](#get-public-voices), [GET /public/voices/{id}](#get-public-voices-id), [GET /public/partners](#get-public-partners), [GET /public/testimonials](#get-public-testimonials), [GET /public/team](#get-public-team), [GET /public/stats](#get-public-stats), [GET /public/faqs](#get-public-faqs), [GET /public/blog](#get-public-blog), [GET /public/blog/{slug}](#get-public-blog-slug), [GET /public/legal/{type}](#get-public-legal-type), [GET /public/maintenance](#get-public-maintenance), [GET /public/search](#get-public-search)
 - Forms and sign-ups: [POST /public/enquiries](#post-public-enquiries), [POST /public/quote-requests](#post-public-quote-requests), [POST /public/voice-auditions](#post-public-voice-auditions), [POST /public/casting-requests](#post-public-casting-requests), [POST /public/join-requests](#post-public-join-requests), [POST /public/newsletter/subscribe](#post-public-newsletter-subscribe), [POST /public/newsletter/unsubscribe](#post-public-newsletter-unsubscribe), [POST /public/uploads](#post-public-uploads)
 
 ## Catalogue and pricing
@@ -48,7 +48,7 @@ Fields (inferred from recorded responses):
 | Field | Type | Nullable | Present | Notes |
 | --- | --- | --- | --- | --- |
 | `count` | number | no | always |  |
-| `next` | null (only null seen) | yes | always |  |
+| `next` | string | yes | always |  |
 | `previous` | null (only null seen) | yes | always |  |
 | `results` | object[] | no | always |  |
 | `results[].code` | string | no | always |  |
@@ -60,8 +60,8 @@ Example (recorded, ids fake, personal data replaced):
 
 ```json
 {
-  "count": 22,
-  "next": null,
+  "count": 114,
+  "next": "/api/v1/public/services?page_size=100&page=2",
   "previous": null,
   "results": [
     {
@@ -74,7 +74,7 @@ Example (recorded, ids fake, personal data replaced):
       "code": "transcription",
       "name": "Audio transcription",
       "description": "Created by tests",
-      "unit": "audio_minute"
+      "unit": "word"
     }
   ]
 }
@@ -458,21 +458,13 @@ Example (recorded, ids fake, personal data replaced):
         "name": "Audio transcription",
         "unit": "audio_minute"
       },
-      "rates": [
-        {
-          "source_language": null,
-          "target_language": null,
-          "unit_price": "100",
-          "min_charge": "0.00",
-          "converted_from": null
-        }
-      ]
+      "rates": []
     },
     {
       "service": {
         "code": "transcription",
         "name": "Audio transcription",
-        "unit": "audio_minute"
+        "unit": "word"
       },
       "rates": [
         {
@@ -700,6 +692,8 @@ Query parameters:
 | --- | --- | --- | --- |
 | `currency` | "MWK" \| "USD" | no |  |
 
+Example query: `?currency=MWK`
+
 #### Response
 
 Success: 200 · Content-Type: application/json
@@ -810,7 +804,7 @@ Fields (inferred from recorded responses):
 
 | Field | Type | Nullable | Present | Notes |
 | --- | --- | --- | --- | --- |
-| `business_name` | string | yes | always |  |
+| `business_name` | null (only null seen) | yes | always |  |
 | `currencies` | string[] | no | always |  |
 | `default_currency` | string | no | always | seen: MWK |
 | `languages` | string[] | no | always |  |
@@ -835,7 +829,7 @@ Fields (inferred from recorded responses):
 | `business_hours.periods` | array | no | always |  |
 | `tax_name` | null (only null seen) | yes | always |  |
 | `tax_rate_percent` | null (only null seen) | yes | always |  |
-| `terms_version` | string | yes | always |  |
+| `terms_version` | string | no | always |  |
 | `auth_methods` | object | no | always |  |
 | `auth_methods.password` | boolean | no | always |  |
 | `auth_methods.google` | boolean | no | always |  |
@@ -883,7 +877,9 @@ Example (recorded, ids fake, personal data replaced):
     "whatsapp": null,
     "address": null
   },
-  "social_links": {},
+  "social_links": {
+    "facebook": "https://facebook.com/example"
+  },
   "business_hours": {
     "timezone": "Africa/Blantyre",
     "periods": []
@@ -1048,8 +1044,8 @@ Fields (inferred from recorded responses):
 | `page_type` | string | no | always | seen: custom, landing |
 | `title` | string | no | always |  |
 | `seo` | object | no | always |  |
-| `seo.title` | string | no | sometimes |  |
 | `seo.description` | string | no | sometimes |  |
+| `seo.title` | string | no | sometimes |  |
 | `published_at` | string (date-time) | yes | always |  |
 | `updated_at` | string (date-time) | no | always |  |
 | `sections` | object[] | no | always |  |
@@ -1068,8 +1064,8 @@ Example (recorded, ids fake, personal data replaced):
   "seo": {
     "title": "About"
   },
-  "published_at": "2026-12-20T10:05:52.697Z",
-  "updated_at": "2026-12-20T10:05:52.695Z",
+  "published_at": "2026-12-23T08:53:59.355Z",
+  "updated_at": "2026-12-23T08:53:59.359Z",
   "sections": [
     {
       "id": "00000000-0000-4000-8000-000000000001",
@@ -1285,7 +1281,7 @@ Fields (inferred from recorded responses):
 | `related[].service.name` | string | no | always |  |
 | `related[].sector` | string | no | always |  |
 | `related[].languages` | string[] | no | always |  |
-| `related[].client_name` | null (only null seen) | yes | always |  |
+| `related[].client_name` | string | yes | always |  |
 | `related[].year` | null (only null seen) | yes | always |  |
 | `related[].is_featured` | boolean | no | always |  |
 | `related[].cover_url` | null (only null seen) | yes | always |  |
@@ -1338,6 +1334,24 @@ Example (recorded, ids fake, personal data replaced):
       "client_name": null,
       "year": null,
       "is_featured": false,
+      "cover_url": null
+    },
+    {
+      "slug": "pf-approved-",
+      "title": "Nkhani",
+      "summary": null,
+      "service": {
+        "code": "translation",
+        "name": "Translation"
+      },
+      "sector": "sector-",
+      "languages": [
+        "en",
+        "ny"
+      ],
+      "client_name": "Mphatso Chirwa",
+      "year": null,
+      "is_featured": true,
       "cover_url": null
     }
   ]
@@ -1424,7 +1438,7 @@ Example (recorded, ids fake, personal data replaced):
   "results": [
     {
       "id": "00000000-0000-4000-8000-000000000001",
-      "display_name": "Thokozani Phiri",
+      "display_name": "Mphatso Chirwa",
       "gender": "female",
       "age_range": null,
       "accent": "Lilongwe Chichewa",
@@ -1512,7 +1526,7 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000001",
-  "display_name": "Thokozani Phiri",
+  "display_name": "Mphatso Chirwa",
   "gender": "female",
   "age_range": null,
   "accent": "Lilongwe Chichewa",
@@ -1607,12 +1621,19 @@ Example (recorded, ids fake, personal data replaced):
 
 ```json
 {
-  "count": 1,
+  "count": 3,
   "next": null,
   "previous": null,
   "results": [
     {
       "id": "00000000-0000-4000-8000-000000000001",
+      "name": "Partner",
+      "partner_type": "client",
+      "website_url": null,
+      "logo_url": null
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000002",
       "name": "Partner",
       "partner_type": "client",
       "website_url": null,
@@ -1688,12 +1709,21 @@ Example (recorded, ids fake, personal data replaced):
 
 ```json
 {
-  "count": 1,
+  "count": 3,
   "next": null,
   "previous": null,
   "results": [
     {
       "id": "00000000-0000-4000-8000-000000000001",
+      "author_name": "Limbani Gondwe",
+      "author_role": null,
+      "organisation_name": null,
+      "quote": "Ntchito yabwino",
+      "rating": 5,
+      "avatar_url": null
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000002",
       "author_name": "Limbani Gondwe",
       "author_role": null,
       "organisation_name": null,
@@ -1769,12 +1799,19 @@ Example (recorded, ids fake, personal data replaced):
 
 ```json
 {
-  "count": 1,
+  "count": 3,
   "next": null,
   "previous": null,
   "results": [
     {
       "id": "00000000-0000-4000-8000-000000000001",
+      "name": "T. Phiri",
+      "role_title": "Mkonzi",
+      "bio": null,
+      "photo_url": null
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000002",
       "name": "T. Phiri",
       "role_title": "Mkonzi",
       "bio": null,
@@ -1836,16 +1873,16 @@ Example (recorded, ids fake, personal data replaced):
 {
   "results": [
     {
+      "key": "auto_5c0d5e",
+      "label": "Auto",
+      "value": 1,
+      "updated_at": "2026-12-23T08:54:00.884Z"
+    },
+    {
       "key": "auto_d73bb4",
       "label": "Auto",
       "value": 1,
       "updated_at": "2026-12-20T10:05:55.233Z"
-    },
-    {
-      "key": "stat_f6bb0b",
-      "label": "Maola",
-      "value": 1250.5,
-      "updated_at": "2026-12-20T10:05:55.222Z"
     }
   ]
 }
@@ -1889,7 +1926,7 @@ Query parameters:
 | `q` | string | no | max length 200 |
 | `category` | string | no | max length 30 |
 
-Example query: `?category=catfcde7f0a8c`
+Example query: `?category=cat0a93e1de02`
 
 #### Response
 
@@ -1906,7 +1943,7 @@ Fields (inferred from recorded responses):
 | `previous` | null (only null seen) | yes | always |  |
 | `results` | object[] | no | always |  |
 | `results[].id` | string (uuid) | no | always |  |
-| `results[].category` | string | no | always | seen: catfcde7f0a8c |
+| `results[].category` | string | no | always | seen: cat0a93e1de02 |
 | `results[].question` | string | no | always |  |
 | `results[].answer` | string | no | always |  |
 
@@ -1920,7 +1957,7 @@ Example (recorded, ids fake, personal data replaced):
   "results": [
     {
       "id": "00000000-0000-4000-8000-000000000001",
-      "category": "catfcde7f0a8c",
+      "category": "cat0a93e1de02",
       "question": "Bwanji?",
       "answer": "Chonchi"
     }
@@ -2005,8 +2042,8 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "type": "cookies",
-  "version": "va6d182a9b0",
-  "effective_from": "2026-12-19",
+  "version": "vf368b9c16e",
+  "effective_from": "2026-12-22",
   "body": "Cookie text",
   "document_url": null
 }
@@ -2029,6 +2066,67 @@ Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLO
 
 - Screen: public website content pages.
 - Types: `PublicGetLegalResponse` (response).
+
+<a id="get-public-maintenance"></a>
+### GET /public/maintenance
+
+**Purpose:** Maintenance status, polled by the website (never cached: Cache-Control no-store; open while maintenance is on): { enabled, message { en, ny } (null when not set), ends_at, allow_admin_sign_in, updated_at }; no staff names or ids
+
+**Who can call it:** Anyone, no sign-in. Access: `Public`. Scope: None.
+
+**Phase:** 1 · **Status:** Implemented (example observed in tests)
+
+#### Request
+
+Authentication: None.
+
+#### Response
+
+Success: 200 · Content-Type: application/json
+
+Fields (inferred from recorded responses):
+
+| Field | Type | Nullable | Present | Notes |
+| --- | --- | --- | --- | --- |
+| `enabled` | boolean | no | always |  |
+| `message` | object | no | always |  |
+| `message.en` | string | no | always |  |
+| `message.ny` | string | no | always |  |
+| `ends_at` | null (only null seen) | yes | always |  |
+| `allow_admin_sign_in` | boolean | no | always |  |
+| `updated_at` | string (date-time) | no | always |  |
+
+Example (recorded, ids fake, personal data replaced):
+
+```json
+{
+  "enabled": true,
+  "message": {
+    "en": "Back soon",
+    "ny": "Tibwerera posachedwa"
+  },
+  "ends_at": null,
+  "allow_admin_sign_in": true,
+  "updated_at": "2026-12-23T08:54:18.521Z"
+}
+```
+
+#### Errors
+
+| Status | Code | When | Source |
+| --- | --- | --- | --- |
+
+Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLOAD_TOO_LARGE or 400 JSON_TOO_DEEP for a bad JSON body. See [README](README.md#errors).
+
+#### Side effects
+
+- None recorded (read-only, or not observed in tests).
+
+#### UI notes
+
+- Screen: public website forms.
+- May require a CAPTCHA token when CAPTCHA is enabled.
+- Types: `PublicGetMaintenanceResponse` (response).
 
 <a id="get-public-search"></a>
 ### GET /public/search
@@ -2082,17 +2180,17 @@ Example (recorded):
 
 ```json
 {
-  "name": "Chikondi Banda",
-  "email": "translator.demo@example.com",
+  "name": "Thoko Phiri",
   "consent_privacy": true,
-  "phone": "+265 991 234 567",
-  "subject": "Hello",
-  "message": "I need help with a recording.",
-  "service_interest": "transcription",
-  "source": "landing_page",
+  "message": "<script>alert(\"x\")</script><b>Hello</b>",
+  "email": "translator.demo@example.com",
+  "subject": "Quote <i>please</i>",
   "utm": {
     "utm_source": "facebook",
-    "utm_campaign": "launch"
+    "utm_medium": "social",
+    "utm_campaign": "launch",
+    "utm_term": "transcription",
+    "utm_content": "banner"
   }
 }
 ```
@@ -2117,7 +2215,7 @@ Example (recorded, ids fake, personal data replaced):
   "id": "00000000-0000-4000-8000-000000000001",
   "enquiry_type": "contact",
   "status": "received",
-  "created_at": "2026-12-20T10:09:31.897Z"
+  "created_at": "2026-12-23T08:51:56.052Z"
 }
 ```
 
@@ -2185,14 +2283,13 @@ Example (recorded):
 ```json
 {
   "name": "Chikondi Banda",
-  "email": "transcriber.demo@example.com",
+  "email": "officer.demo@example.com",
   "consent_privacy": true,
   "service_interest": "translation",
-  "source_language": "en",
-  "target_language": "ny",
-  "quantity": "2500",
-  "deadline": "2026-12-31",
-  "message": "Health brochure"
+  "attachment_ids": [
+    "00000000-0000-4000-8000-000000000001",
+    "00000000-0000-4000-8000-000000000002"
+  ]
 }
 ```
 
@@ -2213,10 +2310,10 @@ Example (recorded, ids fake, personal data replaced):
 
 ```json
 {
-  "id": "00000000-0000-4000-8000-000000000001",
+  "id": "00000000-0000-4000-8000-000000000003",
   "enquiry_type": "quote",
   "status": "received",
-  "created_at": "2026-12-20T10:09:31.947Z"
+  "created_at": "2026-12-23T08:55:44.223Z"
 }
 ```
 
@@ -2281,7 +2378,7 @@ Example (recorded):
 ```json
 {
   "name": "Chikondi Banda",
-  "email": "client.demo@example.com",
+  "email": "officer.demo@example.com",
   "consent_privacy": true,
   "voice_artist_id": "00000000-0000-4000-8000-000000000001",
   "use": "radio",
@@ -2309,7 +2406,7 @@ Example (recorded, ids fake, personal data replaced):
   "id": "00000000-0000-4000-8000-000000000002",
   "enquiry_type": "voice_audition",
   "status": "received",
-  "created_at": "2026-12-20T10:09:32.009Z"
+  "created_at": "2026-12-23T08:55:41.880Z"
 }
 ```
 
@@ -2405,7 +2502,7 @@ Example (recorded, ids fake, personal data replaced):
   "id": "00000000-0000-4000-8000-000000000001",
   "enquiry_type": "casting",
   "status": "received",
-  "created_at": "2026-12-20T10:09:32.117Z"
+  "created_at": "2026-12-23T08:55:41.931Z"
 }
 ```
 

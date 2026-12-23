@@ -74,6 +74,9 @@ export const resendVerificationAccountLimiter = createRateLimiter({
 });
 export const refreshLimiter = createRateLimiter(L.refresh);
 export const invitationAcceptLimiter = createRateLimiter(L.invitationAccept);
+export const invitationCheckLimiter = createRateLimiter(L.invitationCheck);
+/** Template test sends, per staff member (after authenticate). */
+export const templateTestLimiter = createRateLimiter({ ...L.templateTest, perUser: true });
 
 /**
  * Public form POSTs and public uploads. Also on in tests, so the limit itself can be tested;

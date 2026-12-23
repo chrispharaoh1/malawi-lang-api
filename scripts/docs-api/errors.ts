@@ -111,6 +111,16 @@ export function uiAction(status: number, code: string): string {
     CAPTCHA_FAILED: 'Reset the CAPTCHA and ask the user to try again.',
     INTERNAL_ERROR: 'Show a generic error with the request_id so support can find it.',
     NOT_IMPLEMENTED: 'Hide the feature; it is not available yet.',
+    MAINTENANCE_MODE:
+      'Show the maintenance page with details.message (request language) and details.ends_at; retry after the Retry-After header (seconds). GET /public/maintenance stays open.',
+    INVITATION_EXPIRED: 'Tell the person the invitation expired and to ask the sender for a new one.',
+    INVITATION_ALREADY_ACCEPTED: 'Offer Sign in (details.action is sign_in).',
+    INVITATION_REVOKED:
+      'details.reason replaced: ask for the latest email; account_closed: contact support.',
+    EMAIL_ALREADY_REGISTERED: 'An account exists: offer Sign in (details.action is sign_in).',
+    TEMPLATE_INVALID: 'Show each details.issues entry next to its field (subject, body, is_active).',
+    TEMPLATE_EXISTS: 'Open the existing template (details.id) instead of creating one.',
+    NO_DEFAULT: 'Hide Reset for templates without a default (has_default false).',
     PROVIDER_NOT_CONFIGURED:
       'The provider is not set up on this server: hide the option (Google sign-in: use GET /public/config auth_methods) or tell staff what is missing (details).',
   };

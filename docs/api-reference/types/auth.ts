@@ -103,6 +103,39 @@ export type AuthAcceptInvitationResponse = {
 };
 
 /**
+ * Request body of POST /api/v1/auth/invitations/check.
+ */
+export type AuthCheckInvitationRequest = {
+  /** min length 20; max length 200 */
+  token: string;
+};
+
+/**
+ * Response of POST /api/v1/auth/invitations/check.
+ * @remarks Inferred from recorded responses (fields seen in tests).
+ */
+export type AuthCheckInvitationResponse = {
+  /** format: email */
+  email: string;
+  full_name: string;
+  /** values seen: staff */
+  user_type: string;
+  role: null | {
+    slug: string;
+    name: string;
+  };
+  organisation: null | {
+    name: string;
+  };
+  invited_by: {
+    full_name: string;
+  };
+  /** format: date-time */
+  expires_at: string;
+  name_required: boolean;
+};
+
+/**
  * Request body of POST /api/v1/auth/login.
  */
 export type AuthLoginRequest = {
@@ -221,7 +254,7 @@ export type AuthRefreshResponse = {
     phone: null;
     full_name: string;
     display_name: null;
-    /** values seen: client */
+    /** values seen: client, staff */
     user_type: string;
     /** values seen: active */
     status: string;

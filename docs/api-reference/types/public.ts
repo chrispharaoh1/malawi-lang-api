@@ -69,7 +69,7 @@ export type PublicCreateCastingRequestResponse = {
  * @remarks Inferred from recorded responses (fields seen in tests).
  */
 export type PublicGetConfigResponse = {
-  business_name: null | string;
+  business_name: null;
   currencies: string[];
   /** values seen: MWK */
   default_currency: string;
@@ -101,7 +101,7 @@ export type PublicGetConfigResponse = {
   };
   tax_name: null;
   tax_rate_percent: null;
-  terms_version: null | string;
+  terms_version: string;
   auth_methods: {
     password: boolean;
     google: boolean;
@@ -272,7 +272,7 @@ export type PublicListFaqsQuery = {
 export type PublicListFaqsItem = {
   /** format: uuid */
   id: string;
-  /** values seen: catfcde7f0a8c */
+  /** values seen: cat0a93e1de02 */
   category: string;
   question: string;
   answer: string;
@@ -329,6 +329,22 @@ export type PublicGetLegalResponse = {
 };
 
 /**
+ * Response of GET /api/v1/public/maintenance.
+ * @remarks Inferred from recorded responses (fields seen in tests).
+ */
+export type PublicGetMaintenanceResponse = {
+  enabled: boolean;
+  message: {
+    en: string;
+    ny: string;
+  };
+  ends_at: null;
+  allow_admin_sign_in: boolean;
+  /** format: date-time */
+  updated_at: string;
+};
+
+/**
  * Response of GET /api/v1/public/pages/{slug}.
  * @remarks Inferred from recorded responses (fields seen in tests).
  */
@@ -338,8 +354,8 @@ export type PublicGetPageResponse = {
   page_type: string;
   title: string;
   seo: {
-    title?: string;
     description?: string;
+    title?: string;
   };
   published_at: null | string;
   /** format: date-time */
@@ -490,7 +506,7 @@ export type PublicGetPortfolioResponse2 = {
     sort_order: number;
     url: null;
   }[];
-  related: {
+  related: Array<{
     slug: string;
     title: string;
     summary: null;
@@ -500,11 +516,11 @@ export type PublicGetPortfolioResponse2 = {
     };
     sector: string;
     languages: string[];
-    client_name: null;
+    client_name: null | string;
     year: null;
     is_featured: boolean;
     cover_url: null;
-  }[];
+  }>;
 };
 
 /**

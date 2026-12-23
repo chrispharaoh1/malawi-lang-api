@@ -9,6 +9,7 @@ import { devStorageEnabled } from './lib/storage.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
 import { limitJsonDepth } from './middleware/json-depth.js';
 import { language } from './middleware/language.js';
+import { maintenanceGate } from './middleware/maintenance-gate.js';
 import { REQUEST_ID_HEADER, requestId } from './middleware/request-id.js';
 import { devStorageRouter } from './modules/dev-storage/dev-storage.routes.js';
 import { healthRouter } from './modules/health/health.routes.js';
@@ -65,6 +66,9 @@ app.use('/api/v1/public', express.json({ limit: '64kb' }));
 app.use(express.json({ limit: '1mb' }));
 app.use(limitJsonDepth);
 app.use(language);
+// Maintenance mode: 503 MAINTENANCE_MODE for everyone but health checks, the public status,
+// webhooks, sign-in and allowed staff (src/services/maintenance-mode.service.ts).
+app.use(maintenanceGate);
 
 // 4. Routes: operations endpoints at the root and every module under /api/v1.
 app.use(healthRouter);

@@ -105,6 +105,9 @@ export const adminSupportController = {
       ),
     );
   }) satisfies RequestHandler,
+  getEnquiry: (async (req, res) => {
+    res.json(await service.getEnquiry(requireUser(req), scope(req), enquiryId(req)));
+  }) satisfies RequestHandler,
   updateEnquiry: (async (req, res) => {
     res.json(
       await service.updateEnquiry(

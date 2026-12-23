@@ -1296,7 +1296,7 @@ export type ListMeConsentsItem = {
   consent_type: string;
   granted: boolean;
   version: null | string;
-  document_id: null;
+  document_id: null | string;
   project_id: null;
   withdraws: null | string;
   /** format: date-time */

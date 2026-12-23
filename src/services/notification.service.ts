@@ -78,15 +78,20 @@ function toVariables(data: Variables): Record<string, string> {
 
 type TemplateRow = Awaited<ReturnType<typeof notificationRepository.findTemplates>>[number];
 
-/** The template for a channel: user's language first, then English; highest version. */
+/**
+ * The template for a channel: the user's language first, then English. Per language only the
+ * highest version counts; when staff switched it off, the next language is tried (an inactive
+ * Chichewa version falls back to English; an inactive English one sends nothing).
+ */
 function pickTemplate(
   templates: readonly TemplateRow[],
   channel: Channel,
   languageOrder: readonly string[],
 ): TemplateRow | null {
   for (const languageId of languageOrder) {
-    const found = templates.find((t) => t.channel === channel && t.language_id === languageId);
-    if (found) return found;
+    // templates come highest version first.
+    const current = templates.find((t) => t.channel === channel && t.language_id === languageId);
+    if (current?.is_active) return current;
   }
   return null;
 }
@@ -139,7 +144,14 @@ export async function notify(input: NotifyInput): Promise<NotifyResult> {
     phone: input.recipient?.phone !== undefined ? input.recipient.phone : (user?.phone ?? null),
     language: input.recipient?.language ?? user?.language ?? 'en',
   };
-  const variables = toVariables({ name: recipient.name, app_url: appUrl(), ...input.data });
+  // Every variable the event allows has a value (empty when the caller has none), so a
+  // template staff edited with any allowed variable always renders.
+  const variables = toVariables({
+    ...Object.fromEntries(definition.variables.map((v) => [v, ''])),
+    name: recipient.name,
+    app_url: appUrl(),
+    ...input.data,
+  });
 
   const languages = await notificationRepository.languageIds([recipient.language, 'en']);
   const languageOrder = [languages.get(recipient.language), languages.get('en')].filter(

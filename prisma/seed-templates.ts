@@ -1,11 +1,10 @@
 /**
  * English notification templates: npm run db:seed:templates
  *
- * Adds email, in_app and sms templates (version 1, English) for every notification event in
- * src/services/notification-events.ts. Safe to run twice: a template that already exists
- * (same code, channel, language and version) is left exactly as it is, so edits made later
- * are never overwritten. To change wording, add a new version (the highest active version is
- * used).
+ * Adds the English email, in_app and sms templates for every notification event in
+ * src/services/notification-events.ts. Safe to run again: templates staff edited are never
+ * overwritten; untouched ones follow a changed default text (rules in
+ * prisma/notification-templates.ts).
  *
  * Chichewa (ny) templates are not included: docs/translations-todo.md lists them for a
  * translator.
@@ -21,9 +20,9 @@ import { seedNotificationTemplates } from './notification-templates.js';
 const prisma = new PrismaClient();
 
 seedNotificationTemplates(prisma)
-  .then(({ added, total }) => {
+  .then(({ added, updated, kept, total }) => {
     console.log(
-      `Notification templates: ${added} added, ${total - added} already there (English only).`,
+      `Notification templates (English only, ${total}): ${added} added, ${updated} updated to a new default, ${kept} edited by staff and kept.`,
     );
   })
   .catch((err: unknown) => {

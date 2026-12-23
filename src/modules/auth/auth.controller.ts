@@ -3,6 +3,7 @@ import { requireUser } from '../../common/request.js';
 import { authService, clientInfo } from './auth.service.js';
 import type {
   AcceptInvitationBody,
+  CheckInvitationBody,
   GoogleBody,
   LoginBody,
   PasswordForgotBody,
@@ -25,12 +26,16 @@ export const authController = {
   }) satisfies RequestHandler,
 
   login: (async (req, res) => {
-    const result = await authService.login(req.body as LoginBody, client(req));
+    const result = await authService.login(req.body as LoginBody, client(req), req.language);
     res.set(NO_STORE).json(result);
   }) satisfies RequestHandler,
 
   google: (async (req, res) => {
-    const result = await authService.loginWithGoogle(req.body as GoogleBody, client(req));
+    const result = await authService.loginWithGoogle(
+      req.body as GoogleBody,
+      client(req),
+      req.language,
+    );
     res.set(NO_STORE).json(result);
   }) satisfies RequestHandler,
 
@@ -74,6 +79,11 @@ export const authController = {
   resetPassword: (async (req, res) => {
     await authService.resetPassword(req.body as PasswordResetBody);
     res.json({ message: 'Your password has been changed. Please sign in again.' });
+  }) satisfies RequestHandler,
+
+  checkInvitation: (async (req, res) => {
+    const result = await authService.checkInvitation((req.body as CheckInvitationBody).token);
+    res.set(NO_STORE).json(result);
   }) satisfies RequestHandler,
 
   acceptInvitation: (async (req, res) => {

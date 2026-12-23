@@ -31,7 +31,7 @@ export type AdminListAuditLogsQuery = {
  */
 export type AdminListAuditLogsItem = {
   id: string;
-  /** values seen: setting.update, ta38b339d.create, ta38b339d.secret, ta38b339d.update */
+  /** values seen: setting.update, t22ffa65c.create, t22ffa65c.secret, t22ffa65c.update */
   action: string;
   /** values seen: fixture, setting */
   entity_type: string;
@@ -64,7 +64,7 @@ export type AdminListAuditLogsResponse = Page<AdminListAuditLogsItem>;
  */
 export type AdminGetAuditLogResponse = {
   id: string;
-  /** values seen: ta38b339d.secret */
+  /** values seen: t22ffa65c.secret */
   action: string;
   /** values seen: fixture */
   entity_type: string;
@@ -132,7 +132,7 @@ export type AdminListConversationsItem = {
       /** values seen: client, linguist, staff */
       user_type: string;
     };
-    /** values seen: sent */
+    /** values seen: deleted, sent */
     status: string;
     body: string;
     /** format: date-time */
@@ -225,9 +225,71 @@ export type AdminListEnquiriesQuery = {
 export type AdminListEnquiriesItem = {
   /** format: uuid */
   id: string;
+  /** values seen: casting, contact, join_team, quote, voice_audition */
+  enquiry_type: string;
+  /** values seen: contacted, converted, new */
+  status: string;
+  name: string;
+  email: null | string;
+  phone: null | string;
+  subject: null | string;
+  message: null | string;
+  /** values seen: text */
+  message_format: string;
+  service_interest: null | string;
+  attachments: {
+    /** format: uuid */
+    file_id: string;
+    name: string;
+    size_bytes: number;
+    /** values seen: audio/mpeg, image/jpeg */
+    mime_type: string;
+  }[];
+  source: null | string;
+  utm: {
+    /** values seen: facebook */
+    utm_source?: string;
+    utm_campaign?: string;
+    utm_term?: string;
+    utm_medium?: string;
+    utm_content?: string;
+  };
+  consent_privacy: boolean;
+  assignee: null | {
+    /** format: uuid */
+    id: string;
+    full_name: string;
+  };
+  converted_project: null | {
+    /** format: uuid */
+    id: string;
+    reference: string;
+    title: string;
+    /** values seen: draft */
+    status: string;
+  };
+  /** format: date-time */
+  created_at: string;
+  /** format: date-time */
+  updated_at: string;
+};
+
+/**
+ * Response of GET /api/v1/admin/enquiries.
+ * @remarks Inferred from recorded responses (fields seen in tests).
+ */
+export type AdminListEnquiriesResponse = Page<AdminListEnquiriesItem>;
+
+/**
+ * Response of GET /api/v1/admin/enquiries/{enquiryId}.
+ * @remarks Inferred from recorded responses (fields seen in tests).
+ */
+export type AdminGetEnquiryResponse = {
+  /** format: uuid */
+  id: string;
   /** values seen: contact */
   enquiry_type: string;
-  /** values seen: contacted, new */
+  /** values seen: new */
   status: string;
   name: string;
   /** format: email */
@@ -240,14 +302,7 @@ export type AdminListEnquiriesItem = {
   service_interest: null;
   attachments: unknown[];
   source: null;
-  utm: {
-    utm_term: string;
-    utm_medium: string;
-    /** values seen: facebook */
-    utm_source: string;
-    utm_content: string;
-    utm_campaign: string;
-  };
+  utm: Record<string, unknown>;
   consent_privacy: boolean;
   assignee: null | {
     /** format: uuid */
@@ -260,12 +315,6 @@ export type AdminListEnquiriesItem = {
   /** format: date-time */
   updated_at: string;
 };
-
-/**
- * Response of GET /api/v1/admin/enquiries.
- * @remarks Inferred from recorded responses (fields seen in tests).
- */
-export type AdminListEnquiriesResponse = Page<AdminListEnquiriesItem>;
 
 /**
  * Request body of PATCH /api/v1/admin/enquiries/{enquiryId}.
@@ -286,7 +335,7 @@ export type AdminUpdateEnquiryResponse = {
   id: string;
   /** values seen: contact */
   enquiry_type: string;
-  /** values seen: contacted */
+  /** values seen: contacted, new */
   status: string;
   name: string;
   /** format: email */
@@ -300,12 +349,12 @@ export type AdminUpdateEnquiryResponse = {
   attachments: unknown[];
   source: null;
   utm: {
-    utm_term: string;
-    utm_medium: string;
+    utm_term?: string;
+    utm_medium?: string;
     /** values seen: facebook */
-    utm_source: string;
-    utm_content: string;
-    utm_campaign: string;
+    utm_source?: string;
+    utm_content?: string;
+    utm_campaign?: string;
   };
   consent_privacy: boolean;
   assignee: {
@@ -457,7 +506,7 @@ export type AdminListIntegrationsResponse = {
         api_url?: null;
         phone_number_id?: null;
         host?: null;
-        port?: null;
+        port?: number;
         secure?: boolean;
         user?: null;
         from?: null;
@@ -516,14 +565,21 @@ export type AdminReplaceIntegrationResponse = {
     variables: unknown[];
     summary: {
       host: null;
-      port: null;
+      port: number;
       secure: boolean;
       user: null;
       from: null;
     };
   };
   matches_environment: boolean;
-  last_test: null;
+  last_test: {
+    ok: boolean;
+    message: string;
+    /** format: date-time */
+    tested_at: string;
+    /** format: uuid */
+    tested_by: string;
+  };
   /** format: date-time */
   updated_at: string;
   updated_by: {
@@ -545,6 +601,371 @@ export type AdminTestIntegrationResponse = {
   tested_at: string;
   /** format: uuid */
   tested_by: string;
+};
+
+/**
+ * Request body of POST /api/v1/admin/maintenance-mode.
+ */
+export type AdminMaintenanceModeRequest = {
+  enabled: boolean;
+  message?: {
+    en?: string | null;
+    ny?: string | null;
+  };
+  ends_at?: string | null;
+  allow_admin_sign_in?: boolean;
+};
+
+/**
+ * Response of POST /api/v1/admin/maintenance-mode.
+ * @remarks Inferred from recorded responses (fields seen in tests).
+ */
+export type AdminMaintenanceModeResponse = {
+  enabled: boolean;
+  message: {
+    en: string;
+    ny: string;
+  };
+  ends_at: null | string;
+  allow_admin_sign_in: boolean;
+  /** format: date-time */
+  updated_at: string;
+  updated_by: {
+    /** format: uuid */
+    id: string;
+    full_name: string;
+  };
+  /** format: date-time */
+  switched_at: string;
+  switched_by: {
+    /** format: uuid */
+    id: string;
+    full_name: string;
+  };
+};
+
+/**
+ * Query parameters of GET /api/v1/admin/notification-templates.
+ */
+export type AdminListNotificationTemplatesQuery = {
+  event?: "verify_email" | "password_reset" | "invitation" | "project_submitted" | "project_submitted_staff" | "quote_request_received" | "new_enquiry" | "quote_accepted" | "quote_declined" | "quote_changes_requested" | "quote_expired" | "payment_confirmed" | "payment_confirmed_staff" | "payment_failed" | "payment_proof_rejected" | "invoice_sent" | "payment_amount_mismatch" | "task_overdue" | "payment_proof_submitted" | "deliverable_ready" | "deliverable_approved" | "revision_requested" | "revision_declined" | "new_message" | "ticket_created" | "ticket_reply" | "critical_setting_changed" | "quote_sent" | "task_assigned" | "task_unassigned" | "task_submitted" | "task_returned" | "task_approved" | "task_unblocked" | "work_started" | "request_assigned" | "project_officer_assigned";
+  channel?: "email" | "sms" | "in_app";
+  language?: "en" | "ny";
+  is_active?: boolean;
+  /** max length 200 */
+  q?: string;
+};
+
+/**
+ * Response of GET /api/v1/admin/notification-templates.
+ * @remarks Inferred from recorded responses (fields seen in tests).
+ */
+export type AdminListNotificationTemplatesResponse = {
+  results: Array<{
+    /** format: uuid */
+    id: string;
+    /** values seen: critical_setting_changed, deliverable_approved, deliverable_ready, invitation, invoice_sent, new_enquiry, new_message, password_reset, payment_amount_mismatch, payment_confirmed, payment_confirmed_staff, payment_failed, payment_proof_rejected, payment_proof_submitted, project_officer_assigned, project_submitted, project_submitted_staff, quote_accepted, quote_changes_requested, ticket_reply */
+    event: string;
+    /** values seen: email, sms */
+    channel: string;
+    language: string;
+    subject: null | string;
+    body: string;
+    is_active: boolean;
+    version: number;
+    /** format: date-time */
+    updated_at: string;
+    updated_by: null | {
+      /** format: uuid */
+      id: string;
+      full_name: string;
+    };
+    is_edited: boolean;
+    has_default: boolean;
+    variables: unknown[];
+  }>;
+};
+
+/**
+ * Request body of POST /api/v1/admin/notification-templates.
+ */
+export type AdminCreateNotificationTemplateRequest = {
+  event: "verify_email" | "password_reset" | "invitation" | "project_submitted" | "project_submitted_staff" | "quote_request_received" | "new_enquiry" | "quote_accepted" | "quote_declined" | "quote_changes_requested" | "quote_expired" | "payment_confirmed" | "payment_confirmed_staff" | "payment_failed" | "payment_proof_rejected" | "invoice_sent" | "payment_amount_mismatch" | "task_overdue" | "payment_proof_submitted" | "deliverable_ready" | "deliverable_approved" | "revision_requested" | "revision_declined" | "new_message" | "ticket_created" | "ticket_reply" | "critical_setting_changed" | "quote_sent" | "task_assigned" | "task_unassigned" | "task_submitted" | "task_returned" | "task_approved" | "task_unblocked" | "work_started" | "request_assigned" | "project_officer_assigned";
+  channel: "email" | "sms" | "in_app";
+  language: "en" | "ny";
+  subject?: string | null;
+  /** max length 50000 */
+  body: string;
+  is_active?: boolean;
+};
+
+/**
+ * Response of POST /api/v1/admin/notification-templates.
+ * @remarks Inferred from recorded responses (fields seen in tests).
+ */
+export type AdminCreateNotificationTemplateResponse = {
+  /** format: uuid */
+  id: string;
+  /** values seen: quote_accepted */
+  event: string;
+  /** values seen: email */
+  channel: string;
+  language: string;
+  subject: string;
+  body: string;
+  is_active: boolean;
+  version: number;
+  /** format: date-time */
+  updated_at: string;
+  updated_by: {
+    /** format: uuid */
+    id: string;
+    full_name: string;
+  };
+  is_edited: boolean;
+  has_default: boolean;
+  variables: unknown[];
+};
+
+/**
+ * Response of GET /api/v1/admin/notification-templates/{id}.
+ * @remarks Inferred from recorded responses (fields seen in tests).
+ */
+export type AdminGetNotificationTemplateResponse = {
+  /** format: uuid */
+  id: string;
+  /** values seen: ticket_reply */
+  event: string;
+  /** values seen: email */
+  channel: string;
+  language: string;
+  subject: string;
+  body: string;
+  is_active: boolean;
+  version: number;
+  /** format: date-time */
+  updated_at: string;
+  updated_by: {
+    /** format: uuid */
+    id: string;
+    full_name: string;
+  };
+  is_edited: boolean;
+  has_default: boolean;
+  variables: unknown[];
+};
+
+/**
+ * Request body of PATCH /api/v1/admin/notification-templates/{id}.
+ */
+export type AdminUpdateNotificationTemplateRequest = {
+  subject?: string | null;
+  /** max length 50000 */
+  body?: string;
+  is_active?: boolean;
+  /** minimum 1 */
+  version: number;
+};
+
+/**
+ * Response of PATCH /api/v1/admin/notification-templates/{id}.
+ * @remarks Inferred from recorded responses (fields seen in tests).
+ */
+export type AdminUpdateNotificationTemplateResponse = {
+  /** format: uuid */
+  id: string;
+  /** values seen: ticket_reply */
+  event: string;
+  /** values seen: email */
+  channel: string;
+  language: string;
+  subject: string;
+  body: string;
+  is_active: boolean;
+  version: number;
+  /** format: date-time */
+  updated_at: string;
+  updated_by: {
+    /** format: uuid */
+    id: string;
+    full_name: string;
+  };
+  is_edited: boolean;
+  has_default: boolean;
+  variables: unknown[];
+};
+
+/**
+ * Request body of POST /api/v1/admin/notification-templates/{id}/reset.
+ */
+export type AdminResetNotificationTemplateRequest = {
+  /** minimum 1 */
+  version?: number;
+};
+
+/**
+ * Response of POST /api/v1/admin/notification-templates/{id}/reset.
+ * @remarks Inferred from recorded responses (fields seen in tests).
+ */
+export type AdminResetNotificationTemplateResponse = {
+  /** format: uuid */
+  id: string;
+  /** values seen: ticket_reply */
+  event: string;
+  /** values seen: email */
+  channel: string;
+  language: string;
+  subject: string;
+  body: string;
+  is_active: boolean;
+  version: number;
+  /** format: date-time */
+  updated_at: string;
+  updated_by: {
+    /** format: uuid */
+    id: string;
+    full_name: string;
+  };
+  is_edited: boolean;
+  has_default: boolean;
+  variables: unknown[];
+};
+
+/**
+ * Response of POST /api/v1/admin/notification-templates/{id}/test.
+ * @remarks Inferred from recorded responses (fields seen in tests).
+ */
+export type AdminTestNotificationTemplateResponse = {
+  sent: boolean;
+  /** values seen: email */
+  channel: string;
+  /** format: email */
+  to: string;
+};
+
+/**
+ * Query parameters of GET /api/v1/admin/notification-templates/{id}/versions.
+ */
+export type AdminListNotificationTemplateVersionsQuery = {
+  /** minimum 1; default 1 */
+  page?: number;
+  /** minimum 1; maximum 100; default 20 */
+  page_size?: number;
+};
+
+/**
+ * One item of GET /api/v1/admin/notification-templates/{id}/versions.
+ * @remarks Inferred from recorded responses.
+ */
+export type AdminListNotificationTemplateVersionsItem = {
+  /** format: uuid */
+  id: string;
+  version: number;
+  /** values seen: edit, original, reset */
+  action: string;
+  subject: string;
+  body: string;
+  is_active: boolean;
+  changed_fields: string[];
+  changed_by: null | {
+    /** format: uuid */
+    id: string;
+    full_name: string;
+  };
+  /** format: date-time */
+  changed_at: string;
+};
+
+/**
+ * Response of GET /api/v1/admin/notification-templates/{id}/versions.
+ * @remarks Inferred from recorded responses (fields seen in tests).
+ */
+export type AdminListNotificationTemplateVersionsResponse = Page<AdminListNotificationTemplateVersionsItem>;
+
+/**
+ * Response of GET /api/v1/admin/notification-templates/events.
+ * @remarks Inferred from recorded responses (fields seen in tests).
+ */
+export type AdminListNotificationTemplateEventsResponse = {
+  placeholder: {
+    syntax: string;
+    name_pattern: string;
+    spaces_inside_braces: boolean;
+    logic: boolean;
+    unknown_variable: string;
+    escaping: string;
+  };
+  formats: {
+    email: {
+      subject: string;
+      body: string;
+    };
+    sms: {
+      subject: string;
+      body: string;
+    };
+    in_app: {
+      subject: string;
+      body: string;
+    };
+  };
+  limits: {
+    email: {
+      subject: number;
+      body: number;
+    };
+    in_app: {
+      subject: number;
+      body: number;
+    };
+    sms: {
+      subject: number;
+      body: number;
+    };
+  };
+  /** Free-form JSON */
+  sms: unknown;
+  email_html: {
+    allowed_tags: string[];
+    link_attribute: string;
+    link_schemes: string[];
+  };
+  required_variables_on: string[];
+  results: {
+    /** values seen: deliverable_ready, invitation, invoice_sent, new_enquiry, password_reset, payment_amount_mismatch, payment_confirmed, payment_confirmed_staff, payment_failed, payment_proof_rejected, payment_proof_submitted, project_submitted, project_submitted_staff, quote_accepted, quote_changes_requested, quote_declined, quote_expired, quote_request_received, task_overdue, verify_email */
+    event: string;
+    audience: string;
+    account: boolean;
+    title: string;
+    variables: unknown[];
+  }[];
+};
+
+/**
+ * Request body of POST /api/v1/admin/notification-templates/preview.
+ */
+export type AdminPreviewNotificationTemplateRequest = {
+  event: "verify_email" | "password_reset" | "invitation" | "project_submitted" | "project_submitted_staff" | "quote_request_received" | "new_enquiry" | "quote_accepted" | "quote_declined" | "quote_changes_requested" | "quote_expired" | "payment_confirmed" | "payment_confirmed_staff" | "payment_failed" | "payment_proof_rejected" | "invoice_sent" | "payment_amount_mismatch" | "task_overdue" | "payment_proof_submitted" | "deliverable_ready" | "deliverable_approved" | "revision_requested" | "revision_declined" | "new_message" | "ticket_created" | "ticket_reply" | "critical_setting_changed" | "quote_sent" | "task_assigned" | "task_unassigned" | "task_submitted" | "task_returned" | "task_approved" | "task_unblocked" | "work_started" | "request_assigned" | "project_officer_assigned";
+  channel: "email" | "sms" | "in_app";
+  language?: "en" | "ny";
+  subject?: string | null;
+  /** max length 50000 */
+  body: string;
+};
+
+/**
+ * Response of POST /api/v1/admin/notification-templates/preview.
+ * @remarks Inferred from recorded responses (fields seen in tests).
+ */
+export type AdminPreviewNotificationTemplateResponse = {
+  subject: null | string;
+  body: string;
+  text: null | string;
+  sms: null | {
+    encoding: string;
+    characters: number;
+    parts: number;
+  };
 };
 
 /**
@@ -586,6 +1007,140 @@ export type AdminGetOfficerAvailableItem = {
  * @remarks Inferred from recorded responses (fields seen in tests).
  */
 export type AdminGetOfficerAvailableResponse = Page<AdminGetOfficerAvailableItem>;
+
+/**
+ * Response of GET /api/v1/admin/reports.
+ * @remarks Inferred from recorded responses (fields seen in tests).
+ */
+export type AdminListReportsResponse = {
+  results: Array<{
+    key: string;
+    title: string;
+    group: string;
+    description: string;
+    uses_range: boolean;
+    filters: string[];
+    status_values: string[] | null;
+    group_by: null | {
+      options: string[];
+      default: string;
+    };
+    tables: {
+      key: string;
+      title: string;
+      uses_group_by: boolean;
+    }[];
+    definitions: {
+      term: string;
+      meaning: string;
+    }[];
+  }>;
+  time_zone: string;
+  default_range_days: number;
+  max_range_months: number;
+  max_csv_rows: number;
+};
+
+/**
+ * Query parameters of GET /api/v1/admin/reports/{key}.
+ */
+export type AdminGetReportQuery = {
+  /** format: date */
+  from?: string;
+  /** format: date */
+  to?: string;
+  group_by?: "day" | "week" | "month" | "status" | "service" | "language_pair" | "organisation" | "payment_method" | "provider" | "linguist" | "task_type" | "stage" | "reason_type";
+  table?: "breakdown" | "late" | "no_pay_rate" | "return_reasons" | "top_clients" | "notifications" | "webhooks" | "files" | "jobs" | "maintenance";
+  /** default "json" */
+  format?: "json" | "csv";
+  /** minimum 1; default 1 */
+  page?: number;
+  /** minimum 1; maximum 100; default 20 */
+  page_size?: number;
+  /** min length 1; max length 30 */
+  service?: string;
+  /** min length 1; max length 8 */
+  source_language?: string;
+  /** min length 1; max length 8 */
+  target_language?: string;
+  /** format: uuid */
+  organisation?: string;
+  /** format: uuid */
+  linguist?: string;
+  /** min length 1; max length 30 */
+  status?: string;
+  currency?: "MWK" | "USD";
+};
+
+/**
+ * Response of GET /api/v1/admin/reports/{key}.
+ * @remarks Inferred from recorded responses (fields seen in tests).
+ */
+export type AdminGetReportResponse = {
+  key: string;
+  title: string;
+  group: string;
+  /** format: date */
+  from: string;
+  /** format: date */
+  to: string;
+  time_zone: string;
+  uses_range: boolean;
+  /** format: date-time */
+  generated_at: string;
+  group_by: null | string;
+  table: string;
+  filters: {
+    /** values seen: MWK, USD */
+    currency?: string;
+    service?: string;
+    /** values seen: failed, submitted */
+    status?: string;
+    /** format: uuid */
+    organisation?: string;
+    /** format: uuid */
+    linguist?: string;
+  };
+  currency_notes: string[];
+  summary: Array<{
+    key: string;
+    label: string;
+    value: null | number | string;
+    /** values seen: MWK, USD, count, hours, number, percent */
+    unit: string;
+    /** values seen: MWK, USD */
+    currency?: string;
+  }>;
+  series: Array<{
+    key: string;
+    label: string;
+    /** values seen: MWK, USD, count */
+    unit: string;
+    points: Array<{
+      /** format: date */
+      x: string;
+      y: number | string;
+    }>;
+    /** values seen: MWK, USD */
+    currency?: string;
+  }>;
+  columns: {
+    key: string;
+    label: string;
+    /** values seen: boolean, count, date, datetime, hours, money, number, percent, text */
+    type: string;
+    /** values seen: MWK, USD */
+    currency?: string;
+  }[];
+  rows: unknown[];
+  pagination: {
+    count: number;
+    page: number;
+    page_size: number;
+    next: null | string;
+    previous: null;
+  };
+};
 
 /**
  * Response of GET /api/v1/admin/revisions/{revisionId}.
@@ -946,11 +1501,11 @@ export type AdminListSupportTicketsItem = {
   reference: string;
   subject: string;
   description: string;
-  /** values seen: delivery, technical */
+  /** values seen: billing, delivery, other, technical */
   category: string;
-  /** values seen: normal */
+  /** values seen: high, normal */
   priority: string;
-  /** values seen: closed, open */
+  /** values seen: closed, in_progress, open */
   status: string;
   /** values seen: portal */
   source: string;
@@ -976,11 +1531,9 @@ export type AdminListSupportTicketsItem = {
     id: string;
     full_name: string;
   };
-  /** format: uuid */
-  conversation_id: string;
-  /** format: date-time */
-  first_response_due_at: string;
-  first_responded_at: null;
+  conversation_id: null | string;
+  first_response_due_at: null | string;
+  first_responded_at: null | string;
   resolved_at: null | string;
   /** format: date-time */
   created_at: string;

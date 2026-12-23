@@ -286,6 +286,7 @@ model deliverables {
 
   @@unique([service_request_id, version, format], map: "uq_deliverables_service_request_id_version_format")
   @@index([service_request_id], map: "ix_deliverables_service_request_id")
+  @@index([delivered_at], map: "ix_deliverables_delivered_at")
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
@@ -311,6 +312,7 @@ model enquiries {
   projects             projects? @relation(fields: [converted_project_id], references: [id], onUpdate: NoAction, map: "fk_enquiries_converted_project_id")
 
   @@index([status], map: "ix_enquiries_status")
+  @@index([created_at], map: "ix_enquiries_created_at")
 }
 
 model entity_tags {
@@ -393,6 +395,8 @@ model files {
   @@index([delete_after], map: "ix_files_delete_after")
   @@index([project_id], map: "ix_files_project_id")
   @@index([project_id, kind], map: "ix_files_project_id_kind")
+  @@index([created_at], map: "ix_files_created_at")
+  @@index([scan_status], map: "ix_files_scan_status")
 }
 
 model glossaries {
@@ -513,6 +517,7 @@ model invoices {
   @@index([due_at], map: "ix_invoices_due_at")
   @@index([project_id], map: "ix_invoices_project_id")
   @@index([status], map: "ix_invoices_status")
+  @@index([issued_at], map: "ix_invoices_issued_at")
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
@@ -707,6 +712,7 @@ model notification_deliveries {
 
   @@index([notification_id], map: "ix_notification_deliveries_notification_id")
   @@index([status], map: "ix_notification_deliveries_status")
+  @@index([created_at], map: "ix_notification_deliveries_created_at")
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
@@ -723,22 +729,41 @@ model notification_preferences {
   @@unique([user_id, event_type, channel], map: "uq_notification_preferences_user_id_event_type_channel")
 }
 
+/// Changes to a notification template (Prompt B10). This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model notification_template_history {
+  id                     String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  template_id            String                 @db.Uuid
+  version                Int
+  action                 String                 @db.VarChar(10)
+  subject                String?                @db.VarChar(200)
+  body                   String
+  is_active              Boolean
+  changed_fields         Json                   @default("[]")
+  changed_by             String?                @db.Uuid
+  changed_at             DateTime               @default(now()) @db.Timestamptz(6)
+  notification_templates notification_templates @relation(fields: [template_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_notification_template_history_template_id")
+  users                  users?                 @relation(fields: [changed_by], references: [id], onUpdate: NoAction, map: "fk_notification_template_history_changed_by")
+
+  @@index([template_id, changed_at], map: "ix_notification_template_history_template_id")
+}
+
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model notification_templates {
-  id                      String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  code                    String                    @db.VarChar(60)
-  channel                 String                    @db.VarChar(10)
-  language_id             String                    @db.Uuid
-  subject                 String?                   @db.VarChar(200)
-  body                    String
-  variables               Json                      @default("[]")
-  whatsapp_template_id    String?                   @db.VarChar(100)
-  version                 Int                       @default(1)
-  is_active               Boolean                   @default(true)
-  created_at              DateTime                  @default(now()) @db.Timestamptz(6)
-  updated_at              DateTime                  @default(now()) @db.Timestamptz(6)
-  notification_deliveries notification_deliveries[]
-  languages               languages                 @relation(fields: [language_id], references: [id], onUpdate: NoAction, map: "fk_notification_templates_language_id")
+  id                            String                          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code                          String                          @db.VarChar(60)
+  channel                       String                          @db.VarChar(10)
+  language_id                   String                          @db.Uuid
+  subject                       String?                         @db.VarChar(200)
+  body                          String
+  variables                     Json                            @default("[]")
+  whatsapp_template_id          String?                         @db.VarChar(100)
+  version                       Int                             @default(1)
+  is_active                     Boolean                         @default(true)
+  created_at                    DateTime                        @default(now()) @db.Timestamptz(6)
+  updated_at                    DateTime                        @default(now()) @db.Timestamptz(6)
+  notification_deliveries       notification_deliveries[]
+  languages                     languages                       @relation(fields: [language_id], references: [id], onUpdate: NoAction, map: "fk_notification_templates_language_id")
+  notification_template_history notification_template_history[]
 
   @@unique([code, channel, language_id, version], map: "uq_notification_templates_code_channel_language_id_version")
 }
@@ -900,6 +925,8 @@ model payments {
   @@index([invoice_id, status], map: "ix_payments_invoice_id_status")
   @@index([status], map: "ix_payments_status")
   @@index([status, expires_at], map: "ix_payments_status_expires_at")
+  @@index([initiated_at], map: "ix_payments_initiated_at")
+  @@index([confirmed_at], map: "ix_payments_confirmed_at")
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
@@ -1093,16 +1120,17 @@ model projects {
   @@index([status], map: "ix_projects_status")
   @@index([status, deadline_at], map: "ix_projects_status_deadline_at")
   @@index([title(ops: raw("gin_trgm_ops"))], map: "ix_projects_title_trgm", type: Gin)
+  @@index([submitted_at], map: "ix_projects_submitted_at")
 }
 
 model project_officers {
-  project_id                                String    @db.Uuid
-  user_id                                   String    @db.Uuid
-  assigned_by                               String?   @db.Uuid
-  assigned_at                               DateTime  @default(now()) @db.Timestamptz(6)
-  users_project_officers_assigned_byTousers users?    @relation("project_officers_assigned_byTousers", fields: [assigned_by], references: [id], onUpdate: NoAction, map: "fk_project_officers_assigned_by")
-  projects                                  projects  @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_project_officers_project_id")
-  users_project_officers_user_idTousers     users     @relation("project_officers_user_idTousers", fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_project_officers_user_id")
+  project_id                                String   @db.Uuid
+  user_id                                   String   @db.Uuid
+  assigned_by                               String?  @db.Uuid
+  assigned_at                               DateTime @default(now()) @db.Timestamptz(6)
+  users_project_officers_assigned_byTousers users?   @relation("project_officers_assigned_byTousers", fields: [assigned_by], references: [id], onUpdate: NoAction, map: "fk_project_officers_assigned_by")
+  projects                                  projects @relation(fields: [project_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_project_officers_project_id")
+  users_project_officers_user_idTousers     users    @relation("project_officers_user_idTousers", fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_project_officers_user_id")
 
   @@id([project_id, user_id])
   @@index([user_id], map: "ix_project_officers_user_id")
@@ -1166,6 +1194,7 @@ model quality_reviews {
 
   @@index([reviewer_id], map: "ix_quality_reviews_reviewer_id")
   @@index([task_id], map: "ix_quality_reviews_task_id")
+  @@index([reviewed_at], map: "ix_quality_reviews_reviewed_at")
 }
 
 model quote_items {
@@ -1303,6 +1332,7 @@ model revision_requests {
 
   @@index([deliverable_id], map: "ix_revision_requests_deliverable_id")
   @@index([status], map: "ix_revision_requests_status")
+  @@index([created_at], map: "ix_revision_requests_created_at")
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
@@ -1411,6 +1441,7 @@ model service_requests {
   @@index([service_id], map: "ix_service_requests_service_id")
   @@index([service_id, status], map: "ix_service_requests_service_id_status")
   @@index([status], map: "ix_service_requests_status")
+  @@index([created_at], map: "ix_service_requests_created_at")
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
@@ -1577,6 +1608,8 @@ model support_tickets {
   @@index([assigned_to], map: "ix_support_tickets_assigned_to")
   @@index([status], map: "ix_support_tickets_status")
   @@index([user_id], map: "ix_support_tickets_user_id")
+  @@index([created_at], map: "ix_support_tickets_created_at")
+  @@index([resolved_at], map: "ix_support_tickets_resolved_at")
 }
 
 model tags {
@@ -1621,6 +1654,7 @@ model tasks {
   @@index([service_request_id], map: "ix_tasks_service_request_id")
   @@index([service_request_id, sequence], map: "ix_tasks_service_request_id_sequence")
   @@index([status], map: "ix_tasks_status")
+  @@index([approved_at], map: "ix_tasks_approved_at")
 }
 
 model tax_rates {
@@ -1835,29 +1869,29 @@ model user_sessions {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model users {
-  id                                                          String                      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  email                                                       String?                     @unique @db.Citext
-  phone                                                       String?                     @unique @db.VarChar(20)
+  id                                                          String                          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email                                                       String?                         @unique @db.Citext
+  phone                                                       String?                         @unique @db.VarChar(20)
   password_hash                                               String?
-  full_name                                                   String                      @db.VarChar(150)
-  display_name                                                String?                     @db.VarChar(80)
-  avatar_file_id                                              String?                     @db.Uuid
-  user_type                                                   String                      @db.VarChar(10)
-  status                                                      String                      @default("active") @db.VarChar(10)
-  language                                                    String                      @default("en") @db.VarChar(5)
-  timezone                                                    String                      @default("Africa/Blantyre") @db.VarChar(40)
-  email_verified_at                                           DateTime?                   @db.Timestamptz(6)
-  phone_verified_at                                           DateTime?                   @db.Timestamptz(6)
-  two_factor_enabled                                          Boolean                     @default(false)
+  full_name                                                   String                          @db.VarChar(150)
+  display_name                                                String?                         @db.VarChar(80)
+  avatar_file_id                                              String?                         @db.Uuid
+  user_type                                                   String                          @db.VarChar(10)
+  status                                                      String                          @default("active") @db.VarChar(10)
+  language                                                    String                          @default("en") @db.VarChar(5)
+  timezone                                                    String                          @default("Africa/Blantyre") @db.VarChar(40)
+  email_verified_at                                           DateTime?                       @db.Timestamptz(6)
+  phone_verified_at                                           DateTime?                       @db.Timestamptz(6)
+  two_factor_enabled                                          Boolean                         @default(false)
   two_factor_secret_enc                                       String?
-  google_sub                                                  String?                     @unique @db.VarChar(64)
-  marketing_opt_in                                            Boolean                     @default(false)
-  last_login_at                                               DateTime?                   @db.Timestamptz(6)
-  failed_login_count                                          Int                         @default(0)
-  locked_until                                                DateTime?                   @db.Timestamptz(6)
-  created_at                                                  DateTime                    @default(now()) @db.Timestamptz(6)
-  updated_at                                                  DateTime                    @default(now()) @db.Timestamptz(6)
-  deleted_at                                                  DateTime?                   @db.Timestamptz(6)
+  google_sub                                                  String?                         @unique @db.VarChar(64)
+  marketing_opt_in                                            Boolean                         @default(false)
+  last_login_at                                               DateTime?                       @db.Timestamptz(6)
+  failed_login_count                                          Int                             @default(0)
+  locked_until                                                DateTime?                       @db.Timestamptz(6)
+  created_at                                                  DateTime                        @default(now()) @db.Timestamptz(6)
+  updated_at                                                  DateTime                        @default(now()) @db.Timestamptz(6)
+  deleted_at                                                  DateTime?                       @db.Timestamptz(6)
   ai_datasets                                                 ai_datasets[]
   api_keys                                                    api_keys[]
   audit_logs                                                  audit_logs[]
@@ -1866,65 +1900,66 @@ model users {
   consent_records                                             consent_records[]
   content_versions                                            content_versions[]
   conversation_participants                                   conversation_participants[]
-  data_requests_data_requests_handled_byTousers               data_requests[]             @relation("data_requests_handled_byTousers")
-  data_requests_data_requests_user_idTousers                  data_requests[]             @relation("data_requests_user_idTousers")
+  data_requests_data_requests_handled_byTousers               data_requests[]                 @relation("data_requests_handled_byTousers")
+  data_requests_data_requests_user_idTousers                  data_requests[]                 @relation("data_requests_user_idTousers")
   deliverables                                                deliverables[]
   enquiries                                                   enquiries[]
   exchange_rates                                              exchange_rates[]
-  files_files_uploaded_byTousers                              files[]                     @relation("files_uploaded_byTousers")
+  files_files_uploaded_byTousers                              files[]                         @relation("files_uploaded_byTousers")
   idempotency_keys                                            idempotency_keys[]
   internal_notes                                              internal_notes[]
   invoices                                                    invoices[]
-  linguist_payouts_linguist_payouts_approved_byTousers        linguist_payouts[]          @relation("linguist_payouts_approved_byTousers")
-  linguist_payouts_linguist_payouts_user_idTousers            linguist_payouts[]          @relation("linguist_payouts_user_idTousers")
+  linguist_payouts_linguist_payouts_approved_byTousers        linguist_payouts[]              @relation("linguist_payouts_approved_byTousers")
+  linguist_payouts_linguist_payouts_user_idTousers            linguist_payouts[]              @relation("linguist_payouts_user_idTousers")
   linguist_profiles                                           linguist_profiles?
+  notification_template_history                               notification_template_history[]
   login_attempts                                              login_attempts[]
   messages                                                    messages[]
   notification_deliveries                                     notification_deliveries[]
   notification_preferences                                    notification_preferences[]
   notifications                                               notifications[]
-  organisation_members_organisation_members_invited_byTousers organisation_members[]      @relation("organisation_members_invited_byTousers")
-  organisation_members_organisation_members_user_idTousers    organisation_members[]      @relation("organisation_members_user_idTousers")
-  organisations_organisations_account_manager_idTousers       organisations[]             @relation("organisations_account_manager_idTousers")
-  organisations_organisations_owner_user_idTousers            organisations[]             @relation("organisations_owner_user_idTousers")
-  payment_proofs_payment_proofs_reviewed_byTousers            payment_proofs[]            @relation("payment_proofs_reviewed_byTousers")
-  payment_proofs_payment_proofs_submitted_byTousers           payment_proofs[]            @relation("payment_proofs_submitted_byTousers")
-  payments_payments_client_user_idTousers                     payments[]                  @relation("payments_client_user_idTousers")
-  payments_payments_confirmed_byTousers                       payments[]                  @relation("payments_confirmed_byTousers")
+  organisation_members_organisation_members_invited_byTousers organisation_members[]          @relation("organisation_members_invited_byTousers")
+  organisation_members_organisation_members_user_idTousers    organisation_members[]          @relation("organisation_members_user_idTousers")
+  organisations_organisations_account_manager_idTousers       organisations[]                 @relation("organisations_account_manager_idTousers")
+  organisations_organisations_owner_user_idTousers            organisations[]                 @relation("organisations_owner_user_idTousers")
+  payment_proofs_payment_proofs_reviewed_byTousers            payment_proofs[]                @relation("payment_proofs_reviewed_byTousers")
+  payment_proofs_payment_proofs_submitted_byTousers           payment_proofs[]                @relation("payment_proofs_submitted_byTousers")
+  payments_payments_client_user_idTousers                     payments[]                      @relation("payments_client_user_idTousers")
+  payments_payments_confirmed_byTousers                       payments[]                      @relation("payments_confirmed_byTousers")
   payout_accounts                                             payout_accounts[]
   price_rules                                                 price_rules[]
-  projects_projects_assigned_officer_idTousers                projects[]                  @relation("projects_assigned_officer_idTousers")
-  projects_projects_client_user_idTousers                     projects[]                  @relation("projects_client_user_idTousers")
-  project_officers_project_officers_assigned_byTousers        project_officers[]          @relation("project_officers_assigned_byTousers")
-  project_officers_project_officers_user_idTousers            project_officers[]          @relation("project_officers_user_idTousers")
+  projects_projects_assigned_officer_idTousers                projects[]                      @relation("projects_assigned_officer_idTousers")
+  projects_projects_client_user_idTousers                     projects[]                      @relation("projects_client_user_idTousers")
+  project_officers_project_officers_assigned_byTousers        project_officers[]              @relation("project_officers_assigned_byTousers")
+  project_officers_project_officers_user_idTousers            project_officers[]              @relation("project_officers_user_idTousers")
   promo_redemptions                                           promo_redemptions[]
   quality_reviews                                             quality_reviews[]
-  quotes_quotes_accepted_byTousers                            quotes[]                    @relation("quotes_accepted_byTousers")
-  quotes_quotes_prepared_byTousers                            quotes[]                    @relation("quotes_prepared_byTousers")
-  refunds_refunds_approved_byTousers                          refunds[]                   @relation("refunds_approved_byTousers")
-  refunds_refunds_requested_byTousers                         refunds[]                   @relation("refunds_requested_byTousers")
+  quotes_quotes_accepted_byTousers                            quotes[]                        @relation("quotes_accepted_byTousers")
+  quotes_quotes_prepared_byTousers                            quotes[]                        @relation("quotes_prepared_byTousers")
+  refunds_refunds_approved_byTousers                          refunds[]                       @relation("refunds_approved_byTousers")
+  refunds_refunds_requested_byTousers                         refunds[]                       @relation("refunds_requested_byTousers")
   revision_comments                                           revision_comments[]
-  revision_requests_revision_requests_requested_byTousers     revision_requests[]         @relation("revision_requests_requested_byTousers")
-  revision_requests_revision_requests_resolved_byTousers      revision_requests[]         @relation("revision_requests_resolved_byTousers")
+  revision_requests_revision_requests_requested_byTousers     revision_requests[]             @relation("revision_requests_requested_byTousers")
+  revision_requests_revision_requests_resolved_byTousers      revision_requests[]             @relation("revision_requests_resolved_byTousers")
   saved_views                                                 saved_views[]
   service_requests                                            service_requests[]
   settings                                                    settings[]
   site_pages                                                  site_pages[]
   status_history                                              status_history[]
   style_guides                                                style_guides[]
-  support_tickets_support_tickets_assigned_toTousers          support_tickets[]           @relation("support_tickets_assigned_toTousers")
-  support_tickets_support_tickets_user_idTousers              support_tickets[]           @relation("support_tickets_user_idTousers")
+  support_tickets_support_tickets_assigned_toTousers          support_tickets[]               @relation("support_tickets_assigned_toTousers")
+  support_tickets_support_tickets_user_idTousers              support_tickets[]               @relation("support_tickets_user_idTousers")
   tasks                                                       tasks[]
   team_members                                                team_members[]
   transcript_segments                                         transcript_segments[]
   transcripts                                                 transcripts[]
   translation_memory                                          translation_memory[]
-  translation_units_translation_units_edited_byTousers        translation_units[]         @relation("translation_units_edited_byTousers")
-  translation_units_translation_units_reviewed_byTousers      translation_units[]         @relation("translation_units_reviewed_byTousers")
-  user_roles_user_roles_assigned_byTousers                    user_roles[]                @relation("user_roles_assigned_byTousers")
-  user_roles_user_roles_user_idTousers                        user_roles[]                @relation("user_roles_user_idTousers")
+  translation_units_translation_units_edited_byTousers        translation_units[]             @relation("translation_units_edited_byTousers")
+  translation_units_translation_units_reviewed_byTousers      translation_units[]             @relation("translation_units_reviewed_byTousers")
+  user_roles_user_roles_assigned_byTousers                    user_roles[]                    @relation("user_roles_assigned_byTousers")
+  user_roles_user_roles_user_idTousers                        user_roles[]                    @relation("user_roles_user_idTousers")
   user_sessions                                               user_sessions[]
-  files_users_avatar_file_idTofiles                           files?                      @relation("users_avatar_file_idTofiles", fields: [avatar_file_id], references: [id], onUpdate: NoAction, map: "fk_users_avatar_file_id")
+  files_users_avatar_file_idTofiles                           files?                          @relation("users_avatar_file_idTofiles", fields: [avatar_file_id], references: [id], onUpdate: NoAction, map: "fk_users_avatar_file_id")
   voice_artists                                               voice_artists[]
   wallet_transactions                                         wallet_transactions[]
   wallets                                                     wallets?
@@ -1932,6 +1967,7 @@ model users {
   @@index([full_name(ops: raw("gin_trgm_ops"))], map: "ix_users_name_trgm", type: Gin)
   @@index([status], map: "ix_users_status")
   @@index([user_type], map: "ix_users_user_type")
+  @@index([user_type, created_at], map: "ix_users_user_type_created_at")
 }
 
 model voice_artists {
@@ -2051,4 +2087,5 @@ model webhook_events {
   updated_at   DateTime  @default(now()) @db.Timestamptz(6)
 
   @@unique([provider, event_id], map: "uq_webhook_events_provider_event_id")
+  @@index([created_at], map: "ix_webhook_events_created_at")
 }

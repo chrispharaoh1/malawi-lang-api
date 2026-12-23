@@ -434,7 +434,8 @@ describe('sessions and passwords', () => {
     expect(resent.status).toBe(202);
     expect(resent.body).toMatchObject({ sent: 'invitation', sent_by: 'email' });
     const second = spy.mock.calls[0][0].token;
-    expect((await accept(first!)).status).toBe(400);
+    // The resend replaced the first link.
+    expectError(await accept(first!), 409, 'INVITATION_REVOKED');
     expect((await accept(second)).status).toBe(200);
     expectError(
       await adminPost(admin, `/users/${user.id}/reset-password`, { x: 1 }),
