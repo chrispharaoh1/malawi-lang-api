@@ -7,6 +7,7 @@ import { integrationNeedsReauth } from './integrations.service.js';
 import { adminSettingsController as c } from './settings.controller.js';
 import {
   emptyBody,
+  maintenanceModeBody,
   providerParams,
   putIntegrationBody,
   putSettingBody,
@@ -17,14 +18,15 @@ import { settingNeedsReauth } from './settings.service.js';
 /**
  * API_Endpoints.md "Admin > Audit, settings, compliance and utilities": settings and
  * integrations (Phase 1). Mounted under /admin, after authenticate and requireStaff.
- * TODO(phase-2): POST /admin/maintenance-mode, legal documents, data requests.
+ * POST /admin/maintenance-mode (built ahead of Phase 2, Prompt B10).
+ * TODO(phase-2): legal documents, data requests.
  */
 export const adminSettingsRouter = Router();
 
 const VIEW = requirePermission('settings:view');
 const EDIT = requirePermission('settings:edit');
 
-adminSettingsRouter.use(['/settings', '/integrations'], noStore);
+adminSettingsRouter.use(['/settings', '/integrations', '/maintenance-mode'], noStore);
 
 adminSettingsRouter.get('/settings', VIEW, c.list);
 adminSettingsRouter.put(
@@ -33,6 +35,13 @@ adminSettingsRouter.put(
   validate({ params: settingKeyParams, body: putSettingBody }),
   requireReauth({ when: settingNeedsReauth }),
   c.put,
+);
+
+adminSettingsRouter.post(
+  '/maintenance-mode',
+  EDIT,
+  validate({ body: maintenanceModeBody }),
+  c.maintenanceMode,
 );
 
 adminSettingsRouter.get('/integrations', VIEW, c.listIntegrations);

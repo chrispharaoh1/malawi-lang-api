@@ -476,8 +476,7 @@ export type AdminListLinguistsItem = {
     level: string;
     rate_override: null;
   }[];
-  /** format: date-time */
-  last_login_at: string;
+  last_login_at: null | string;
   /** format: date-time */
   created_at: string;
   suitability?: {

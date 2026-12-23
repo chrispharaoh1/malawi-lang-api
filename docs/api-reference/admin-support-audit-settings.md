@@ -4,14 +4,14 @@
 
 Support inbox, enquiries, conversations, audit log, settings, integrations, templates and reports.
 
-40 endpoints: 23 implemented, 17 planned. Shared conventions (auth, errors, pagination, files, statuses): [README](README.md). All endpoints: [INDEX](INDEX.md).
+46 endpoints: 34 implemented, 12 planned. Shared conventions (auth, errors, pagination, files, statuses): [README](README.md). All endpoints: [INDEX](INDEX.md).
 
 ## Contents
 
 - Requests: [GET /admin/revisions/{revisionId}](#get-admin-revisions-revisionid), [POST /admin/revisions/{revisionId}/decision](#post-admin-revisions-revisionid-decision)
 - Projects: [GET /admin/officers/available](#get-admin-officers-available)
-- Support inbox, enquiries and conversations: [GET /admin/support/tickets](#get-admin-support-tickets), [GET /admin/support/tickets/{ticketId}](#get-admin-support-tickets-ticketid), [POST /admin/support/tickets/{ticketId}/reply](#post-admin-support-tickets-ticketid-reply), [POST /admin/support/tickets/{ticketId}/note](#post-admin-support-tickets-ticketid-note), [PATCH /admin/support/tickets/{ticketId}](#patch-admin-support-tickets-ticketid), [POST /admin/support/tickets/{ticketId}/assign](#post-admin-support-tickets-ticketid-assign), [POST /admin/support/tickets/{ticketId}/resolve](#post-admin-support-tickets-ticketid-resolve), [GET /admin/enquiries](#get-admin-enquiries), [PATCH /admin/enquiries/{enquiryId}](#patch-admin-enquiries-enquiryid), [POST /admin/enquiries/{enquiryId}/convert](#post-admin-enquiries-enquiryid-convert), [GET /admin/conversations](#get-admin-conversations), [POST /admin/conversations/{conversationId}/messages](#post-admin-conversations-conversationid-messages)
-- Notifications and templates: [GET /admin/notification-templates](#get-admin-notification-templates), [POST /admin/notification-templates](#post-admin-notification-templates), [PATCH /admin/notification-templates/{id}](#patch-admin-notification-templates-id), [POST /admin/notification-templates/{id}/test](#post-admin-notification-templates-id-test), [GET /admin/notification-deliveries](#get-admin-notification-deliveries), [POST /admin/notification-deliveries/{id}/retry](#post-admin-notification-deliveries-id-retry)
+- Support inbox, enquiries and conversations: [GET /admin/support/tickets](#get-admin-support-tickets), [GET /admin/support/tickets/{ticketId}](#get-admin-support-tickets-ticketid), [POST /admin/support/tickets/{ticketId}/reply](#post-admin-support-tickets-ticketid-reply), [POST /admin/support/tickets/{ticketId}/note](#post-admin-support-tickets-ticketid-note), [PATCH /admin/support/tickets/{ticketId}](#patch-admin-support-tickets-ticketid), [POST /admin/support/tickets/{ticketId}/assign](#post-admin-support-tickets-ticketid-assign), [POST /admin/support/tickets/{ticketId}/resolve](#post-admin-support-tickets-ticketid-resolve), [GET /admin/enquiries](#get-admin-enquiries), [GET /admin/enquiries/{enquiryId}](#get-admin-enquiries-enquiryid), [PATCH /admin/enquiries/{enquiryId}](#patch-admin-enquiries-enquiryid), [POST /admin/enquiries/{enquiryId}/convert](#post-admin-enquiries-enquiryid-convert), [GET /admin/conversations](#get-admin-conversations), [POST /admin/conversations/{conversationId}/messages](#post-admin-conversations-conversationid-messages)
+- Notifications and templates: [GET /admin/notification-templates](#get-admin-notification-templates), [GET /admin/notification-templates/events](#get-admin-notification-templates-events), [GET /admin/notification-templates/{id}](#get-admin-notification-templates-id), [POST /admin/notification-templates](#post-admin-notification-templates), [PATCH /admin/notification-templates/{id}](#patch-admin-notification-templates-id), [POST /admin/notification-templates/preview](#post-admin-notification-templates-preview), [POST /admin/notification-templates/{id}/test](#post-admin-notification-templates-id-test), [POST /admin/notification-templates/{id}/reset](#post-admin-notification-templates-id-reset), [GET /admin/notification-templates/{id}/versions](#get-admin-notification-templates-id-versions), [GET /admin/notification-deliveries](#get-admin-notification-deliveries), [POST /admin/notification-deliveries/{id}/retry](#post-admin-notification-deliveries-id-retry)
 - Reports: [GET /admin/reports/overview](#get-admin-reports-overview), [GET /admin/reports/revenue](#get-admin-reports-revenue), [GET /admin/reports/services](#get-admin-reports-services), [GET /admin/reports/turnaround](#get-admin-reports-turnaround), [GET /admin/reports/quality](#get-admin-reports-quality), [GET /admin/reports/clients](#get-admin-reports-clients), [GET /admin/reports/linguists](#get-admin-reports-linguists), [POST /admin/reports/exports](#post-admin-reports-exports), [GET /admin/reports/exports/{exportId}](#get-admin-reports-exports-exportid)
 - Files: [POST /admin/files/{fileId}/rescan](#post-admin-files-fileid-rescan)
 - Audit, settings, compliance and utilities: [GET /admin/audit-logs](#get-admin-audit-logs), [GET /admin/audit-logs/{logId}](#get-admin-audit-logs-logid), [GET /admin/audit-logs/export](#get-admin-audit-logs-export), [GET /admin/settings](#get-admin-settings), [PUT /admin/settings/{key}](#put-admin-settings-key), [GET /admin/integrations](#get-admin-integrations), [PUT /admin/integrations/{provider}](#put-admin-integrations-provider), [POST /admin/integrations/{provider}/test](#post-admin-integrations-provider-test), [POST /admin/maintenance-mode](#post-admin-maintenance-mode)
@@ -134,11 +134,11 @@ Example (recorded, ids fake, personal data replaced):
   "requested_by": {
     "id": "00000000-0000-4000-8000-000000000002",
     "full_name": "Takondwa Mbewe",
-    "email": "officer.demo@example.com"
+    "email": "transcriber.demo@example.com"
   },
   "comment_count": 1,
-  "created_at": "2026-12-20T10:03:13.058Z",
-  "updated_at": "2026-12-20T10:03:13.058Z",
+  "created_at": "2026-12-23T06:10:13.941Z",
+  "updated_at": "2026-12-23T06:10:13.941Z",
   "resolved_at": null,
   "resolved_by": null,
   "decision": null,
@@ -147,29 +147,29 @@ Example (recorded, ids fake, personal data replaced):
     "version": 1,
     "format": "srt",
     "status": "delivered",
-    "delivered_at": "2026-12-20T10:03:12.964Z",
-    "auto_complete_at": "2027-01-03T10:03:12.964Z",
+    "delivered_at": "2026-12-23T06:10:13.827Z",
+    "auto_complete_at": "2027-01-06T06:10:13.827Z",
     "file": {
       "id": "00000000-0000-4000-8000-000000000004",
-      "name": "REQ-0068-subtitles-v1-en.srt",
+      "name": "REQ-0442-subtitles-v1-en.srt",
       "mime_type": "application/x-subrip",
       "size_bytes": 97
     }
   },
   "service_request": {
     "id": "00000000-0000-4000-8000-000000000005",
-    "reference": "REQ-0068",
+    "reference": "REQ-0442",
     "status": "revision_requested"
   },
   "project": {
     "id": "00000000-0000-4000-8000-000000000006",
-    "reference": "PRJ-0071",
+    "reference": "PRJ-0510",
     "title": "Tasks"
   },
   "tasks_reopened": [
     {
       "id": "00000000-0000-4000-8000-000000000007",
-      "reference": "TSK-0167",
+      "reference": "TSK-0893",
       "task_type": "subtitle_timing",
       "status": "in_progress",
       "assignee": {
@@ -180,7 +180,7 @@ Example (recorded, ids fake, personal data replaced):
     },
     {
       "id": "00000000-0000-4000-8000-000000000009",
-      "reference": "TSK-0169",
+      "reference": "TSK-0895",
       "task_type": "qa_review",
       "status": "queued",
       "assignee": null,
@@ -192,10 +192,10 @@ Example (recorded, ids fake, personal data replaced):
     "open_revisions": 1,
     "open_revisions_left": 2,
     "free_window_days": 7,
-    "free_window_ends_at": "2026-12-27T10:03:12.964Z",
+    "free_window_ends_at": "2026-12-30T06:10:13.827Z",
     "within_free_window": true,
     "decline_window_hours": 72,
-    "decline_until": "2026-12-23T10:03:13.058Z",
+    "decline_until": "2026-12-26T06:10:13.941Z",
     "can_decline": false,
     "decline_blocked_reason": "REVISION_WORK_STARTED"
   },
@@ -212,8 +212,8 @@ Example (recorded, ids fake, personal data replaced):
       "anchor_ref": null,
       "comment": "Move this to 4 s",
       "is_resolved": false,
-      "created_at": "2026-12-20T10:03:13.059Z",
-      "updated_at": "2026-12-20T10:03:13.059Z"
+      "created_at": "2026-12-23T06:10:13.941Z",
+      "updated_at": "2026-12-23T06:10:13.941Z"
     }
   ]
 }
@@ -382,12 +382,12 @@ Example (recorded, ids fake, personal data replaced):
   "requested_by": {
     "id": "00000000-0000-4000-8000-000000000002",
     "full_name": "Takondwa Mbewe",
-    "email": "officer.demo@example.com"
+    "email": "transcriber.demo@example.com"
   },
   "comment_count": 1,
-  "created_at": "2026-12-20T10:03:12.213Z",
-  "updated_at": "2026-12-20T10:03:12.326Z",
-  "resolved_at": "2026-12-20T10:03:12.327Z",
+  "created_at": "2026-12-23T06:10:12.813Z",
+  "updated_at": "2026-12-23T06:10:12.927Z",
+  "resolved_at": "2026-12-23T06:10:12.928Z",
   "resolved_by": {
     "id": "00000000-0000-4000-8000-000000000003",
     "full_name": "Mphatso Chirwa"
@@ -399,36 +399,36 @@ Example (recorded, ids fake, personal data replaced):
       "id": "00000000-0000-4000-8000-000000000003",
       "full_name": "Mphatso Chirwa"
     },
-    "decided_at": "2026-12-20T10:03:12.377Z"
+    "decided_at": "2026-12-23T06:10:12.980Z"
   },
   "deliverable": {
     "id": "00000000-0000-4000-8000-000000000004",
     "version": 1,
     "format": "srt",
     "status": "delivered",
-    "delivered_at": "2026-12-20T10:03:12.126Z",
-    "auto_complete_at": "2027-01-03T10:03:12.327Z",
+    "delivered_at": "2026-12-23T06:10:12.737Z",
+    "auto_complete_at": "2027-01-06T06:10:12.928Z",
     "file": {
       "id": "00000000-0000-4000-8000-000000000005",
-      "name": "REQ-0067-subtitles-v1-en.srt",
+      "name": "REQ-0441-subtitles-v1-en.srt",
       "mime_type": "application/x-subrip",
       "size_bytes": 97
     }
   },
   "service_request": {
     "id": "00000000-0000-4000-8000-000000000006",
-    "reference": "REQ-0067",
+    "reference": "REQ-0441",
     "status": "delivered"
   },
   "project": {
     "id": "00000000-0000-4000-8000-000000000007",
-    "reference": "PRJ-0070",
+    "reference": "PRJ-0509",
     "title": "Tasks"
   },
   "tasks_reopened": [
     {
       "id": "00000000-0000-4000-8000-000000000008",
-      "reference": "TSK-0161",
+      "reference": "TSK-0887",
       "task_type": "subtitle_timing",
       "status": "approved",
       "assignee": {
@@ -439,7 +439,7 @@ Example (recorded, ids fake, personal data replaced):
     },
     {
       "id": "00000000-0000-4000-8000-00000000000a",
-      "reference": "TSK-0163",
+      "reference": "TSK-0889",
       "task_type": "qa_review",
       "status": "approved",
       "assignee": null,
@@ -451,10 +451,10 @@ Example (recorded, ids fake, personal data replaced):
     "open_revisions": 0,
     "open_revisions_left": 3,
     "free_window_days": 7,
-    "free_window_ends_at": "2026-12-27T10:03:12.126Z",
+    "free_window_ends_at": "2026-12-30T06:10:12.737Z",
     "within_free_window": true,
     "decline_window_hours": 72,
-    "decline_until": "2026-12-23T10:03:12.213Z",
+    "decline_until": "2026-12-26T06:10:12.813Z",
     "can_decline": false,
     "decline_blocked_reason": "REVISION_ALREADY_DECIDED"
   },
@@ -471,8 +471,8 @@ Example (recorded, ids fake, personal data replaced):
       "anchor_ref": null,
       "comment": "Move this to 4 s",
       "is_resolved": false,
-      "created_at": "2026-12-20T10:03:12.213Z",
-      "updated_at": "2026-12-20T10:03:12.213Z"
+      "created_at": "2026-12-23T06:10:12.813Z",
+      "updated_at": "2026-12-23T06:10:12.813Z"
     }
   ]
 }
@@ -538,7 +538,7 @@ Query parameters:
 | `project_id` | string (uuid) | no |  |
 | `sort` | string | no | max length 200; default "full_name" |
 
-Example query: `?q=client.demo%40example.com&project_id=00000000-0000-4000-8000-000000000001`
+Example query: `?q=transcriber.demo%40example.com&project_id=00000000-0000-4000-8000-000000000001`
 
 #### Response
 
@@ -574,7 +574,7 @@ Example (recorded, ids fake, personal data replaced):
     {
       "id": "00000000-0000-4000-8000-000000000002",
       "full_name": "Mphatso Chirwa",
-      "email": "client.demo@example.com",
+      "email": "transcriber.demo@example.com",
       "roles": [
         {
           "slug": "officer",
@@ -595,7 +595,7 @@ Example (recorded, ids fake, personal data replaced):
 | 400 | `VALIDATION_ERROR` | The request is not valid | seen in tests |
 | 401 | `TOKEN_EXPIRED` | The access token has expired: refresh it | middleware |
 | 401 | `UNAUTHORIZED` | No or invalid access token | middleware |
-| 403 | `PERMISSION_DENIED` | You need the "projects:view_all" permission to do this | seen in tests |
+| 403 | `PERMISSION_DENIED` | You need the "requests:assign" permission to do this | seen in tests |
 
 Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLOAD_TOO_LARGE or 400 JSON_TOO_DEEP for a bad JSON body. See [README](README.md#errors).
 
@@ -655,24 +655,24 @@ Fields (inferred from recorded responses):
 | Field | Type | Nullable | Present | Notes |
 | --- | --- | --- | --- | --- |
 | `count` | number | no | always |  |
-| `next` | null (only null seen) | yes | always |  |
+| `next` | string | yes | always |  |
 | `previous` | null (only null seen) | yes | always |  |
 | `results` | object[] | no | always |  |
 | `results[].id` | string (uuid) | no | always |  |
 | `results[].reference` | string | no | always |  |
 | `results[].subject` | string | no | always |  |
 | `results[].description` | string | no | always |  |
-| `results[].category` | string | no | always | seen: delivery, technical |
-| `results[].priority` | string | no | always | seen: normal |
-| `results[].status` | string | no | always | seen: closed, open |
+| `results[].category` | string | no | always | seen: billing, delivery, other |
+| `results[].priority` | string | no | always | seen: high, normal |
+| `results[].status` | string | no | always | seen: closed, in_progress, open |
 | `results[].source` | string | no | always | seen: portal |
 | `results[].client` | object | no | always |  |
 | `results[].client.id` | string (uuid) | no | always |  |
 | `results[].client.full_name` | string | no | always |  |
 | `results[].client.email` | string (email) | no | always |  |
 | `results[].client.phone` | null (only null seen) | yes | always |  |
-| `results[].client.user_type` | string | no | always | seen: client, linguist |
-| `results[].organisation_id` | string (uuid) | yes | always |  |
+| `results[].client.user_type` | string | no | always | seen: client |
+| `results[].organisation_id` | null (only null seen) | yes | always |  |
 | `results[].project` | object | yes | always |  |
 | `results[].project.id` | string (uuid) | no | always |  |
 | `results[].project.reference` | string | no | always |  |
@@ -680,9 +680,9 @@ Fields (inferred from recorded responses):
 | `results[].assignee` | object | yes | always |  |
 | `results[].assignee.id` | string (uuid) | no | always |  |
 | `results[].assignee.full_name` | string | no | always |  |
-| `results[].conversation_id` | string (uuid) | no | always |  |
-| `results[].first_response_due_at` | string (date-time) | no | always |  |
-| `results[].first_responded_at` | null (only null seen) | yes | always |  |
+| `results[].conversation_id` | string (uuid) | yes | always |  |
+| `results[].first_response_due_at` | string (date-time) | yes | always |  |
+| `results[].first_responded_at` | string (date-time) | yes | always |  |
 | `results[].resolved_at` | string (date-time) | yes | always |  |
 | `results[].created_at` | string (date-time) | no | always |  |
 | `results[].updated_at` | string (date-time) | no | always |  |
@@ -691,13 +691,13 @@ Example (recorded, ids fake, personal data replaced):
 
 ```json
 {
-  "count": 10,
-  "next": null,
+  "count": 32,
+  "next": "/api/v1/admin/support/tickets?page=2",
   "previous": null,
   "results": [
     {
       "id": "00000000-0000-4000-8000-000000000001",
-      "reference": "TCK-0010",
+      "reference": "TCK-0032",
       "subject": "Cannot download my file",
       "description": "The download link says expired.",
       "category": "delivery",
@@ -715,37 +715,37 @@ Example (recorded, ids fake, personal data replaced):
       "project": null,
       "assignee": null,
       "conversation_id": "00000000-0000-4000-8000-000000000003",
-      "first_response_due_at": "2026-12-21T10:02:32.911Z",
+      "first_response_due_at": "2026-12-24T06:11:21.349Z",
       "first_responded_at": null,
       "resolved_at": null,
-      "created_at": "2026-12-20T10:02:32.913Z",
-      "updated_at": "2026-12-20T10:02:32.913Z"
+      "created_at": "2026-12-23T06:11:21.357Z",
+      "updated_at": "2026-12-23T06:11:21.357Z"
     },
     {
       "id": "00000000-0000-4000-8000-000000000004",
-      "reference": "TCK-0009",
-      "subject": "Cannot download my transcript",
-      "description": "The download button does nothing.",
-      "category": "technical",
+      "reference": "TCK-0031",
+      "subject": "Cannot download my file",
+      "description": "The download link says expired.",
+      "category": "delivery",
       "priority": "normal",
-      "status": "open",
+      "status": "in_progress",
       "source": "portal",
       "client": {
         "id": "00000000-0000-4000-8000-000000000005",
         "full_name": "Takondwa Mbewe",
-        "email": "transcriber.demo@example.com",
+        "email": "officer.demo@example.com",
         "phone": null,
         "user_type": "client"
       },
-      "organisation_id": "00000000-0000-4000-8000-000000000006",
+      "organisation_id": null,
       "project": null,
       "assignee": null,
-      "conversation_id": "00000000-0000-4000-8000-000000000007",
-      "first_response_due_at": "2026-12-21T10:02:12.750Z",
-      "first_responded_at": null,
+      "conversation_id": "00000000-0000-4000-8000-000000000006",
+      "first_response_due_at": "2026-12-24T06:07:47.036Z",
+      "first_responded_at": "2026-12-23T06:07:47.101Z",
       "resolved_at": null,
-      "created_at": "2026-12-20T10:02:12.754Z",
-      "updated_at": "2026-12-20T10:02:12.754Z"
+      "created_at": "2026-12-23T06:07:47.044Z",
+      "updated_at": "2026-12-23T06:07:47.086Z"
     }
   ]
 }
@@ -851,7 +851,7 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000001",
-  "reference": "TCK-0013",
+  "reference": "TCK-0035",
   "subject": "Cannot download my file",
   "description": "The download link says expired.",
   "category": "delivery",
@@ -869,11 +869,11 @@ Example (recorded, ids fake, personal data replaced):
   "project": null,
   "assignee": null,
   "conversation_id": "00000000-0000-4000-8000-000000000003",
-  "first_response_due_at": "2026-12-21T10:02:34.347Z",
-  "first_responded_at": "2026-12-20T10:02:34.407Z",
+  "first_response_due_at": "2026-12-24T06:11:22.688Z",
+  "first_responded_at": "2026-12-23T06:11:22.771Z",
   "resolved_at": null,
-  "created_at": "2026-12-20T10:02:34.349Z",
-  "updated_at": "2026-12-20T10:02:34.395Z",
+  "created_at": "2026-12-23T06:11:22.695Z",
+  "updated_at": "2026-12-23T06:11:22.758Z",
   "messages": [
     {
       "id": "00000000-0000-4000-8000-000000000004",
@@ -890,7 +890,7 @@ Example (recorded, ids fake, personal data replaced):
       "attachments": [],
       "reply_to_id": null,
       "edited_at": null,
-      "created_at": "2026-12-20T10:02:34.348Z",
+      "created_at": "2026-12-23T06:11:22.689Z",
       "internal": false
     },
     {
@@ -908,7 +908,7 @@ Example (recorded, ids fake, personal data replaced):
       "attachments": [],
       "reply_to_id": null,
       "edited_at": null,
-      "created_at": "2026-12-20T10:02:34.397Z",
+      "created_at": "2026-12-23T06:11:22.757Z",
       "internal": false
     }
   ]
@@ -1031,7 +1031,7 @@ Example (recorded, ids fake, personal data replaced):
 {
   "ticket": {
     "id": "00000000-0000-4000-8000-000000000001",
-    "reference": "TCK-0013",
+    "reference": "TCK-0035",
     "subject": "Cannot download my file",
     "description": "The download link says expired.",
     "category": "delivery",
@@ -1049,11 +1049,11 @@ Example (recorded, ids fake, personal data replaced):
     "project": null,
     "assignee": null,
     "conversation_id": "00000000-0000-4000-8000-000000000003",
-    "first_response_due_at": "2026-12-21T10:02:34.347Z",
-    "first_responded_at": "2026-12-20T10:02:34.407Z",
+    "first_response_due_at": "2026-12-24T06:11:22.688Z",
+    "first_responded_at": "2026-12-23T06:11:22.771Z",
     "resolved_at": null,
-    "created_at": "2026-12-20T10:02:34.349Z",
-    "updated_at": "2026-12-20T10:02:34.395Z"
+    "created_at": "2026-12-23T06:11:22.695Z",
+    "updated_at": "2026-12-23T06:11:22.758Z"
   },
   "message": {
     "id": "00000000-0000-4000-8000-000000000004",
@@ -1070,7 +1070,7 @@ Example (recorded, ids fake, personal data replaced):
     "attachments": [],
     "reply_to_id": null,
     "edited_at": null,
-    "created_at": "2026-12-20T10:02:34.397Z",
+    "created_at": "2026-12-23T06:11:22.757Z",
     "internal": false
   }
 }
@@ -1136,7 +1136,7 @@ Example (recorded):
 
 ```json
 {
-  "body": "Client is upset. INTERNAL--0250-481b-8eb7-"
+  "body": "Client is upset. INTERNAL--3225-4378-8d37-"
 }
 ```
 
@@ -1195,7 +1195,7 @@ Example (recorded, ids fake, personal data replaced):
 {
   "ticket": {
     "id": "00000000-0000-4000-8000-000000000001",
-    "reference": "TCK-0013",
+    "reference": "TCK-0035",
     "subject": "Cannot download my file",
     "description": "The download link says expired.",
     "category": "delivery",
@@ -1213,11 +1213,11 @@ Example (recorded, ids fake, personal data replaced):
     "project": null,
     "assignee": null,
     "conversation_id": "00000000-0000-4000-8000-000000000003",
-    "first_response_due_at": "2026-12-21T10:02:34.347Z",
-    "first_responded_at": "2026-12-20T10:02:34.407Z",
+    "first_response_due_at": "2026-12-24T06:11:22.688Z",
+    "first_responded_at": "2026-12-23T06:11:22.771Z",
     "resolved_at": null,
-    "created_at": "2026-12-20T10:02:34.349Z",
-    "updated_at": "2026-12-20T10:02:34.395Z"
+    "created_at": "2026-12-23T06:11:22.695Z",
+    "updated_at": "2026-12-23T06:11:22.758Z"
   },
   "message": {
     "id": "00000000-0000-4000-8000-000000000004",
@@ -1230,11 +1230,11 @@ Example (recorded, ids fake, personal data replaced):
     "message_type": "internal",
     "channel": "portal",
     "status": "sent",
-    "body": "Client is upset. INTERNAL--0250-481b-8eb7-",
+    "body": "Client is upset. INTERNAL--3225-4378-8d37-",
     "attachments": [],
     "reply_to_id": null,
     "edited_at": null,
-    "created_at": "2026-12-20T10:02:34.554Z",
+    "created_at": "2026-12-23T06:11:23.828Z",
     "internal": true
   }
 }
@@ -1344,7 +1344,7 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000001",
-  "reference": "TCK-0014",
+  "reference": "TCK-0036",
   "subject": "Cannot download my file",
   "description": "The download link says expired.",
   "category": "billing",
@@ -1362,11 +1362,11 @@ Example (recorded, ids fake, personal data replaced):
   "project": null,
   "assignee": null,
   "conversation_id": "00000000-0000-4000-8000-000000000003",
-  "first_response_due_at": "2026-12-21T10:02:34.830Z",
+  "first_response_due_at": "2026-12-24T06:11:24.102Z",
   "first_responded_at": null,
   "resolved_at": null,
-  "created_at": "2026-12-20T10:02:34.832Z",
-  "updated_at": "2026-12-20T10:02:34.884Z"
+  "created_at": "2026-12-23T06:11:24.109Z",
+  "updated_at": "2026-12-23T06:11:24.160Z"
 }
 ```
 
@@ -1473,7 +1473,7 @@ Example (recorded, ids fake, personal data replaced):
 {
   "ticket": {
     "id": "00000000-0000-4000-8000-000000000002",
-    "reference": "TCK-0011",
+    "reference": "TCK-0033",
     "subject": "Cannot download my file",
     "description": "The download link says expired.",
     "category": "delivery",
@@ -1494,11 +1494,11 @@ Example (recorded, ids fake, personal data replaced):
       "full_name": "Mphatso Chirwa"
     },
     "conversation_id": "00000000-0000-4000-8000-000000000004",
-    "first_response_due_at": "2026-12-21T10:02:33.901Z",
+    "first_response_due_at": "2026-12-24T06:11:22.302Z",
     "first_responded_at": null,
     "resolved_at": null,
-    "created_at": "2026-12-20T10:02:33.903Z",
-    "updated_at": "2026-12-20T10:02:34.047Z"
+    "created_at": "2026-12-23T06:11:22.310Z",
+    "updated_at": "2026-12-23T06:11:22.425Z"
   },
   "changed": true
 }
@@ -1621,7 +1621,7 @@ Example (recorded, ids fake, personal data replaced):
 {
   "ticket": {
     "id": "00000000-0000-4000-8000-000000000001",
-    "reference": "TCK-0014",
+    "reference": "TCK-0036",
     "subject": "Cannot download my file",
     "description": "The download link says expired.",
     "category": "billing",
@@ -1639,11 +1639,11 @@ Example (recorded, ids fake, personal data replaced):
     "project": null,
     "assignee": null,
     "conversation_id": "00000000-0000-4000-8000-000000000003",
-    "first_response_due_at": "2026-12-21T10:02:34.830Z",
-    "first_responded_at": "2026-12-20T10:02:34.986Z",
-    "resolved_at": "2026-12-20T10:02:34.999Z",
-    "created_at": "2026-12-20T10:02:34.832Z",
-    "updated_at": "2026-12-20T10:02:34.997Z"
+    "first_response_due_at": "2026-12-24T06:11:24.102Z",
+    "first_responded_at": "2026-12-23T06:11:24.211Z",
+    "resolved_at": "2026-12-23T06:11:24.223Z",
+    "created_at": "2026-12-23T06:11:24.109Z",
+    "updated_at": "2026-12-23T06:11:24.227Z"
   },
   "message": {
     "id": "00000000-0000-4000-8000-000000000004",
@@ -1660,7 +1660,7 @@ Example (recorded, ids fake, personal data replaced):
     "attachments": [],
     "reply_to_id": null,
     "edited_at": null,
-    "created_at": "2026-12-20T10:02:34.970Z",
+    "created_at": "2026-12-23T06:11:24.199Z",
     "internal": false
   },
   "changed": true
@@ -1724,8 +1724,6 @@ Query parameters:
 | `to` | string (date) | no |  |
 | `sort` | string | no | max length 200; default "-created_at" |
 
-Example query: `?status=contacted&assignee=me&q=admin.demo%40example.com`
-
 #### Response
 
 Success: 200 · Content-Type: application/json
@@ -1737,32 +1735,40 @@ Fields (inferred from recorded responses):
 | Field | Type | Nullable | Present | Notes |
 | --- | --- | --- | --- | --- |
 | `count` | number | no | always |  |
-| `next` | null (only null seen) | yes | always |  |
+| `next` | string | yes | always |  |
 | `previous` | null (only null seen) | yes | always |  |
 | `results` | object[] | no | always |  |
 | `results[].id` | string (uuid) | no | always |  |
-| `results[].enquiry_type` | string | no | always | seen: contact |
-| `results[].status` | string | no | always | seen: contacted, new |
+| `results[].enquiry_type` | string | no | always | seen: contact, join_team, quote |
+| `results[].status` | string | no | always | seen: contacted, converted, new |
 | `results[].name` | string | no | always |  |
-| `results[].email` | string (email) | no | always |  |
-| `results[].phone` | null (only null seen) | yes | always |  |
-| `results[].subject` | string | no | always |  |
-| `results[].message` | string | no | always |  |
+| `results[].email` | string (email) | yes | always |  |
+| `results[].phone` | string | yes | always |  |
+| `results[].subject` | string | yes | always |  |
+| `results[].message` | string | yes | always |  |
 | `results[].message_format` | string | no | always | seen: text |
 | `results[].service_interest` | null (only null seen) | yes | always |  |
-| `results[].attachments` | array | no | always |  |
-| `results[].source` | null (only null seen) | yes | always |  |
+| `results[].attachments` | object[] | no | always |  |
+| `results[].attachments[].file_id` | string (uuid) | no | always |  |
+| `results[].attachments[].name` | string | no | always |  |
+| `results[].attachments[].size_bytes` | number | no | always |  |
+| `results[].attachments[].mime_type` | string | no | always | seen: audio/mpeg |
+| `results[].source` | string | yes | always | seen: client_portal |
 | `results[].utm` | object | no | always |  |
-| `results[].utm.utm_term` | string | no | always |  |
-| `results[].utm.utm_medium` | string | no | always |  |
-| `results[].utm.utm_source` | string | no | always | seen: facebook |
-| `results[].utm.utm_content` | string | no | always |  |
-| `results[].utm.utm_campaign` | string | no | always |  |
+| `results[].utm.utm_term` | string | no | sometimes |  |
+| `results[].utm.utm_medium` | string | no | sometimes |  |
+| `results[].utm.utm_source` | string | no | sometimes | seen: facebook |
+| `results[].utm.utm_content` | string | no | sometimes |  |
+| `results[].utm.utm_campaign` | string | no | sometimes |  |
 | `results[].consent_privacy` | boolean | no | always |  |
 | `results[].assignee` | object | yes | always |  |
 | `results[].assignee.id` | string (uuid) | no | always |  |
 | `results[].assignee.full_name` | string | no | always |  |
-| `results[].converted_project` | null (only null seen) | yes | always |  |
+| `results[].converted_project` | object | yes | always |  |
+| `results[].converted_project.id` | string (uuid) | no | always |  |
+| `results[].converted_project.reference` | string | no | always |  |
+| `results[].converted_project.title` | string | no | always |  |
+| `results[].converted_project.status` | string | no | always | seen: draft |
 | `results[].created_at` | string (date-time) | no | always |  |
 | `results[].updated_at` | string (date-time) | no | always |  |
 
@@ -1770,38 +1776,56 @@ Example (recorded, ids fake, personal data replaced):
 
 ```json
 {
-  "count": 1,
-  "next": null,
+  "count": 46,
+  "next": "/api/v1/admin/enquiries?page=2",
   "previous": null,
   "results": [
     {
       "id": "00000000-0000-4000-8000-000000000001",
       "enquiry_type": "contact",
-      "status": "contacted",
-      "name": "Thoko Phiri",
-      "email": "admin.demo@example.com",
+      "status": "new",
+      "name": "Demo",
+      "email": "translator.demo@example.com",
       "phone": null,
-      "subject": "Quote <i>please</i>",
-      "message": "<script>alert(\"x\")</script><b>Hello</b>",
+      "subject": null,
+      "message": null,
+      "message_format": "text",
+      "service_interest": null,
+      "attachments": [
+        {
+          "file_id": "00000000-0000-4000-8000-000000000002",
+          "name": "interview.mp3",
+          "size_bytes": 17,
+          "mime_type": "audio/mpeg"
+        }
+      ],
+      "source": null,
+      "utm": {},
+      "consent_privacy": true,
+      "assignee": null,
+      "converted_project": null,
+      "created_at": "2026-12-23T06:09:09.975Z",
+      "updated_at": "2026-12-23T06:09:09.975Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000003",
+      "enquiry_type": "join_team",
+      "status": "new",
+      "name": "Applicant",
+      "email": "transcriber.demo@example.com",
+      "phone": null,
+      "subject": null,
+      "message": null,
       "message_format": "text",
       "service_interest": null,
       "attachments": [],
       "source": null,
-      "utm": {
-        "utm_term": "transcription",
-        "utm_medium": "social",
-        "utm_source": "facebook",
-        "utm_content": "banner",
-        "utm_campaign": "launch"
-      },
+      "utm": {},
       "consent_privacy": true,
-      "assignee": {
-        "id": "00000000-0000-4000-8000-000000000002",
-        "full_name": "Mphatso Chirwa"
-      },
+      "assignee": null,
       "converted_project": null,
-      "created_at": "2026-12-20T10:02:35.192Z",
-      "updated_at": "2026-12-20T10:02:35.281Z"
+      "created_at": "2026-12-23T06:07:45.251Z",
+      "updated_at": "2026-12-23T06:07:45.251Z"
     }
   ]
 }
@@ -1826,6 +1850,109 @@ Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLO
 
 - Screen: admin enquiries inbox (website forms).
 - Types: `AdminListEnquiriesQuery` (query), `AdminListEnquiriesResponse` (response).
+
+<a id="get-admin-enquiries-enquiryid"></a>
+### GET /admin/enquiries/{enquiryId}
+
+**Purpose:** One enquiry, shaped as a list item; same support:view scope as the list (own: assigned to you); 404 NOT_FOUND when not visible
+
+**Who can call it:** Staff with the `support:view` permission. Access: `support:view`. Scope: The scope of the permission in the user's roles (all, team or own) filters the records, inside the database query.
+
+**Phase:** 1 · **Status:** Implemented (example observed in tests)
+
+#### Request
+
+Authentication: Bearer access token.
+
+Headers:
+
+| Header | Required | Value |
+| --- | --- | --- |
+| Authorization | yes | Bearer <access token> |
+
+Path parameters:
+
+| Name | Type | Required | Constraints |
+| --- | --- | --- | --- |
+| `enquiryId` | string (uuid) | yes |  |
+
+#### Response
+
+Success: 200 · Content-Type: application/json
+
+Fields (inferred from recorded responses):
+
+| Field | Type | Nullable | Present | Notes |
+| --- | --- | --- | --- | --- |
+| `id` | string (uuid) | no | always |  |
+| `enquiry_type` | string | no | always | seen: contact |
+| `status` | string | no | always | seen: new |
+| `name` | string | no | always |  |
+| `email` | string (email) | no | always |  |
+| `phone` | null (only null seen) | yes | always |  |
+| `subject` | string | no | always |  |
+| `message` | string | no | always |  |
+| `message_format` | string | no | always | seen: text |
+| `service_interest` | null (only null seen) | yes | always |  |
+| `attachments` | array | no | always |  |
+| `source` | null (only null seen) | yes | always |  |
+| `utm` | object | no | always |  |
+| `consent_privacy` | boolean | no | always |  |
+| `assignee` | object | yes | always |  |
+| `assignee.id` | string (uuid) | no | always |  |
+| `assignee.full_name` | string | no | always |  |
+| `converted_project` | null (only null seen) | yes | always |  |
+| `created_at` | string (date-time) | no | always |  |
+| `updated_at` | string (date-time) | no | always |  |
+
+Example (recorded, ids fake, personal data replaced):
+
+```json
+{
+  "id": "00000000-0000-4000-8000-000000000001",
+  "enquiry_type": "contact",
+  "status": "new",
+  "name": "Thoko Phiri",
+  "email": "officer.demo@example.com",
+  "phone": null,
+  "subject": "One enquiry",
+  "message": "Please call me.",
+  "message_format": "text",
+  "service_interest": null,
+  "attachments": [],
+  "source": null,
+  "utm": {},
+  "consent_privacy": true,
+  "assignee": {
+    "id": "00000000-0000-4000-8000-000000000002",
+    "full_name": "Mphatso Chirwa"
+  },
+  "converted_project": null,
+  "created_at": "2026-12-23T06:11:24.572Z",
+  "updated_at": "2026-12-23T06:11:24.694Z"
+}
+```
+
+#### Errors
+
+| Status | Code | When | Source |
+| --- | --- | --- | --- |
+| 400 | `VALIDATION_ERROR` | The request is not valid | seen in tests |
+| 401 | `TOKEN_EXPIRED` | The access token has expired: refresh it | middleware |
+| 401 | `UNAUTHORIZED` | No or invalid access token | middleware |
+| 403 | `PERMISSION_DENIED` | You need the "support:view" permission to do this | seen in tests |
+| 404 | `NOT_FOUND` | Enquiry not found | seen in tests |
+
+Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLOAD_TOO_LARGE or 400 JSON_TOO_DEEP for a bad JSON body. See [README](README.md#errors).
+
+#### Side effects
+
+- None recorded (read-only, or not observed in tests).
+
+#### UI notes
+
+- Screen: admin enquiries inbox (website forms).
+- Types: `AdminGetEnquiryResponse` (response).
 
 <a id="patch-admin-enquiries-enquiryid"></a>
 ### PATCH /admin/enquiries/{enquiryId}
@@ -1880,7 +2007,7 @@ Fields (inferred from recorded responses):
 | --- | --- | --- | --- | --- |
 | `id` | string (uuid) | no | always |  |
 | `enquiry_type` | string | no | always | seen: contact |
-| `status` | string | no | always | seen: contacted |
+| `status` | string | no | always | seen: contacted, new |
 | `name` | string | no | always |  |
 | `email` | string (email) | no | always |  |
 | `phone` | null (only null seen) | yes | always |  |
@@ -1891,11 +2018,11 @@ Fields (inferred from recorded responses):
 | `attachments` | array | no | always |  |
 | `source` | null (only null seen) | yes | always |  |
 | `utm` | object | no | always |  |
-| `utm.utm_term` | string | no | always |  |
-| `utm.utm_medium` | string | no | always |  |
-| `utm.utm_source` | string | no | always | seen: facebook |
-| `utm.utm_content` | string | no | always |  |
-| `utm.utm_campaign` | string | no | always |  |
+| `utm.utm_term` | string | no | sometimes |  |
+| `utm.utm_medium` | string | no | sometimes |  |
+| `utm.utm_source` | string | no | sometimes | seen: facebook |
+| `utm.utm_content` | string | no | sometimes |  |
+| `utm.utm_campaign` | string | no | sometimes |  |
 | `consent_privacy` | boolean | no | always |  |
 | `assignee` | object | no | always |  |
 | `assignee.id` | string (uuid) | no | always |  |
@@ -1933,8 +2060,8 @@ Example (recorded, ids fake, personal data replaced):
     "full_name": "Mphatso Chirwa"
   },
   "converted_project": null,
-  "created_at": "2026-12-20T10:02:35.192Z",
-  "updated_at": "2026-12-20T10:02:35.281Z"
+  "created_at": "2026-12-23T06:11:24.419Z",
+  "updated_at": "2026-12-23T06:11:24.515Z"
 }
 ```
 
@@ -1953,6 +2080,7 @@ Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLO
 
 #### Side effects
 
+- Audit log: `enquiry.update`
 - Audit log: `enquiry.update (status new → contacted)`
 
 #### UI notes
@@ -2059,7 +2187,7 @@ Example (recorded, ids fake, personal data replaced):
     "enquiry_type": "contact",
     "status": "converted",
     "name": "Thoko Phiri",
-    "email": "officer.demo@example.com",
+    "email": "orgclient.demo@example.com",
     "phone": "+26599*****67",
     "subject": "Interview transcripts",
     "message": "Please call me.",
@@ -2075,30 +2203,30 @@ Example (recorded, ids fake, personal data replaced):
     },
     "converted_project": {
       "id": "00000000-0000-4000-8000-000000000003",
-      "reference": "PRJ-0026",
+      "reference": "PRJ-0566",
       "title": "Interview transcripts",
       "status": "draft"
     },
-    "created_at": "2026-12-20T10:02:35.338Z",
-    "updated_at": "2026-12-20T10:02:35.387Z"
+    "created_at": "2026-12-23T06:11:24.806Z",
+    "updated_at": "2026-12-23T06:11:24.873Z"
   },
   "client": {
     "id": "00000000-0000-4000-8000-000000000004",
     "full_name": "Thokozani Phiri",
-    "email": "officer.demo@example.com",
+    "email": "orgclient.demo@example.com",
     "phone": "+26599*****67",
     "status": "invited",
     "created": true
   },
   "project": {
     "id": "00000000-0000-4000-8000-000000000003",
-    "reference": "PRJ-0026",
+    "reference": "PRJ-0566",
     "title": "Interview transcripts",
     "status": "draft"
   },
   "invitation": {
     "sent_by": "email",
-    "expires_at": "2026-12-27T10:02:35.409Z"
+    "expires_at": "2026-12-30T06:11:24.903Z"
   }
 }
 ```
@@ -2173,7 +2301,7 @@ Fields (inferred from recorded responses):
 | Field | Type | Nullable | Present | Notes |
 | --- | --- | --- | --- | --- |
 | `count` | number | no | always |  |
-| `next` | null (only null seen) | yes | always |  |
+| `next` | string | yes | always |  |
 | `previous` | null (only null seen) | yes | always |  |
 | `results` | object[] | no | always |  |
 | `results[].id` | string (uuid) | no | always |  |
@@ -2187,14 +2315,16 @@ Fields (inferred from recorded responses):
 | `results[].ticket.id` | string (uuid) | no | always |  |
 | `results[].ticket.reference` | string | no | always |  |
 | `results[].ticket.status` | string | no | always | seen: closed, in_progress, open |
-| `results[].assignee` | null (only null seen) | yes | always |  |
+| `results[].assignee` | object | yes | always |  |
+| `results[].assignee.id` | string (uuid) | no | always |  |
+| `results[].assignee.full_name` | string | no | always |  |
 | `results[].last_message` | object | no | always |  |
 | `results[].last_message.id` | string (uuid) | no | always |  |
 | `results[].last_message.sender` | object | no | always |  |
 | `results[].last_message.sender.id` | string (uuid) | no | always |  |
 | `results[].last_message.sender.name` | string | no | always |  |
-| `results[].last_message.sender.user_type` | string | no | always | seen: client, linguist, staff |
-| `results[].last_message.status` | string | no | always | seen: sent |
+| `results[].last_message.sender.user_type` | string | no | always | seen: client, staff |
+| `results[].last_message.status` | string | no | always | seen: deleted, sent |
 | `results[].last_message.body` | string | no | always |  |
 | `results[].last_message.created_at` | string (date-time) | no | always |  |
 | `results[].needs_reply` | boolean | no | always |  |
@@ -2207,8 +2337,8 @@ Example (recorded, ids fake, personal data replaced):
 
 ```json
 {
-  "count": 10,
-  "next": null,
+  "count": 61,
+  "next": "/api/v1/admin/conversations?page=2",
   "previous": null,
   "results": [
     {
@@ -2218,7 +2348,7 @@ Example (recorded, ids fake, personal data replaced):
       "project": null,
       "ticket": {
         "id": "00000000-0000-4000-8000-000000000002",
-        "reference": "TCK-0010",
+        "reference": "TCK-0032",
         "status": "open"
       },
       "assignee": null,
@@ -2231,24 +2361,24 @@ Example (recorded, ids fake, personal data replaced):
         },
         "status": "sent",
         "body": "The download link says expired.",
-        "created_at": "2026-12-20T10:02:32.912Z"
+        "created_at": "2026-12-23T06:11:21.350Z"
       },
       "needs_reply": true,
       "is_participant": false,
       "unread_count": null,
-      "last_message_at": "2026-12-20T10:02:32.912Z",
-      "created_at": "2026-12-20T10:02:32.918Z"
+      "last_message_at": "2026-12-23T06:11:21.350Z",
+      "created_at": "2026-12-23T06:11:21.361Z"
     },
     {
       "id": "00000000-0000-4000-8000-000000000005",
-      "conversation_type": "support",
-      "subject": "Cannot download my transcript",
-      "project": null,
-      "ticket": {
+      "conversation_type": "project",
+      "subject": "Radio interviews",
+      "project": {
         "id": "00000000-0000-4000-8000-000000000006",
-        "reference": "TCK-0009",
-        "status": "open"
+        "reference": "PRJ-0551",
+        "title": "Radio interviews"
       },
+      "ticket": null,
       "assignee": null,
       "last_message": {
         "id": "00000000-0000-4000-8000-000000000007",
@@ -2258,14 +2388,14 @@ Example (recorded, ids fake, personal data replaced):
           "user_type": "client"
         },
         "status": "sent",
-        "body": "The download button does nothing.",
-        "created_at": "2026-12-20T10:02:12.751Z"
+        "body": "m29",
+        "created_at": "2026-12-23T06:10:55.930Z"
       },
       "needs_reply": true,
       "is_participant": false,
       "unread_count": null,
-      "last_message_at": "2026-12-20T10:02:12.751Z",
-      "created_at": "2026-12-20T10:02:12.757Z"
+      "last_message_at": "2026-12-23T06:10:55.930Z",
+      "created_at": "2026-12-23T06:10:54.833Z"
     }
   ]
 }
@@ -2376,7 +2506,7 @@ Example (recorded, ids fake, personal data replaced):
   "attachments": [],
   "reply_to_id": null,
   "edited_at": null,
-  "created_at": "2026-12-20T10:02:36.049Z",
+  "created_at": "2026-12-23T06:11:26.214Z",
   "internal": false
 }
 ```
@@ -2411,46 +2541,1112 @@ Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLO
 <a id="get-admin-notification-templates"></a>
 ### GET /admin/notification-templates
 
-**Purpose:** List templates
+**Purpose:** Current template of each event, channel (email, sms, in_app) and language (en, ny) (Filters: event, channel, language, is_active, q on event, subject and body). Each: id, event, channel, language, subject (null for sms), body, is_active, version, updated_at, updated_by { id, full_name } or null, is_edited, has_default, variables [{ name, required, description, sample }] (Lookup list, unpaginated: { results } with every item; no page, page_size, count, next or previous) (Built ahead in Prompt B10; was Phase 2)
 
-**Who can call it:** Staff with the `settings:view` permission. Access in the spec: `settings:view`.
+**Who can call it:** Staff with the `settings:view` permission. Access: `settings:view`. Scope: The scope of the permission in the user's roles (all, team or own) filters the records, inside the database query.
 
-**Phase:** 2 · **Status:** Planned (Phase 2)
+**Phase:** 1 · **Status:** Implemented (example observed in tests)
 
-**UI notes:** admin notification templates and delivery log.
+#### Request
+
+Authentication: Bearer access token.
+
+Headers:
+
+| Header | Required | Value |
+| --- | --- | --- |
+| Authorization | yes | Bearer <access token> |
+
+Query parameters:
+
+| Name | Type | Required | Constraints |
+| --- | --- | --- | --- |
+| `event` | "verify_email" \| "password_reset" \| "invitation" \| "project_submitted" \| "project_submitted_staff" \| "quote_request_received" \| "new_enquiry" \| "quote_accepted" \| "quote_declined" \| "quote_changes_requested" \| "quote_expired" \| "payment_confirmed" \| "payment_confirmed_staff" \| "payment_failed" \| "payment_proof_rejected" \| "invoice_sent" \| "payment_amount_mismatch" \| "task_overdue" \| "payment_proof_submitted" \| "deliverable_ready" \| "deliverable_approved" \| "revision_requested" \| "revision_declined" \| "new_message" \| "ticket_created" \| "ticket_reply" \| "critical_setting_changed" \| "quote_sent" \| "task_assigned" \| "task_unassigned" \| "task_submitted" \| "task_returned" \| "task_approved" \| "task_unblocked" \| "work_started" \| "request_assigned" \| "project_officer_assigned" | no |  |
+| `channel` | "email" \| "sms" \| "in_app" | no |  |
+| `language` | "en" \| "ny" | no |  |
+| `is_active` | boolean | no |  |
+| `q` | string | no | max length 200 |
+
+Example query: `?is_active=false`
+
+#### Response
+
+Success: 200 · Content-Type: application/json
+
+**Lookup list, unpaginated:** every item comes in `results` in one response; there is no page, page_size, count, next or previous.
+
+Fields (inferred from recorded responses):
+
+| Field | Type | Nullable | Present | Notes |
+| --- | --- | --- | --- | --- |
+| `results` | object[] | no | always |  |
+| `results[].id` | string (uuid) | no | always |  |
+| `results[].event` | string | no | always | seen: critical_setting_changed, deliverable_approved, deliverable_ready, invitation, invoice_sent, new_enquiry, new_message, password_reset, payment_amount_mismatch, payment_confirmed, payment_confirmed_staff, payment_failed, payment_proof_rejected, payment_proof_submitted, project_officer_assigned, project_submitted, project_submitted_staff, quote_accepted, quote_changes_requested, ticket_reply |
+| `results[].channel` | string | no | always | seen: email, sms |
+| `results[].language` | string | no | always |  |
+| `results[].subject` | string | yes | always |  |
+| `results[].body` | string | no | always |  |
+| `results[].is_active` | boolean | no | always |  |
+| `results[].version` | number | no | always |  |
+| `results[].updated_at` | string (date-time) | no | always |  |
+| `results[].updated_by` | object | yes | always |  |
+| `results[].updated_by.id` | string (uuid) | no | always |  |
+| `results[].updated_by.full_name` | string | no | always |  |
+| `results[].is_edited` | boolean | no | always |  |
+| `results[].has_default` | boolean | no | always |  |
+| `results[].variables` | object (free-form)[] | no | always |  |
+
+Example (recorded, ids fake, personal data replaced):
+
+```json
+{
+  "results": [
+    {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "event": "project_submitted",
+      "channel": "email",
+      "language": "ny",
+      "subject": "[Chichewa subject typed by staff]",
+      "body": "<p>[Chichewa text typed by staff] {{name}}</p>",
+      "is_active": false,
+      "version": 1,
+      "updated_at": "2026-12-23T05:55:05.710Z",
+      "updated_by": {
+        "id": "00000000-0000-4000-8000-000000000002",
+        "full_name": "Mphatso Chirwa"
+      },
+      "is_edited": true,
+      "has_default": false,
+      "variables": [
+        {
+          "name": "name",
+          "required": false,
+          "description": "Name of the person receiving the message",
+          "sample": "Chikondi Banda"
+        },
+        {
+          "name": "app_url",
+          "required": false,
+          "description": "Address of the website",
+          "sample": "https://api.example.com"
+        }
+      ]
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000003",
+      "event": "project_submitted_staff",
+      "channel": "email",
+      "language": "ny",
+      "subject": "[Chichewa subject typed by staff]",
+      "body": "<p>[Chichewa text typed by staff] {{name}}</p>",
+      "is_active": false,
+      "version": 1,
+      "updated_at": "2026-12-23T05:55:25.749Z",
+      "updated_by": {
+        "id": "00000000-0000-4000-8000-000000000004",
+        "full_name": "Mphatso Chirwa"
+      },
+      "is_edited": true,
+      "has_default": false,
+      "variables": [
+        {
+          "name": "name",
+          "required": false,
+          "description": "Name of the person receiving the message",
+          "sample": "Chikondi Banda"
+        },
+        {
+          "name": "app_url",
+          "required": false,
+          "description": "Address of the website",
+          "sample": "https://api.example.com"
+        }
+      ]
+    }
+  ]
+}
+```
+
+#### Errors
+
+| Status | Code | When | Source |
+| --- | --- | --- | --- |
+| 400 | `VALIDATION_ERROR` | The request is not valid | seen in tests |
+| 401 | `TOKEN_EXPIRED` | The access token has expired: refresh it | middleware |
+| 401 | `UNAUTHORIZED` | No or invalid access token | middleware |
+| 403 | `PERMISSION_DENIED` | You need the "settings:view" permission to do this | seen in tests |
+
+Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLOAD_TOO_LARGE or 400 JSON_TOO_DEEP for a bad JSON body. See [README](README.md#errors).
+
+#### Side effects
+
+- None recorded (read-only, or not observed in tests).
+
+#### UI notes
+
+- Screen: admin notification templates and delivery log.
+- Types: `AdminListNotificationTemplatesQuery` (query), `AdminListNotificationTemplatesResponse` (response).
+
+<a id="get-admin-notification-templates-events"></a>
+### GET /admin/notification-templates/events
+
+**Purpose:** For each event: audience, account, title and variables [{ name, required, description, sample }]; also the placeholder syntax ({{name}}), formats, length limits, SMS limits and the allowed email HTML (Lookup list, unpaginated: { results } with every item; no page, page_size, count, next or previous)
+
+**Who can call it:** Staff with the `settings:view` permission. Access: `settings:view`. Scope: The scope of the permission in the user's roles (all, team or own) filters the records, inside the database query.
+
+**Phase:** 1 · **Status:** Implemented (example observed in tests)
+
+#### Request
+
+Authentication: Bearer access token.
+
+Headers:
+
+| Header | Required | Value |
+| --- | --- | --- |
+| Authorization | yes | Bearer <access token> |
+
+#### Response
+
+Success: 200 · Content-Type: application/json
+
+**Lookup list, unpaginated:** every item comes in `results` in one response; there is no page, page_size, count, next or previous.
+
+Fields (inferred from recorded responses):
+
+| Field | Type | Nullable | Present | Notes |
+| --- | --- | --- | --- | --- |
+| `placeholder` | object | no | always |  |
+| `placeholder.syntax` | string | no | always |  |
+| `placeholder.name_pattern` | string | no | always |  |
+| `placeholder.spaces_inside_braces` | boolean | no | always |  |
+| `placeholder.logic` | boolean | no | always |  |
+| `placeholder.unknown_variable` | string | no | always |  |
+| `placeholder.escaping` | string | no | always |  |
+| `formats` | object | no | always |  |
+| `formats.email` | object | no | always |  |
+| `formats.email.subject` | string | no | always |  |
+| `formats.email.body` | string | no | always |  |
+| `formats.sms` | object | no | always |  |
+| `formats.sms.subject` | string | no | always |  |
+| `formats.sms.body` | string | no | always |  |
+| `formats.in_app` | object | no | always |  |
+| `formats.in_app.subject` | string | no | always |  |
+| `formats.in_app.body` | string | no | always |  |
+| `limits` | object | no | always |  |
+| `limits.email` | object | no | always |  |
+| `limits.email.subject` | number | no | always |  |
+| `limits.email.body` | number | no | always |  |
+| `limits.in_app` | object | no | always |  |
+| `limits.in_app.subject` | number | no | always |  |
+| `limits.in_app.body` | number | no | always |  |
+| `limits.sms` | object | no | always |  |
+| `limits.sms.subject` | number | no | always |  |
+| `limits.sms.body` | number | no | always |  |
+| `sms` | object (free-form) | no | always |  |
+| `email_html` | object | no | always |  |
+| `email_html.allowed_tags` | string[] | no | always |  |
+| `email_html.link_attribute` | string | no | always |  |
+| `email_html.link_schemes` | string[] | no | always |  |
+| `required_variables_on` | string[] | no | always |  |
+| `results` | object[] | no | always |  |
+| `results[].event` | string | no | always | seen: deliverable_ready, invitation, invoice_sent, new_enquiry, password_reset, payment_amount_mismatch, payment_confirmed, payment_confirmed_staff, payment_failed, payment_proof_rejected, payment_proof_submitted, project_submitted, project_submitted_staff, quote_accepted, quote_changes_requested, quote_declined, quote_expired, quote_request_received, task_overdue, verify_email |
+| `results[].audience` | string | no | always |  |
+| `results[].account` | boolean | no | always |  |
+| `results[].title` | string | no | always |  |
+| `results[].variables` | object (free-form)[] | no | always |  |
+
+Example (recorded, ids fake, personal data replaced):
+
+```json
+{
+  "placeholder": {
+    "syntax": "{{name}}",
+    "name_pattern": "^[a-z][a-z0-9_]*$",
+    "spaces_inside_braces": true,
+    "logic": false,
+    "unknown_variable": "refused when saving (422 TEMPLATE_INVALID)",
+    "escaping": "Values are HTML-escaped in email bodies. Subjects, SMS and in-app texts are plain text."
+  },
+  "formats": {
+    "email": {
+      "subject": "plain text, one line",
+      "body": "HTML (allowed tags only)"
+    },
+    "sms": {
+      "subject": "none",
+      "body": "plain text"
+    },
+    "in_app": {
+      "subject": "title, plain text",
+      "body": "plain text"
+    }
+  },
+  "limits": {
+    "email": {
+      "subject": 200,
+      "body": 20000
+    },
+    "in_app": {
+      "subject": 200,
+      "body": 1000
+    },
+    "sms": {
+      "subject": 0,
+      "body": 480
+    }
+  },
+  "sms": {
+    "gsm7": {
+      "single": 160,
+      "perPart": 153
+    },
+    "ucs2": {
+      "single": 70,
+      "perPart": 67
+    },
+    "maxParts": 3
+  },
+  "email_html": {
+    "allowed_tags": [
+      "p",
+      "br"
+    ],
+    "link_attribute": "href",
+    "link_schemes": [
+      "https",
+      "http"
+    ]
+  },
+  "required_variables_on": [
+    "email",
+    "sms"
+  ],
+  "results": [
+    {
+      "event": "verify_email",
+      "audience": "any",
+      "account": true,
+      "title": "Verify your email address",
+      "variables": [
+        {
+          "name": "name",
+          "required": false,
+          "description": "Name of the person receiving the message",
+          "sample": "Chikondi Banda"
+        },
+        {
+          "name": "app_url",
+          "required": false,
+          "description": "Address of the website",
+          "sample": "https://api.example.com"
+        }
+      ]
+    },
+    {
+      "event": "password_reset",
+      "audience": "any",
+      "account": true,
+      "title": "Reset your password",
+      "variables": [
+        {
+          "name": "name",
+          "required": false,
+          "description": "Name of the person receiving the message",
+          "sample": "Chikondi Banda"
+        },
+        {
+          "name": "app_url",
+          "required": false,
+          "description": "Address of the website",
+          "sample": "https://api.example.com"
+        }
+      ]
+    }
+  ]
+}
+```
+
+#### Errors
+
+| Status | Code | When | Source |
+| --- | --- | --- | --- |
+| 401 | `TOKEN_EXPIRED` | The access token has expired: refresh it | middleware |
+| 401 | `UNAUTHORIZED` | No or invalid access token | middleware |
+| 403 | `PERMISSION_DENIED` | You need the "settings:view" permission to do this | seen in tests |
+
+Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLOAD_TOO_LARGE or 400 JSON_TOO_DEEP for a bad JSON body. See [README](README.md#errors).
+
+#### Side effects
+
+- None recorded (read-only, or not observed in tests).
+
+#### UI notes
+
+- Screen: admin notification templates and delivery log.
+- Types: `AdminListNotificationTemplateEventsResponse` (response).
+
+<a id="get-admin-notification-templates-id"></a>
+### GET /admin/notification-templates/{id}
+
+**Purpose:** One current template (404 for an older version)
+
+**Who can call it:** Staff with the `settings:view` permission. Access: `settings:view`. Scope: The scope of the permission in the user's roles (all, team or own) filters the records, inside the database query.
+
+**Phase:** 1 · **Status:** Implemented (example observed in tests)
+
+#### Request
+
+Authentication: Bearer access token.
+
+Headers:
+
+| Header | Required | Value |
+| --- | --- | --- |
+| Authorization | yes | Bearer <access token> |
+
+Path parameters:
+
+| Name | Type | Required | Constraints |
+| --- | --- | --- | --- |
+| `id` | string (uuid) | yes |  |
+
+#### Response
+
+Success: 200 · Content-Type: application/json
+
+Fields (inferred from recorded responses):
+
+| Field | Type | Nullable | Present | Notes |
+| --- | --- | --- | --- | --- |
+| `id` | string (uuid) | no | always |  |
+| `event` | string | no | always | seen: ticket_reply |
+| `channel` | string | no | always | seen: email |
+| `language` | string | no | always |  |
+| `subject` | string | no | always |  |
+| `body` | string | no | always |  |
+| `is_active` | boolean | no | always |  |
+| `version` | number | no | always |  |
+| `updated_at` | string (date-time) | no | always |  |
+| `updated_by` | object | no | always |  |
+| `updated_by.id` | string (uuid) | no | always |  |
+| `updated_by.full_name` | string | no | always |  |
+| `is_edited` | boolean | no | always |  |
+| `has_default` | boolean | no | always |  |
+| `variables` | object (free-form)[] | no | always |  |
+
+Example (recorded, ids fake, personal data replaced):
+
+```json
+{
+  "id": "00000000-0000-4000-8000-000000000001",
+  "event": "ticket_reply",
+  "channel": "email",
+  "language": "en",
+  "subject": "Reply on {{ticket_reference}}: {{subject}}",
+  "body": "<p>Hi {{name}},</p><p>{{client_name}} replied on ticket {{ticket_reference}} (<strong>{{subject}}</strong>).</p><p><a href=\"{{ticket_link}}\">Open the ticket</a></p>",
+  "is_active": true,
+  "version": 7,
+  "updated_at": "2026-12-23T06:08:37.386Z",
+  "updated_by": {
+    "id": "00000000-0000-4000-8000-000000000002",
+    "full_name": "Mphatso Chirwa"
+  },
+  "is_edited": false,
+  "has_default": true,
+  "variables": [
+    {
+      "name": "name",
+      "required": false,
+      "description": "Name of the person receiving the message",
+      "sample": "Chikondi Banda"
+    },
+    {
+      "name": "app_url",
+      "required": false,
+      "description": "Address of the website",
+      "sample": "https://api.example.com"
+    }
+  ]
+}
+```
+
+#### Errors
+
+| Status | Code | When | Source |
+| --- | --- | --- | --- |
+| 400 | `VALIDATION_ERROR` | The request is not valid | seen in tests |
+| 401 | `TOKEN_EXPIRED` | The access token has expired: refresh it | middleware |
+| 401 | `UNAUTHORIZED` | No or invalid access token | middleware |
+| 403 | `PERMISSION_DENIED` | You need the "settings:view" permission to do this | seen in tests |
+| 404 | `NOT_FOUND` | Template not found | seen in tests |
+
+Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLOAD_TOO_LARGE or 400 JSON_TOO_DEEP for a bad JSON body. See [README](README.md#errors).
+
+#### Side effects
+
+- None recorded (read-only, or not observed in tests).
+
+#### UI notes
+
+- Screen: admin notification templates and delivery log.
+- Types: `AdminGetNotificationTemplateResponse` (response).
 
 <a id="post-admin-notification-templates"></a>
 ### POST /admin/notification-templates
 
-**Purpose:** Create a template version
+**Purpose:** Add a language version that does not exist yet, e.g. the first Chichewa one (Body: event, channel, language, subject, body, is_active); 409 TEMPLATE_EXISTS (details.id); 422 TEMPLATE_INVALID (details.issues) (Built ahead in Prompt B10; was Phase 2)
 
-**Who can call it:** Staff with the `settings:edit` permission. Access in the spec: `settings:edit`.
+**Who can call it:** Staff with the `settings:edit` permission. Access: `settings:edit`. Scope: The scope of the permission in the user's roles (all, team or own) filters the records, inside the database query.
 
-**Phase:** 2 · **Status:** Planned (Phase 2)
+**Phase:** 1 · **Status:** Implemented (example observed in tests)
 
-**UI notes:** admin notification templates and delivery log.
+#### Request
+
+Authentication: Bearer access token.
+
+Headers:
+
+| Header | Required | Value |
+| --- | --- | --- |
+| Authorization | yes | Bearer <access token> |
+
+Body (JSON):
+
+| Field | Type | Required | Constraints |
+| --- | --- | --- | --- |
+| `event` | "verify_email" \| "password_reset" \| "invitation" \| "project_submitted" \| "project_submitted_staff" \| "quote_request_received" \| "new_enquiry" \| "quote_accepted" \| "quote_declined" \| "quote_changes_requested" \| "quote_expired" \| "payment_confirmed" \| "payment_confirmed_staff" \| "payment_failed" \| "payment_proof_rejected" \| "invoice_sent" \| "payment_amount_mismatch" \| "task_overdue" \| "payment_proof_submitted" \| "deliverable_ready" \| "deliverable_approved" \| "revision_requested" \| "revision_declined" \| "new_message" \| "ticket_created" \| "ticket_reply" \| "critical_setting_changed" \| "quote_sent" \| "task_assigned" \| "task_unassigned" \| "task_submitted" \| "task_returned" \| "task_approved" \| "task_unblocked" \| "work_started" \| "request_assigned" \| "project_officer_assigned" | yes |  |
+| `channel` | "email" \| "sms" \| "in_app" | yes |  |
+| `language` | "en" \| "ny" | yes |  |
+| `subject` | string \| null | no | max length 1000 |
+| `body` | string | yes | max length 50000 |
+| `is_active` | boolean | no |  |
+
+Example (recorded):
+
+```json
+{
+  "event": "new_enquiry",
+  "channel": "email",
+  "language": "ny",
+  "subject": "[Chichewa subject typed by staff]",
+  "body": "<p>[Chichewa text typed by staff] {{name}}</p>",
+  "is_active": false
+}
+```
+
+#### Response
+
+Success: 201 · Content-Type: application/json
+
+Fields (inferred from recorded responses):
+
+| Field | Type | Nullable | Present | Notes |
+| --- | --- | --- | --- | --- |
+| `id` | string (uuid) | no | always |  |
+| `event` | string | no | always | seen: new_enquiry |
+| `channel` | string | no | always | seen: email |
+| `language` | string | no | always |  |
+| `subject` | string | no | always |  |
+| `body` | string | no | always |  |
+| `is_active` | boolean | no | always |  |
+| `version` | number | no | always |  |
+| `updated_at` | string (date-time) | no | always |  |
+| `updated_by` | object | no | always |  |
+| `updated_by.id` | string (uuid) | no | always |  |
+| `updated_by.full_name` | string | no | always |  |
+| `is_edited` | boolean | no | always |  |
+| `has_default` | boolean | no | always |  |
+| `variables` | object (free-form)[] | no | always |  |
+
+Example (recorded, ids fake, personal data replaced):
+
+```json
+{
+  "id": "00000000-0000-4000-8000-000000000001",
+  "event": "new_enquiry",
+  "channel": "email",
+  "language": "ny",
+  "subject": "[Chichewa subject typed by staff]",
+  "body": "<p>[Chichewa text typed by staff] {{name}}</p>",
+  "is_active": false,
+  "version": 1,
+  "updated_at": "2026-12-23T06:15:57.604Z",
+  "updated_by": {
+    "id": "00000000-0000-4000-8000-000000000002",
+    "full_name": "Mphatso Chirwa"
+  },
+  "is_edited": true,
+  "has_default": false,
+  "variables": [
+    {
+      "name": "name",
+      "required": false,
+      "description": "Name of the person receiving the message",
+      "sample": "Chikondi Banda"
+    },
+    {
+      "name": "app_url",
+      "required": false,
+      "description": "Address of the website",
+      "sample": "https://api.example.com"
+    }
+  ]
+}
+```
+
+#### Errors
+
+| Status | Code | When | Source |
+| --- | --- | --- | --- |
+| 400 | `VALIDATION_ERROR` | The request is not valid (details.issues lists the fields) | middleware |
+| 401 | `TOKEN_EXPIRED` | The access token has expired: refresh it | middleware |
+| 401 | `UNAUTHORIZED` | No or invalid access token | middleware |
+| 403 | `PERMISSION_DENIED` | You need the "settings:edit" permission to do this | seen in tests |
+| 409 | `TEMPLATE_EXISTS` | This template exists; edit it instead | seen in tests |
+
+Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLOAD_TOO_LARGE or 400 JSON_TOO_DEEP for a bad JSON body. See [README](README.md#errors).
+
+#### Side effects
+
+- Audit log: `notification_template.create`
+
+#### UI notes
+
+- Screen: admin notification templates and delivery log.
+- Types: `AdminCreateNotificationTemplateRequest` (body), `AdminCreateNotificationTemplateResponse` (response).
 
 <a id="patch-admin-notification-templates-id"></a>
 ### PATCH /admin/notification-templates/{id}
 
-**Purpose:** Edit a template
+**Purpose:** Edit subject (email subject or in-app title; none for SMS), body and is_active (Body: subject, body, is_active, version: the version you edited); 409 VERSION_CONFLICT (details.current_version); 422 TEMPLATE_INVALID with details.issues [{ path, code, message }] for unknown or missing variables, lengths, SMS parts, unsafe HTML, or switching off an English account message (Built ahead in Prompt B10; was Phase 2)
 
-**Who can call it:** Staff with the `settings:edit` permission. Access in the spec: `settings:edit`.
+**Who can call it:** Staff with the `settings:edit` permission. Access: `settings:edit`. Scope: The scope of the permission in the user's roles (all, team or own) filters the records, inside the database query.
 
-**Phase:** 2 · **Status:** Planned (Phase 2)
+**Phase:** 1 · **Status:** Implemented (example observed in tests)
 
-**UI notes:** admin notification templates and delivery log.
+#### Request
+
+Authentication: Bearer access token.
+
+Headers:
+
+| Header | Required | Value |
+| --- | --- | --- |
+| Authorization | yes | Bearer <access token> |
+
+Path parameters:
+
+| Name | Type | Required | Constraints |
+| --- | --- | --- | --- |
+| `id` | string (uuid) | yes |  |
+
+Body (JSON):
+
+| Field | Type | Required | Constraints |
+| --- | --- | --- | --- |
+| `subject` | string \| null | no | max length 1000 |
+| `body` | string | no | max length 50000 |
+| `is_active` | boolean | no |  |
+| `version` | integer | yes | min 1 |
+
+Example (recorded):
+
+```json
+{
+  "body": "<p>Hi {{name}},</p><p>New reply on {{ticket_reference}}.</p>",
+  "version": 7
+}
+```
+
+#### Response
+
+Success: 200 · Content-Type: application/json
+
+Fields (inferred from recorded responses):
+
+| Field | Type | Nullable | Present | Notes |
+| --- | --- | --- | --- | --- |
+| `id` | string (uuid) | no | always |  |
+| `event` | string | no | always | seen: ticket_reply |
+| `channel` | string | no | always | seen: email |
+| `language` | string | no | always |  |
+| `subject` | string | no | always |  |
+| `body` | string | no | always |  |
+| `is_active` | boolean | no | always |  |
+| `version` | number | no | always |  |
+| `updated_at` | string (date-time) | no | always |  |
+| `updated_by` | object | no | always |  |
+| `updated_by.id` | string (uuid) | no | always |  |
+| `updated_by.full_name` | string | no | always |  |
+| `is_edited` | boolean | no | always |  |
+| `has_default` | boolean | no | always |  |
+| `variables` | object (free-form)[] | no | always |  |
+
+Example (recorded, ids fake, personal data replaced):
+
+```json
+{
+  "id": "00000000-0000-4000-8000-000000000001",
+  "event": "ticket_reply",
+  "channel": "email",
+  "language": "en",
+  "subject": "Reply on {{ticket_reference}}: {{subject}}",
+  "body": "<p>Hi {{name}},</p><p>New reply on {{ticket_reference}}.</p>",
+  "is_active": true,
+  "version": 8,
+  "updated_at": "2026-12-23T06:15:56.776Z",
+  "updated_by": {
+    "id": "00000000-0000-4000-8000-000000000002",
+    "full_name": "Mphatso Chirwa"
+  },
+  "is_edited": true,
+  "has_default": true,
+  "variables": [
+    {
+      "name": "name",
+      "required": false,
+      "description": "Name of the person receiving the message",
+      "sample": "Chikondi Banda"
+    },
+    {
+      "name": "app_url",
+      "required": false,
+      "description": "Address of the website",
+      "sample": "https://api.example.com"
+    }
+  ]
+}
+```
+
+#### Errors
+
+| Status | Code | When | Source |
+| --- | --- | --- | --- |
+| 400 | `VALIDATION_ERROR` | The request is not valid | seen in tests |
+| 401 | `TOKEN_EXPIRED` | The access token has expired: refresh it | middleware |
+| 401 | `UNAUTHORIZED` | No or invalid access token | middleware |
+| 403 | `PERMISSION_DENIED` | You need the "settings:edit" permission to do this | seen in tests |
+| 404 | `NOT_FOUND` | The record does not exist or is not visible to this user | middleware |
+| 409 | `VERSION_CONFLICT` | Someone changed this template; reload it and try again | seen in tests |
+| 422 | `TEMPLATE_INVALID` | The template cannot be saved | seen in tests |
+
+Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLOAD_TOO_LARGE or 400 JSON_TOO_DEEP for a bad JSON body. See [README](README.md#errors).
+
+#### Side effects
+
+- Audit log: `notification_template.update`
+
+#### UI notes
+
+- Screen: admin notification templates and delivery log.
+- Types: `AdminUpdateNotificationTemplateRequest` (body), `AdminUpdateNotificationTemplateResponse` (response).
+
+<a id="post-admin-notification-templates-preview"></a>
+### POST /admin/notification-templates/preview
+
+**Purpose:** Render unsaved text with sample values only, never customer data (Body: event, channel, language, subject, body) → { subject, body, text (email plain text), sms { encoding, characters, parts } or null }; 422 TEMPLATE_INVALID
+
+**Who can call it:** Staff with the `settings:view` permission. Access: `settings:view`. Scope: The scope of the permission in the user's roles (all, team or own) filters the records, inside the database query.
+
+**Phase:** 1 · **Status:** Implemented (example observed in tests)
+
+#### Request
+
+Authentication: Bearer access token.
+
+Headers:
+
+| Header | Required | Value |
+| --- | --- | --- |
+| Authorization | yes | Bearer <access token> |
+
+Body (JSON):
+
+| Field | Type | Required | Constraints |
+| --- | --- | --- | --- |
+| `event` | "verify_email" \| "password_reset" \| "invitation" \| "project_submitted" \| "project_submitted_staff" \| "quote_request_received" \| "new_enquiry" \| "quote_accepted" \| "quote_declined" \| "quote_changes_requested" \| "quote_expired" \| "payment_confirmed" \| "payment_confirmed_staff" \| "payment_failed" \| "payment_proof_rejected" \| "invoice_sent" \| "payment_amount_mismatch" \| "task_overdue" \| "payment_proof_submitted" \| "deliverable_ready" \| "deliverable_approved" \| "revision_requested" \| "revision_declined" \| "new_message" \| "ticket_created" \| "ticket_reply" \| "critical_setting_changed" \| "quote_sent" \| "task_assigned" \| "task_unassigned" \| "task_submitted" \| "task_returned" \| "task_approved" \| "task_unblocked" \| "work_started" \| "request_assigned" \| "project_officer_assigned" | yes |  |
+| `channel` | "email" \| "sms" \| "in_app" | yes |  |
+| `language` | "en" \| "ny" | no |  |
+| `subject` | string \| null | no | max length 1000 |
+| `body` | string | yes | max length 50000 |
+
+Example (recorded):
+
+```json
+{
+  "event": "ticket_reply",
+  "channel": "sms",
+  "body": "Reply on {{ticket_reference}}"
+}
+```
+
+#### Response
+
+Success: 200 · Content-Type: application/json
+
+Fields (inferred from recorded responses):
+
+| Field | Type | Nullable | Present | Notes |
+| --- | --- | --- | --- | --- |
+| `subject` | string | yes | always |  |
+| `body` | string | no | always |  |
+| `text` | string | yes | always |  |
+| `sms` | object | yes | always |  |
+| `sms.encoding` | string | no | always |  |
+| `sms.characters` | number | no | always |  |
+| `sms.parts` | number | no | always |  |
+
+Example (recorded, ids fake, personal data replaced):
+
+```json
+{
+  "subject": null,
+  "body": "Reply on TCK-2026-0042",
+  "text": null,
+  "sms": {
+    "encoding": "GSM-7",
+    "characters": 22,
+    "parts": 1
+  }
+}
+```
+
+#### Errors
+
+| Status | Code | When | Source |
+| --- | --- | --- | --- |
+| 400 | `VALIDATION_ERROR` | The request is not valid | seen in tests |
+| 401 | `TOKEN_EXPIRED` | The access token has expired: refresh it | middleware |
+| 401 | `UNAUTHORIZED` | No or invalid access token | middleware |
+| 403 | `PERMISSION_DENIED` | You need the "settings:view" permission to do this | seen in tests |
+| 422 | `TEMPLATE_INVALID` | The template cannot be saved | seen in tests |
+
+Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLOAD_TOO_LARGE or 400 JSON_TOO_DEEP for a bad JSON body. See [README](README.md#errors).
+
+#### Side effects
+
+- None recorded (read-only, or not observed in tests).
+
+#### UI notes
+
+- Screen: admin notification templates and delivery log.
+- Types: `AdminPreviewNotificationTemplateRequest` (body), `AdminPreviewNotificationTemplateResponse` (response).
 
 <a id="post-admin-notification-templates-id-test"></a>
 ### POST /admin/notification-templates/{id}/test
 
-**Purpose:** Send a test
+**Purpose:** Send the saved template with sample values to your own verified email or phone through the normal provider (in_app: a notification in your own panel) → { sent, channel, to (masked) }; 409 NO_EMAIL or NO_PHONE; 502 SEND_FAILED; rate limited (5 per 10 minutes); audited (Built ahead in Prompt B10; was Phase 2)
 
-**Who can call it:** Staff with the `settings:edit` permission. Access in the spec: `settings:edit`.
+**Who can call it:** Staff with the `settings:edit` permission. Access: `settings:edit`. Scope: The scope of the permission in the user's roles (all, team or own) filters the records, inside the database query.
 
-**Phase:** 2 · **Status:** Planned (Phase 2)
+**Phase:** 1 · **Status:** Implemented (example observed in tests)
 
-**UI notes:** admin notification templates and delivery log.
+#### Request
+
+Authentication: Bearer access token.
+Rate limit: 5 requests per 10 minutes per IP address (`templateTest`).
+
+Headers:
+
+| Header | Required | Value |
+| --- | --- | --- |
+| Authorization | yes | Bearer <access token> |
+
+Path parameters:
+
+| Name | Type | Required | Constraints |
+| --- | --- | --- | --- |
+| `id` | string (uuid) | yes |  |
+
+#### Response
+
+Success: 200 · Content-Type: application/json
+
+Fields (inferred from recorded responses):
+
+| Field | Type | Nullable | Present | Notes |
+| --- | --- | --- | --- | --- |
+| `sent` | boolean | no | always |  |
+| `channel` | string | no | always | seen: email |
+| `to` | string (email) | no | always |  |
+
+Example (recorded, ids fake, personal data replaced):
+
+```json
+{
+  "sent": true,
+  "channel": "email",
+  "to": "officer.demo@example.com"
+}
+```
+
+#### Errors
+
+| Status | Code | When | Source |
+| --- | --- | --- | --- |
+| 400 | `VALIDATION_ERROR` | The request is not valid | seen in tests |
+| 401 | `TOKEN_EXPIRED` | The access token has expired: refresh it | middleware |
+| 401 | `UNAUTHORIZED` | No or invalid access token | middleware |
+| 403 | `PERMISSION_DENIED` | You need the "settings:edit" permission to do this | seen in tests |
+| 404 | `NOT_FOUND` | The record does not exist or is not visible to this user | middleware |
+| 409 | `NO_PHONE` | Your account has no verified phone number to demo with | seen in tests |
+| 429 | `RATE_LIMITED` | Too many requests | middleware |
+
+Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLOAD_TOO_LARGE or 400 JSON_TOO_DEEP for a bad JSON body. See [README](README.md#errors).
+
+#### Side effects
+
+- Audit log: `notification_template.test`
+
+#### UI notes
+
+- Screen: admin notification templates and delivery log.
+- Types: `AdminTestNotificationTemplateResponse` (response).
+
+<a id="post-admin-notification-templates-id-reset"></a>
+### POST /admin/notification-templates/{id}/reset
+
+**Purpose:** Restore the English default text and switch it on (Body: version, optional); 409 NO_DEFAULT for Chichewa and templates without a default; 409 VERSION_CONFLICT
+
+**Who can call it:** Staff with the `settings:edit` permission. Access: `settings:edit`. Scope: The scope of the permission in the user's roles (all, team or own) filters the records, inside the database query.
+
+**Phase:** 1 · **Status:** Implemented (example observed in tests)
+
+#### Request
+
+Authentication: Bearer access token.
+
+Headers:
+
+| Header | Required | Value |
+| --- | --- | --- |
+| Authorization | yes | Bearer <access token> |
+
+Path parameters:
+
+| Name | Type | Required | Constraints |
+| --- | --- | --- | --- |
+| `id` | string (uuid) | yes |  |
+
+Body (JSON):
+
+| Field | Type | Required | Constraints |
+| --- | --- | --- | --- |
+| `version` | integer | no | min 1 |
+
+Example (recorded):
+
+```json
+{
+  "version": 1
+}
+```
+
+#### Response
+
+Success: 200 · Content-Type: application/json
+
+Fields (inferred from recorded responses):
+
+| Field | Type | Nullable | Present | Notes |
+| --- | --- | --- | --- | --- |
+| `id` | string (uuid) | no | always |  |
+| `event` | string | no | always | seen: ticket_reply |
+| `channel` | string | no | always | seen: email |
+| `language` | string | no | always |  |
+| `subject` | string | no | always |  |
+| `body` | string | no | always |  |
+| `is_active` | boolean | no | always |  |
+| `version` | number | no | always |  |
+| `updated_at` | string (date-time) | no | always |  |
+| `updated_by` | object | no | always |  |
+| `updated_by.id` | string (uuid) | no | always |  |
+| `updated_by.full_name` | string | no | always |  |
+| `is_edited` | boolean | no | always |  |
+| `has_default` | boolean | no | always |  |
+| `variables` | object (free-form)[] | no | always |  |
+
+Example (recorded, ids fake, personal data replaced):
+
+```json
+{
+  "id": "00000000-0000-4000-8000-000000000001",
+  "event": "ticket_reply",
+  "channel": "email",
+  "language": "en",
+  "subject": "Reply on {{ticket_reference}}: {{subject}}",
+  "body": "<p>Hi {{name}},</p><p>{{client_name}} replied on ticket {{ticket_reference}} (<strong>{{subject}}</strong>).</p><p><a href=\"{{ticket_link}}\">Open the ticket</a></p>",
+  "is_active": true,
+  "version": 7,
+  "updated_at": "2026-12-23T06:08:37.386Z",
+  "updated_by": {
+    "id": "00000000-0000-4000-8000-000000000002",
+    "full_name": "Mphatso Chirwa"
+  },
+  "is_edited": false,
+  "has_default": true,
+  "variables": [
+    {
+      "name": "name",
+      "required": false,
+      "description": "Name of the person receiving the message",
+      "sample": "Chikondi Banda"
+    },
+    {
+      "name": "app_url",
+      "required": false,
+      "description": "Address of the website",
+      "sample": "https://api.example.com"
+    }
+  ]
+}
+```
+
+#### Errors
+
+| Status | Code | When | Source |
+| --- | --- | --- | --- |
+| 400 | `VALIDATION_ERROR` | The request is not valid (details.issues lists the fields) | middleware |
+| 401 | `TOKEN_EXPIRED` | The access token has expired: refresh it | middleware |
+| 401 | `UNAUTHORIZED` | No or invalid access token | middleware |
+| 403 | `PERMISSION_DENIED` | You need the "settings:edit" permission to do this | seen in tests |
+| 404 | `NOT_FOUND` | The record does not exist or is not visible to this user | middleware |
+| 409 | `NO_DEFAULT` | Only English templates have a default; Chichewa text is typed by staff | seen in tests |
+
+Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLOAD_TOO_LARGE or 400 JSON_TOO_DEEP for a bad JSON body. See [README](README.md#errors).
+
+#### Side effects
+
+- Audit log: `notification_template.reset`
+
+#### UI notes
+
+- Screen: admin notification templates and delivery log.
+- Types: `AdminResetNotificationTemplateRequest` (body), `AdminResetNotificationTemplateResponse` (response).
+
+<a id="get-admin-notification-templates-id-versions"></a>
+### GET /admin/notification-templates/{id}/versions
+
+**Purpose:** History, newest first: version, action (original, create, edit, reset, seed), subject, body, is_active, changed_fields, changed_by { id, full_name } or null, changed_at
+
+**Who can call it:** Staff with the `settings:view` permission. Access: `settings:view`. Scope: The scope of the permission in the user's roles (all, team or own) filters the records, inside the database query.
+
+**Phase:** 1 · **Status:** Implemented (example observed in tests)
+
+#### Request
+
+Authentication: Bearer access token.
+
+Headers:
+
+| Header | Required | Value |
+| --- | --- | --- |
+| Authorization | yes | Bearer <access token> |
+
+Path parameters:
+
+| Name | Type | Required | Constraints |
+| --- | --- | --- | --- |
+| `id` | string (uuid) | yes |  |
+
+Query parameters:
+
+| Name | Type | Required | Constraints |
+| --- | --- | --- | --- |
+| `page` | integer | no | min 1; default 1 |
+| `page_size` | integer | no | min 1; max 100; default 20 |
+
+#### Response
+
+Success: 200 · Content-Type: application/json
+
+List: paginated (page, page_size up to 100; count, next, previous, results). See [README](README.md#lists).
+
+Fields (inferred from recorded responses):
+
+| Field | Type | Nullable | Present | Notes |
+| --- | --- | --- | --- | --- |
+| `count` | number | no | always |  |
+| `next` | null (only null seen) | yes | always |  |
+| `previous` | null (only null seen) | yes | always |  |
+| `results` | object[] | no | always |  |
+| `results[].id` | string (uuid) | no | always |  |
+| `results[].version` | number | no | always |  |
+| `results[].action` | string | no | always | seen: edit, original, reset |
+| `results[].subject` | string | no | always |  |
+| `results[].body` | string | no | always |  |
+| `results[].is_active` | boolean | no | always |  |
+| `results[].changed_fields` | string[] | no | always |  |
+| `results[].changed_by` | object | yes | always |  |
+| `results[].changed_by.id` | string (uuid) | no | always |  |
+| `results[].changed_by.full_name` | string | no | always |  |
+| `results[].changed_at` | string (date-time) | no | always |  |
+
+Example (recorded, ids fake, personal data replaced):
+
+```json
+{
+  "count": 8,
+  "next": null,
+  "previous": null,
+  "results": [
+    {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "version": 8,
+      "action": "edit",
+      "subject": "Reply on {{ticket_reference}}: {{subject}}",
+      "body": "<p>Hi {{name}},</p><p>New reply on {{ticket_reference}}.</p>",
+      "is_active": true,
+      "changed_fields": [
+        "body"
+      ],
+      "changed_by": {
+        "id": "00000000-0000-4000-8000-000000000002",
+        "full_name": "Mphatso Chirwa"
+      },
+      "changed_at": "2026-12-23T06:15:56.790Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000003",
+      "version": 7,
+      "action": "reset",
+      "subject": "Reply on {{ticket_reference}}: {{subject}}",
+      "body": "<p>Hi {{name}},</p><p>{{client_name}} replied on ticket {{ticket_reference}} (<strong>{{subject}}</strong>).</p><p><a href=\"{{ticket_link}}\">Open the ticket</a></p>",
+      "is_active": true,
+      "changed_fields": [
+        "body"
+      ],
+      "changed_by": {
+        "id": "00000000-0000-4000-8000-000000000004",
+        "full_name": "Mphatso Chirwa"
+      },
+      "changed_at": "2026-12-23T06:08:37.391Z"
+    }
+  ]
+}
+```
+
+#### Errors
+
+| Status | Code | When | Source |
+| --- | --- | --- | --- |
+| 400 | `VALIDATION_ERROR` | The request is not valid (details.issues lists the fields) | middleware |
+| 401 | `TOKEN_EXPIRED` | The access token has expired: refresh it | middleware |
+| 401 | `UNAUTHORIZED` | No or invalid access token | middleware |
+| 403 | `PERMISSION_DENIED` | You need the "settings:view" permission to do this | seen in tests |
+| 404 | `NOT_FOUND` | The record does not exist or is not visible to this user | middleware |
+
+Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLOAD_TOO_LARGE or 400 JSON_TOO_DEEP for a bad JSON body. See [README](README.md#errors).
+
+#### Side effects
+
+- None recorded (read-only, or not observed in tests).
+
+#### UI notes
+
+- Screen: admin notification templates and delivery log.
+- Types: `AdminListNotificationTemplateVersionsQuery` (query), `AdminListNotificationTemplateVersionsResponse` (response).
 
 <a id="get-admin-notification-deliveries"></a>
 ### GET /admin/notification-deliveries
@@ -2643,8 +3839,8 @@ Example (recorded, ids fake, personal data replaced):
   "scan_error": null,
   "scan_skipped": false,
   "quality_notes": [],
-  "created_at": "2026-12-20T10:07:28.126Z",
-  "updated_at": "2026-12-20T10:07:28.155Z"
+  "created_at": "2026-12-23T06:15:02.936Z",
+  "updated_at": "2026-12-23T06:15:02.959Z"
 }
 ```
 
@@ -2705,7 +3901,7 @@ Query parameters:
 | `from` | string (date) | no |  |
 | `to` | string (date) | no |  |
 
-Example query: `?action=ta38b339d.&entity_type=fixture&entity_id=00000000-0000-4000-8000-000000000001`
+Example query: `?action=td66a6de4.&entity_type=fixture&entity_id=00000000-0000-4000-8000-000000000001`
 
 #### Response
 
@@ -2722,7 +3918,7 @@ Fields (inferred from recorded responses):
 | `previous` | string | yes | always |  |
 | `results` | object[] | no | always |  |
 | `results[].id` | string | no | always |  |
-| `results[].action` | string | no | always | seen: setting.update, ta38b339d.create, ta38b339d.secret, ta38b339d.update |
+| `results[].action` | string | no | always | seen: setting.update, td66a6de4.create, td66a6de4.secret, td66a6de4.update |
 | `results[].entity_type` | string | no | always | seen: fixture, setting |
 | `results[].entity_id` | string (uuid) | no | always |  |
 | `results[].actor` | object | yes | always |  |
@@ -2743,8 +3939,8 @@ Example (recorded, ids fake, personal data replaced):
   "previous": null,
   "results": [
     {
-      "id": "992",
-      "action": "ta38b339d.secret",
+      "id": "2176",
+      "action": "td66a6de4.secret",
       "entity_type": "fixture",
       "entity_id": "00000000-0000-4000-8000-000000000001",
       "actor": null,
@@ -2753,14 +3949,14 @@ Example (recorded, ids fake, personal data replaced):
       "occurred_at": "2026-03-03T07:00:00.000Z"
     },
     {
-      "id": "991",
-      "action": "ta38b339d.update",
+      "id": "2175",
+      "action": "td66a6de4.update",
       "entity_type": "fixture",
       "entity_id": "00000000-0000-4000-8000-000000000001",
       "actor": {
         "id": "00000000-0000-4000-8000-000000000002",
         "full_name": "Mphatso Chirwa",
-        "email": "transcriber.demo@example.com",
+        "email": "translator.demo@example.com",
         "user_type": "staff"
       },
       "ip_address": null,
@@ -2825,7 +4021,7 @@ Fields (inferred from recorded responses):
 | Field | Type | Nullable | Present | Notes |
 | --- | --- | --- | --- | --- |
 | `id` | string | no | always |  |
-| `action` | string | no | always | seen: ta38b339d.secret |
+| `action` | string | no | always | seen: td66a6de4.secret |
 | `entity_type` | string | no | always | seen: fixture |
 | `entity_id` | string (uuid) | no | always |  |
 | `actor` | null (only null seen) | yes | always |  |
@@ -2839,8 +4035,8 @@ Example (recorded, ids fake, personal data replaced):
 
 ```json
 {
-  "id": "992",
-  "action": "ta38b339d.secret",
+  "id": "2176",
+  "action": "td66a6de4.secret",
   "entity_type": "fixture",
   "entity_id": "00000000-0000-4000-8000-000000000001",
   "actor": null,
@@ -3145,7 +4341,7 @@ Example (recorded, ids fake, personal data replaced):
   "sensitive": false,
   "requires_reauth": true,
   "alerts_super_admins": true,
-  "updated_at": "2026-12-20T10:08:01.711Z",
+  "updated_at": "2026-12-23T06:14:23.450Z",
   "updated_by": {
     "id": "00000000-0000-4000-8000-000000000001",
     "full_name": "Mphatso Chirwa"
@@ -3158,7 +4354,7 @@ Example (recorded, ids fake, personal data replaced):
 | Status | Code | When | Source |
 | --- | --- | --- | --- |
 | 400 | `UNKNOWN_SETTING` | "made.up" is not a setting this API knows | seen in tests |
-| 400 | `VALIDATION_ERROR` | The request is not valid | seen in tests |
+| 400 | `VALIDATION_ERROR` | The value is not valid for files.scan_mode | seen in tests |
 | 401 | `TOKEN_EXPIRED` | The access token has expired: refresh it | middleware |
 | 401 | `UNAUTHORIZED` | No or invalid access token | middleware |
 | 403 | `PERMISSION_DENIED` | You need the "settings:edit" permission to do this | seen in tests |
@@ -3228,7 +4424,7 @@ Fields (inferred from recorded responses):
 | `results[].environment.summary.api_url` | null (only null seen) | yes | sometimes |  |
 | `results[].environment.summary.phone_number_id` | null (only null seen) | yes | sometimes |  |
 | `results[].environment.summary.host` | null (only null seen) | yes | sometimes |  |
-| `results[].environment.summary.port` | null (only null seen) | yes | sometimes |  |
+| `results[].environment.summary.port` | number | no | sometimes |  |
 | `results[].environment.summary.secure` | boolean | no | sometimes |  |
 | `results[].environment.summary.user` | null (only null seen) | yes | sometimes |  |
 | `results[].environment.summary.from` | null (only null seen) | yes | sometimes |  |
@@ -3275,9 +4471,17 @@ Example (recorded, ids fake, personal data replaced):
         }
       },
       "matches_environment": true,
-      "last_test": null,
-      "updated_at": null,
-      "updated_by": null
+      "last_test": {
+        "ok": true,
+        "message": "Provider \"simulator\" is available; no payment was created",
+        "tested_at": "2026-12-23T06:08:30.677Z",
+        "tested_by": "00000000-0000-4000-8000-000000000001"
+      },
+      "updated_at": "2026-12-23T06:08:30.683Z",
+      "updated_by": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "full_name": "Mphatso Chirwa"
+      }
     },
     {
       "provider": "sms",
@@ -3307,9 +4511,17 @@ Example (recorded, ids fake, personal data replaced):
         }
       },
       "matches_environment": true,
-      "last_test": null,
-      "updated_at": null,
-      "updated_by": null
+      "last_test": {
+        "ok": true,
+        "message": "Sent to your own phone with fake-sms",
+        "tested_at": "2026-12-23T06:08:30.634Z",
+        "tested_by": "00000000-0000-4000-8000-000000000001"
+      },
+      "updated_at": "2026-12-23T06:08:30.641Z",
+      "updated_by": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "full_name": "Mphatso Chirwa"
+      }
     }
   ]
 }
@@ -3402,12 +4614,16 @@ Fields (inferred from recorded responses):
 | `environment.variables` | object (free-form)[] | no | always |  |
 | `environment.summary` | object | no | always |  |
 | `environment.summary.host` | null (only null seen) | yes | always |  |
-| `environment.summary.port` | null (only null seen) | yes | always |  |
+| `environment.summary.port` | number | no | always |  |
 | `environment.summary.secure` | boolean | no | always |  |
 | `environment.summary.user` | null (only null seen) | yes | always |  |
 | `environment.summary.from` | null (only null seen) | yes | always |  |
 | `matches_environment` | boolean | no | always |  |
-| `last_test` | null (only null seen) | yes | always |  |
+| `last_test` | object | no | always |  |
+| `last_test.ok` | boolean | no | always |  |
+| `last_test.message` | string | no | always |  |
+| `last_test.tested_at` | string (date-time) | no | always |  |
+| `last_test.tested_by` | string (uuid) | no | always |  |
 | `updated_at` | string (date-time) | no | always |  |
 | `updated_by` | object | no | always |  |
 | `updated_by.id` | string (uuid) | no | always |  |
@@ -3424,35 +4640,40 @@ Example (recorded, ids fake, personal data replaced):
     "reply_to": "transcriber.demo@example.com"
   },
   "environment": {
-    "adapter": "outbox-dev",
+    "adapter": "log",
     "mode": "sandbox",
     "live_available": false,
-    "live_unavailable_reason": "Set SMTP_HOST (and SMTP_USER, SMTP_PASSWORD, MAIL_FROM)",
+    "live_unavailable_reason": "Set EMAIL_PROVIDER=smtp with SMTP_HOST, SMTP_USER, SMTP_PASSWORD and MAIL_FROM",
     "variables": [
       {
-        "name": "SMTP_HOST",
+        "name": "EMAIL_PROVIDER",
         "secret": false,
-        "set": false
+        "set": true
       },
       {
-        "name": "SMTP_PORT",
+        "name": "SMTP_HOST",
         "secret": false,
         "set": false
       }
     ],
     "summary": {
       "host": null,
-      "port": null,
+      "port": 587,
       "secure": false,
       "user": null,
       "from": null
     }
   },
   "matches_environment": true,
-  "last_test": null,
-  "updated_at": "2026-12-20T10:08:02.021Z",
+  "last_test": {
+    "ok": false,
+    "message": "Connection refused",
+    "tested_at": "2026-12-23T06:08:30.567Z",
+    "tested_by": "00000000-0000-4000-8000-000000000001"
+  },
+  "updated_at": "2026-12-23T06:14:24.093Z",
   "updated_by": {
-    "id": "00000000-0000-4000-8000-000000000001",
+    "id": "00000000-0000-4000-8000-000000000002",
     "full_name": "Mphatso Chirwa"
   }
 }
@@ -3469,7 +4690,7 @@ Example (recorded, ids fake, personal data replaced):
 | 403 | `PERMISSION_DENIED` | You need the "settings:edit" permission to do this | seen in tests |
 | 403 | `REAUTH_REQUIRED` | Confirm your current password to do this | seen in tests |
 | 404 | `NOT_FOUND` | The record does not exist or is not visible to this user | middleware |
-| 503 | `PROVIDER_NOT_CONFIGURED` | Set SMTP_HOST (and SMTP_USER, SMTP_PASSWORD, MAIL_FROM) | seen in tests |
+| 503 | `PROVIDER_NOT_CONFIGURED` | Set EMAIL_PROVIDER=smtp with SMTP_HOST, SMTP_USER, SMTP_PASSWORD and MAIL_FROM | seen in tests |
 
 Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLOAD_TOO_LARGE or 400 JSON_TOO_DEEP for a bad JSON body. See [README](README.md#errors).
 
@@ -3529,7 +4750,7 @@ Example (recorded, ids fake, personal data replaced):
   "provider": "email",
   "ok": true,
   "message": "Sent to your own address with fake",
-  "tested_at": "2026-12-20T10:08:02.729Z",
+  "tested_at": "2026-12-23T06:14:24.749Z",
   "tested_by": "00000000-0000-4000-8000-000000000001"
 }
 ```
@@ -3562,10 +4783,112 @@ Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLO
 <a id="post-admin-maintenance-mode"></a>
 ### POST /admin/maintenance-mode
 
-**Purpose:** Switch maintenance mode on or off
+**Purpose:** Switch maintenance mode on or off and set its message and end time (Body: enabled, message { en, ny } (at most 1000 characters each; empty clears), ends_at (future ISO date and time, or null), allow_admin_sign_in; a field left out keeps its value) → the status as GET /public/maintenance plus updated_by, switched_at and switched_by; audited as maintenance.enable, maintenance.disable or maintenance.update (Built ahead in Prompt B10; was Phase 2)
 
-**Who can call it:** Staff with the `settings:edit` permission. Access in the spec: `settings:edit`.
+**Who can call it:** Staff with the `settings:edit` permission. Access: `settings:edit`. Scope: The scope of the permission in the user's roles (all, team or own) filters the records, inside the database query.
 
-**Phase:** 2 · **Status:** Planned (Phase 2)
+**Phase:** 1 · **Status:** Implemented (example observed in tests)
 
-**UI notes:** admin system settings and integrations.
+#### Request
+
+Authentication: Bearer access token.
+
+Headers:
+
+| Header | Required | Value |
+| --- | --- | --- |
+| Authorization | yes | Bearer <access token> |
+
+Body (JSON):
+
+| Field | Type | Required | Constraints |
+| --- | --- | --- | --- |
+| `enabled` | boolean | yes |  |
+| `message` | object | no |  |
+| `message.en` | string \| null | no | max length 1000 |
+| `message.ny` | string \| null | no | max length 1000 |
+| `ends_at` | string (date-time) \| null | no |  |
+| `allow_admin_sign_in` | boolean | no |  |
+
+Example (recorded):
+
+```json
+{
+  "enabled": true,
+  "message": {
+    "en": "Back soon",
+    "ny": "Tibwerera posachedwa"
+  },
+  "ends_at": "2026-12-23T07:14:08.063Z",
+  "allow_admin_sign_in": true
+}
+```
+
+#### Response
+
+Success: 200 · Content-Type: application/json
+
+Fields (inferred from recorded responses):
+
+| Field | Type | Nullable | Present | Notes |
+| --- | --- | --- | --- | --- |
+| `enabled` | boolean | no | always |  |
+| `message` | object | no | always |  |
+| `message.en` | string | no | always |  |
+| `message.ny` | string | no | always |  |
+| `ends_at` | string (date-time) | yes | always |  |
+| `allow_admin_sign_in` | boolean | no | always |  |
+| `updated_at` | string (date-time) | no | always |  |
+| `updated_by` | object | no | always |  |
+| `updated_by.id` | string (uuid) | no | always |  |
+| `updated_by.full_name` | string | no | always |  |
+| `switched_at` | string (date-time) | no | always |  |
+| `switched_by` | object | no | always |  |
+| `switched_by.id` | string (uuid) | no | always |  |
+| `switched_by.full_name` | string | no | always |  |
+
+Example (recorded, ids fake, personal data replaced):
+
+```json
+{
+  "enabled": true,
+  "message": {
+    "en": "Back soon",
+    "ny": "Tibwerera posachedwa"
+  },
+  "ends_at": "2026-12-23T07:14:08.063Z",
+  "allow_admin_sign_in": true,
+  "updated_at": "2026-12-23T06:14:08.088Z",
+  "updated_by": {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "full_name": "Mphatso Chirwa"
+  },
+  "switched_at": "2026-12-23T06:14:08.088Z",
+  "switched_by": {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "full_name": "Mphatso Chirwa"
+  }
+}
+```
+
+#### Errors
+
+| Status | Code | When | Source |
+| --- | --- | --- | --- |
+| 400 | `VALIDATION_ERROR` | The request is not valid | seen in tests |
+| 401 | `TOKEN_EXPIRED` | The access token has expired: refresh it | middleware |
+| 401 | `UNAUTHORIZED` | No or invalid access token | middleware |
+| 403 | `PERMISSION_DENIED` | You need the "settings:edit" permission to do this | seen in tests |
+
+Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLOAD_TOO_LARGE or 400 JSON_TOO_DEEP for a bad JSON body. See [README](README.md#errors).
+
+#### Side effects
+
+- Audit log: `maintenance.disable`
+- Audit log: `maintenance.enable`
+
+#### UI notes
+
+- Screen: admin system settings and integrations.
+- Some settings and integrations ask for current_password.
+- Types: `AdminMaintenanceModeRequest` (body), `AdminMaintenanceModeResponse` (response).

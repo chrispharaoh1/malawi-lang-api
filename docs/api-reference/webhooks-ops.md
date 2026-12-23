@@ -75,7 +75,7 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "received": true,
-  "event_id": "evt_b2b109dd-5c34-466e-817e-",
+  "event_id": "evt_3e1bd385-c803-4ad4-b467-",
   "outcome": "processed"
 }
 ```

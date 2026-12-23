@@ -570,6 +570,13 @@ export const adminSupportService = {
     );
   },
 
+  /** One enquiry, shaped as a list item; 404 when it is outside the caller's support:view scope. */
+  async getEnquiry(user: AuthUser, scope: Scope, enquiryId: string) {
+    const row = await repo.findEnquiry(enquiryId, enquiryScope(user, scope));
+    if (!row) throw new NotFoundError('Enquiry not found');
+    return toEnquiry(row, await enquiryFiles([row]));
+  },
+
   async updateEnquiry(
     user: AuthUser,
     scope: Scope,

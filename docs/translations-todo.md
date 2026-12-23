@@ -116,11 +116,14 @@ the admin pricing screens once they exist).
 Chichewa version written by a translator before Chichewa-speaking users get messages in
 their language. Until then they receive the English template (automatic fallback).
 
-How to add one: insert a row in `notification_templates` with the same `code` and
-`channel`, `language_id` = the id of language `ny`, `version` 1, `is_active` true. Keep the
-`{{variables}}` exactly as in the English template (names in English, do not translate
-them). Only the variables listed per event may be used; anything else is rejected when the
-message is sent.
+How to add one (Prompt B10): a super admin adds it in the admin notification templates screen
+(POST /admin/notification-templates with language `ny`), which checks the variables, length and
+HTML and keeps a history. Keep the `{{variables}}` exactly as in the English template (names in
+English, do not translate them). Only the variables listed per event may be used; anything else
+is refused when saving.
+
+Also to translate: the maintenance message (maintenance.message_ny), typed in the admin
+maintenance screen when maintenance is switched on.
 
 Always available in every template: `{{name}}`, `{{app_url}}`.
 

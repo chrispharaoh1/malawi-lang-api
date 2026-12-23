@@ -1,7 +1,13 @@
 import type { ErrorRequestHandler, RequestHandler } from 'express';
 import { ZodError } from 'zod';
 import { isDevelopment } from '../config/env.js';
-import { AppError, NotFoundError, ValidationError, type ErrorDetails } from '../common/errors.js';
+import {
+  AppError,
+  MaintenanceModeError,
+  NotFoundError,
+  ValidationError,
+  type ErrorDetails,
+} from '../common/errors.js';
 import { logger } from '../lib/logger.js';
 
 export interface ErrorBody {
@@ -78,7 +84,13 @@ export const errorHandler: ErrorRequestHandler = (err: unknown, req, res, next) 
       details: known.details,
       request_id: req.requestId,
     };
-    if (status >= 500) log.error({ err }, known.message);
+    if (known instanceof MaintenanceModeError) {
+      // Expected while maintenance is on: not an error worth logging.
+      res.set('Retry-After', String(known.retryAfterSeconds));
+      res.set('Cache-Control', 'no-store');
+    } else if (status >= 500) {
+      log.error({ err }, known.message);
+    }
   } else {
     status = 500;
     log.error({ err }, 'Unhandled error');

@@ -6,7 +6,7 @@ This folder is the reference for building the website, client portal, admin port
 
 ## How to use this reference
 
-- [INDEX.md](INDEX.md): every endpoint (524: 325 implemented, 199 planned) with its access, phase, status and a link to its chapter.
+- [INDEX.md](INDEX.md): every endpoint (532: 338 implemented, 194 planned) with its access, phase, status and a link to its chapter.
 - One chapter per area, each endpoint in the same block: purpose, who can call it, phase and status, request (headers, path and query parameters, body with an example), response (fields with types and nullability, a recorded example), errors, side effects and UI notes:
   - [auth.md](auth.md): Authentication and account
   - [public.md](public.md): Public website
@@ -51,10 +51,10 @@ Example `POST /auth/login` response (recorded):
   "access_token": "eyJhbGciOi…(shortened)",
   "expires_in": 900,
   "refresh_token": "eyJhbGciOi…(shortened)",
-  "refresh_token_expires_at": "2027-01-19T10:04:05.563Z",
+  "refresh_token_expires_at": "2027-01-22T06:10:59.964Z",
   "user": {
     "id": "00000000-0000-4000-8000-000000000001",
-    "email": "orgclient.demo@example.com",
+    "email": "transcriber.demo@example.com",
     "phone": "+26599*****67",
     "full_name": "Takondwa Mbewe",
     "display_name": null,
@@ -67,8 +67,8 @@ Example `POST /auth/login` response (recorded):
     "two_factor_enabled": false,
     "marketing_opt_in": false,
     "avatar_file_id": null,
-    "last_login_at": "2026-12-20T10:04:05.369Z",
-    "created_at": "2026-12-20T10:04:05.374Z"
+    "last_login_at": "2026-12-23T06:10:59.800Z",
+    "created_at": "2026-12-23T06:10:59.801Z"
   }
 }
 ```
@@ -142,7 +142,7 @@ Every list returns:
 }
 ```
 
-**Lookup lists, unpaginated.** A few short lists return every item at once as `{ "results": [...] }`, with no page, page_size, count, next or previous (`paginated: false` in api-reference.json): [GET /public/payment-methods](public.md#get-public-payment-methods), [GET /public/pricing](public.md#get-public-pricing), [GET /public/stats](public.md#get-public-stats), [GET /public/status-labels](public.md#get-public-status-labels), [GET /projects/{projectId}/quotes](client.md#get-projects-projectid-quotes), [GET /projects/{projectId}/timeline](client.md#get-projects-projectid-timeline), [GET /admin/projects/{projectId}/officers](admin-requests-projects-quotes.md#get-admin-projects-projectid-officers), [GET /admin/requests/{requestId}/deliverables](admin-requests-projects-quotes.md#get-admin-requests-requestid-deliverables), [GET /admin/requests/{requestId}/history](admin-requests-projects-quotes.md#get-admin-requests-requestid-history), [GET /admin/requests/{requestId}/revisions](admin-requests-projects-quotes.md#get-admin-requests-requestid-revisions), [GET /admin/permissions](admin-clients-users-linguists.md#get-admin-permissions), [GET /admin/languages](admin-finance-pricing.md#get-admin-languages), [GET /admin/price-modifiers](admin-finance-pricing.md#get-admin-price-modifiers), [GET /admin/services](admin-finance-pricing.md#get-admin-services), [GET /admin/turnaround-options](admin-finance-pricing.md#get-admin-turnaround-options), [GET /admin/integrations](admin-support-audit-settings.md#get-admin-integrations), [GET /work/tasks/{taskId}/files](work.md#get-work-tasks-taskid-files), [GET /work/transcripts/{transcriptId}/speakers](work.md#get-work-transcripts-transcriptid-speakers).
+**Lookup lists, unpaginated.** A few short lists return every item at once as `{ "results": [...] }`, with no page, page_size, count, next or previous (`paginated: false` in api-reference.json): [GET /public/payment-methods](public.md#get-public-payment-methods), [GET /public/pricing](public.md#get-public-pricing), [GET /public/stats](public.md#get-public-stats), [GET /public/status-labels](public.md#get-public-status-labels), [GET /projects/{projectId}/quotes](client.md#get-projects-projectid-quotes), [GET /projects/{projectId}/timeline](client.md#get-projects-projectid-timeline), [GET /admin/projects/{projectId}/officers](admin-requests-projects-quotes.md#get-admin-projects-projectid-officers), [GET /admin/requests/{requestId}/deliverables](admin-requests-projects-quotes.md#get-admin-requests-requestid-deliverables), [GET /admin/requests/{requestId}/history](admin-requests-projects-quotes.md#get-admin-requests-requestid-history), [GET /admin/requests/{requestId}/revisions](admin-requests-projects-quotes.md#get-admin-requests-requestid-revisions), [GET /admin/permissions](admin-clients-users-linguists.md#get-admin-permissions), [GET /admin/languages](admin-finance-pricing.md#get-admin-languages), [GET /admin/price-modifiers](admin-finance-pricing.md#get-admin-price-modifiers), [GET /admin/services](admin-finance-pricing.md#get-admin-services), [GET /admin/turnaround-options](admin-finance-pricing.md#get-admin-turnaround-options), [GET /admin/integrations](admin-support-audit-settings.md#get-admin-integrations), [GET /admin/notification-templates](admin-support-audit-settings.md#get-admin-notification-templates), [GET /admin/notification-templates/events](admin-support-audit-settings.md#get-admin-notification-templates-events), [GET /work/tasks/{taskId}/files](work.md#get-work-tasks-taskid-files), [GET /work/transcripts/{transcriptId}/speakers](work.md#get-work-transcripts-transcriptid-speakers).
 
 Messages use a cursor instead: `GET /conversations/{conversationId}/messages?limit=30` returns `{ "next_cursor": "…" | null, "results": [...] }` with the newest page first (oldest to newest inside the page). Pass `before=<next_cursor>` to load older messages; `null` means there are no more.
 
@@ -176,7 +176,7 @@ Every error has the same shape and an HTTP status that matches it:
 - `request_id` identifies the request in the server logs: show it on unexpected errors.
 - **413** comes as `PAYLOAD_TOO_LARGE` (JSON body) or `FILE_TOO_LARGE` (file; `details` gives the limit). **429** comes as `RATE_LIMITED` with the headers below.
 
-### All error codes (190), by HTTP status
+### All error codes (199), by HTTP status
 
 Found in the code. "Where" is the module or middleware that raises it; each endpoint lists the codes it was seen returning in the tests plus those its middleware can return.
 
@@ -188,6 +188,7 @@ Found in the code. "Where" is the module or middleware that raises it; each endp
 | 400 | `IDEMPOTENCY_KEY_REQUIRED` | Send an Idempotency-Key header of 8 to 64 characters (for example a UUID) | middleware | A client bug: send an Idempotency-Key header. |
 | 400 | `INVALID_JSON` | The request body is not valid JSON | middleware | A client bug: log it; show a generic error. |
 | 400 | `INVALID_TOKEN` | This link is invalid or has expired | auth | The link or token is not valid: show "this link is invalid or has expired" and offer to request a new one. |
+| 400 | `INVITATION_EXPIRED` | This invitation has expired. Ask the person who invited you to send a new one. | auth | Tell the person the invitation expired and to ask the sender for a new one. |
 | 400 | `JSON_TOO_DEEP` | The request body is nested too deeply | middleware | A client bug: log it; show a generic error. |
 | 400 | `TERMS_VERSION_REQUIRED` | Send terms_version: the version of the terms you accepted | auth | Show the message next to the form; the input is not acceptable. |
 | 400 | `UNKNOWN_SETTING` | "…" is not a setting this API knows | admin/settings | Show the message next to the form; the input is not acceptable. |
@@ -215,7 +216,7 @@ Found in the code. "Where" is the module or middleware that raises it; each endp
 | 403 | `ROLE_LOCKED` | The Super Admin role's permissions cannot be changed | admin/roles | Hide or disable the action and show the message. |
 | 403 | `SUPER_ADMIN_REQUIRED` | Only a Super Admin can assign the Super Admin or Admin role | admin/users | Hide or disable the action and show the message. |
 | 404 | `NO_TRANSCRIPT_AVAILABLE` | - | work | Show a not-found state. |
-| 404 | `NOT_FOUND` | Route … … not found | admin/audit, admin/clients, admin/cms, admin/deliverables and 34 more | Show a not-found state; the record does not exist or is not visible to this user. |
+| 404 | `NOT_FOUND` | Route … … not found | admin/audit, admin/clients, admin/cms, admin/deliverables and 35 more | Show a not-found state; the record does not exist or is not visible to this user. |
 | 409 | `ACCOUNT_EXISTS` | An account with this email address or phone number already exists | admin/clients, admin/users | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `ARTIST_INACTIVE` | This voice artist is deactivated; reactivate them first | admin/voice-artists | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `ASSIGNEE_NOT_ELIGIBLE` | - | admin/tasks | Reload the record and show the message; the action does not fit the current state. |
@@ -228,6 +229,7 @@ Found in the code. "Where" is the module or middleware that raises it; each endp
 | 409 | `DELIVERABLE_NOT_DRAFT` | Only a draft can be deleted; a delivered version stays (a newer version replaces it) | admin/deliverables | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `DUPLICATE_PAYMENT_REFERENCE` | Reference … was already recorded | admin/finance | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `DURATION_UNKNOWN` | The length of the sample could not be measured, so it cannot be public. Upload it with is_public false, or try again later | admin/voice-artists | Reload the record and show the message; the action does not fit the current state. |
+| 409 | `EMAIL_ALREADY_REGISTERED` | An account with this email address already exists. Sign in instead. | auth | An account exists: offer Sign in (details.action is sign_in). |
 | 409 | `ENQUIRY_ALREADY_CONVERTED` | This enquiry was already converted | admin/support | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `ENQUIRY_CONVERTED` | A converted enquiry keeps the status converted | admin/support | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `ENQUIRY_NO_CONTACT` | The enquiry has no email address or phone number | admin/support | Reload the record and show the message; the action does not fit the current state. |
@@ -239,6 +241,8 @@ Found in the code. "Where" is the module or middleware that raises it; each endp
 | 409 | `FILE_NOT_SCANNED` | - | files | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `IDEMPOTENCY_REQUEST_IN_PROGRESS` | A request with this Idempotency-Key is still being processed; try again shortly | services/idempotency.service | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `INVALID_STATUS_TRANSITION` | Only a draft or approved deliverable can be published (this one is …) | admin/deliverables, admin/projects, admin/requests, admin/tasks and 4 more | Reload the record and show the message; the action does not fit the current state. |
+| 409 | `INVITATION_ALREADY_ACCEPTED` | This invitation was already accepted. Sign in with your email or phone and password. | auth | Offer Sign in (details.action is sign_in). |
+| 409 | `INVITATION_REVOKED` | This invitation was withdrawn | auth | details.reason replaced: ask for the latest email; account_closed: contact support. |
 | 409 | `INVOICE_NOT_PAYABLE` | A … invoice cannot take payments | admin/finance, payments | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `INVOICE_NOT_SENDABLE` | A … invoice cannot be sent | admin/finance | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `INVOICE_NOT_VOIDABLE` | Only an invoice with no money received can be voided | admin/finance | Reload the record and show the message; the action does not fit the current state. |
@@ -246,10 +250,11 @@ Found in the code. "Where" is the module or middleware that raises it; each endp
 | 409 | `LINGUIST_UNAVAILABLE` | This linguist is set to "away" | admin/tasks | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `MODIFIER_CODE_EXISTS` | A modifier "…" already exists | admin/pricing | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `NDA_REQUIRED` | The project is confidential and this linguist has not signed an NDA | admin/tasks | Reload the record and show the message; the action does not fit the current state. |
+| 409 | `NO_DEFAULT` | Only English templates have a default; Chichewa text is typed by staff | admin/templates | Hide Reset for templates without a default (has_default false). |
 | 409 | `NO_DRAFTS` | This request has no draft deliverables to publish | admin/deliverables | Reload the record and show the message; the action does not fit the current state. |
-| 409 | `NO_EMAIL` | Your account has no email address to test with | admin/settings | Reload the record and show the message; the action does not fit the current state. |
+| 409 | `NO_EMAIL` | Your account has no email address to test with | admin/settings, admin/templates | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `NO_LANGUAGE` | This order has no language set | work | Reload the record and show the message; the action does not fit the current state. |
-| 409 | `NO_PHONE` | Your account has no phone number to test with | admin/settings | Reload the record and show the message; the action does not fit the current state. |
+| 409 | `NO_PHONE` | Your account has no phone number to test with | admin/settings, admin/templates | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `NO_REVIEWABLE_WORK` | This task has no transcript or subtitles to review | admin/tasks | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `NO_SOURCE_FILE` | This order has no media file yet | work | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `NO_SOURCE_LANGUAGE` | This order has no source language | work | Reload the record and show the message; the action does not fit the current state. |
@@ -297,6 +302,7 @@ Found in the code. "Where" is the module or middleware that raises it; each endp
 | 409 | `TASK_NOT_ASSIGNED` | The task is not assigned; use assign | admin/tasks | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `TASK_NOT_EDITABLE` | The task cannot be edited while it is "…" | admin/tasks, work | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `TASKS_EXIST` | This request already has tasks | admin/tasks | Reload the record and show the message; the action does not fit the current state. |
+| 409 | `TEMPLATE_EXISTS` | This template exists; edit it instead | admin/templates | Open the existing template (details.id) instead of creating one. |
 | 409 | `TERMS_VERSION_OUTDATED` | The terms have changed. Please read and accept the current version. | auth | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `TICKET_CLOSED` | This ticket is closed; the client can open a new one | admin/support, messaging, support | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `TRACK_NOT_EDITABLE` | This version was delivered and cannot change; open the task again to work on a new version | work | Reload the record and show the message; the action does not fit the current state. |
@@ -309,7 +315,7 @@ Found in the code. "Where" is the module or middleware that raises it; each endp
 | 409 | `USER_ALREADY_SUSPENDED` | This account is already suspended | admin/users | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `USER_NOT_SUSPENDED` | This account is not suspended | admin/users | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `USER_SUSPENDED` | Activate the account first | admin/users | Reload the record and show the message; the action does not fit the current state. |
-| 409 | `VERSION_CONFLICT` | The subtitles were saved from somewhere else; reload them and apply your changes again | work | Someone else saved first: reload, show the differences, let the user save again. |
+| 409 | `VERSION_CONFLICT` | Someone changed this template; reload it and try again | admin/templates, work | Someone else saved first: reload, show the differences, let the user save again. |
 | 409 | `VERSION_NOT_OPEN` | Version … in … is already past draft | admin/deliverables | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `WORK_NOT_FOUND` | No transcript or subtitles were saved for this task | admin/tasks | Reload the record and show the message; the action does not fit the current state. |
 | 409 | `WORK_NOT_SUBMITTED` | - | admin/tasks | Reload the record and show the message; the action does not fit the current state. |
@@ -357,6 +363,7 @@ Found in the code. "Where" is the module or middleware that raises it; each endp
 | 422 | `SETTING_NOT_ALLOWED` | - | admin/settings | Show the message; the request is understood but cannot be applied. |
 | 422 | `SOURCE_NOT_IN_REQUEST` | The … does not belong to this request | admin/deliverables | Show the message; the request is understood but cannot be applied. |
 | 422 | `SUBMIT_CHECKS_FAILED` | The automatic checks found problems | work | Show the message; the request is understood but cannot be applied. |
+| 422 | `TEMPLATE_INVALID` | The template cannot be saved | admin/templates | Show each details.issues entry next to its field (subject, body, is_active). |
 | 422 | `UNKNOWN_LANGUAGE` | Unknown language codes | admin/cms, admin/pricing, admin/voice-artists | Show the message; the request is understood but cannot be applied. |
 | 422 | `UNKNOWN_PORTFOLIO_ITEM` | There is no such portfolio item | admin/cms | Show the message; the request is understood but cannot be applied. |
 | 422 | `UNKNOWN_PROJECT` | There is no such project | admin/cms | Show the message; the request is understood but cannot be applied. |
@@ -368,8 +375,10 @@ Found in the code. "Where" is the module or middleware that raises it; each endp
 | 500 | `INTERNAL_ERROR` | Something went wrong | middleware | Show a generic error with the request_id so support can find it. |
 | 501 | `NOT_IMPLEMENTED` | Refunds are not available yet | common/errors, lib/payments/simulator | Hide the feature; it is not available yet. |
 | 502 | `PROVIDER_UNAVAILABLE` | The payment provider could not be reached; try again | payments | Show a temporary error; allow retry later. Quote request_id to support. |
+| 502 | `SEND_FAILED` | The test message could not be sent | admin/templates | Show a temporary error; allow retry later. Quote request_id to support. |
 | 503 | `CAPTCHA_UNAVAILABLE` | Could not check the CAPTCHA. Please try again. | middleware | Show a temporary error; allow retry later. Quote request_id to support. |
 | 503 | `GOOGLE_UNAVAILABLE` | Google sign-in is temporarily unavailable | auth | Show a temporary error; allow retry later. Quote request_id to support. |
+| 503 | `MAINTENANCE_MODE` | The service is closed for maintenance. Please try again later. | common/errors | Show the maintenance page with details.message (request language) and details.ends_at; retry after the Retry-After header (seconds). GET /public/maintenance stays open. |
 | 503 | `PROVIDER_NOT_CONFIGURED` | Payments by … are not available yet | admin/settings, auth, lib/payments/index, lib/payments/paypal | The provider is not set up on this server: hide the option (Google sign-in: use GET /public/config auth_methods) or tell staff what is missing (details). |
 | 503 | `WAVEFORM_UNAVAILABLE` | Waveforms are not available on this server (ffmpeg is not installed or FFMPEG_PATH is wrong). Editing still works without it. | work | Show a temporary error; allow retry later. Quote request_id to support. |
 
@@ -391,12 +400,14 @@ Limited endpoints answer **429 `RATE_LIMITED`** when the limit is reached. Respo
 | `resendVerificationPerAccount` | 3 | 1 h | - | - |
 | `refresh` | 30 | 1 min | IP address | POST /auth/refresh |
 | `invitationAccept` | 10 | 1 min | IP address | POST /auth/invitations/accept |
+| `invitationCheck` | 10 | 1 min | IP address | POST /auth/invitations/check |
 | `publicForm` | 5 | 1 min | IP address | POST /public/casting-requests, POST /public/enquiries, POST /public/quote-requests, POST /public/voice-auditions |
 | `publicUpload` | 5 | 1 min | IP address | POST /public/uploads |
 | `upload` | 120 | 1 min | signed-in user | POST /uploads, POST /uploads/{uploadId}/complete, POST /uploads/{uploadId}/parts |
 | `quoteRequest` | 5 | 1 min | signed-in user | POST /projects/{projectId}/quote-requests, POST /quotes/{quoteId}/request-changes |
 | `message` | 30 | 1 min | signed-in user | POST /conversations/{conversationId}/messages, POST /support/tickets/{ticketId}/replies, POST /admin/conversations/{conversationId}/messages, POST /admin/support/tickets/{ticketId}/reply |
 | `contentWrite` | 120 | 1 min | signed-in user | 30 endpoints (POST /admin/cms/faqs, PATCH /admin/cms/faqs/{id}, DELETE /admin/cms/faqs/{id}, …) |
+| `templateTest` | 5 | 10 min | IP address | POST /admin/notification-templates/{id}/test |
 | `webhook` | 300 | 1 min | IP address | POST /webhooks/payments/{provider} |
 
 ## Files

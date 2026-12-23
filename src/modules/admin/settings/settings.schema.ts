@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MAINTENANCE_MESSAGE_MAX } from '../../../config/settings-registry.js';
 
 const currentPassword = z.string().max(200).optional();
 
@@ -64,3 +65,23 @@ export const putIntegrationBody = z
 export type PutIntegrationBody = z.infer<typeof putIntegrationBody>;
 
 export const emptyBody = z.object({}).strict();
+
+const maintenanceMessage = z.string().max(MAINTENANCE_MESSAGE_MAX).nullable().optional();
+
+/**
+ * POST /admin/maintenance-mode. enabled is required; a field left out keeps its value. An
+ * empty message is stored as none. ends_at, when given, must be in the future.
+ */
+export const maintenanceModeBody = z
+  .object({
+    enabled: z.boolean(),
+    message: z.object({ en: maintenanceMessage, ny: maintenanceMessage }).strict().optional(),
+    ends_at: z.iso
+      .datetime({ offset: true })
+      .refine((value) => new Date(value).getTime() > Date.now(), 'Must be in the future')
+      .nullable()
+      .optional(),
+    allow_admin_sign_in: z.boolean().optional(),
+  })
+  .strict();
+export type MaintenanceModeBody = z.infer<typeof maintenanceModeBody>;

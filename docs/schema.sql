@@ -1216,6 +1216,22 @@ CREATE TABLE notification_templates (
   CONSTRAINT uq_notification_templates_code_channel_language_id_version UNIQUE (code, channel, language_id, version)
 );
 
+-- Changes to a notification template through the API (create, edit, reset) or by the seeder
+-- (seed), plus an "original" row with the text from before the first change (Prompt B10).
+CREATE TABLE notification_template_history (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  template_id uuid NOT NULL,
+  version integer NOT NULL,
+  action varchar(10) NOT NULL,
+  CONSTRAINT ck_notification_template_history_action CHECK (action IN ('original', 'create', 'edit', 'reset', 'seed')),
+  subject varchar(200),
+  body text NOT NULL,
+  is_active boolean NOT NULL,
+  changed_fields jsonb NOT NULL DEFAULT '[]'::jsonb,
+  changed_by uuid,
+  changed_at timestamptz NOT NULL DEFAULT now()
+);
+
 -- Events shown in the in-app notification panel.
 CREATE TABLE notifications (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -1756,6 +1772,7 @@ CREATE INDEX ix_enquiries_status ON enquiries (status);
 CREATE INDEX ix_notifications_user_id_is_read_created_at ON notifications (user_id, is_read, created_at);
 CREATE INDEX ix_notification_deliveries_notification_id ON notification_deliveries (notification_id);
 CREATE INDEX ix_notification_deliveries_status ON notification_deliveries (status);
+CREATE INDEX ix_notification_template_history_template_id ON notification_template_history (template_id, changed_at);
 CREATE INDEX ix_page_sections_page_id_sort_order ON page_sections (page_id, sort_order);
 CREATE INDEX ix_portfolio_items_service_id ON portfolio_items (service_id);
 CREATE INDEX ix_portfolio_item_media_portfolio_item_id ON portfolio_item_media (portfolio_item_id);
@@ -1937,6 +1954,8 @@ ALTER TABLE support_tickets ADD CONSTRAINT fk_support_tickets_assigned_to FOREIG
 ALTER TABLE enquiries ADD CONSTRAINT fk_enquiries_assigned_to FOREIGN KEY (assigned_to) REFERENCES users (id) ON DELETE SET NULL;
 ALTER TABLE enquiries ADD CONSTRAINT fk_enquiries_converted_project_id FOREIGN KEY (converted_project_id) REFERENCES projects (id) ON DELETE SET NULL;
 ALTER TABLE notification_templates ADD CONSTRAINT fk_notification_templates_language_id FOREIGN KEY (language_id) REFERENCES languages (id) ON DELETE RESTRICT;
+ALTER TABLE notification_template_history ADD CONSTRAINT fk_notification_template_history_template_id FOREIGN KEY (template_id) REFERENCES notification_templates (id) ON DELETE CASCADE;
+ALTER TABLE notification_template_history ADD CONSTRAINT fk_notification_template_history_changed_by FOREIGN KEY (changed_by) REFERENCES users (id) ON DELETE SET NULL;
 ALTER TABLE notifications ADD CONSTRAINT fk_notifications_user_id FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE;
 ALTER TABLE notification_deliveries ADD CONSTRAINT fk_notification_deliveries_notification_id FOREIGN KEY (notification_id) REFERENCES notifications (id) ON DELETE SET NULL;
 ALTER TABLE notification_deliveries ADD CONSTRAINT fk_notification_deliveries_user_id FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE SET NULL;

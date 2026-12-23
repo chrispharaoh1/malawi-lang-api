@@ -413,6 +413,48 @@ export const authRepository = {
   },
 
   /**
+   * An invite token with what POST /auth/invitations/check shows and what tells its problems
+   * apart (used, expired, account state). The inviter is the person who added the
+   * organisation membership, else who gave the first role. Null for an unknown token.
+   */
+  findInvitation(hash: string) {
+    return prisma.auth_tokens.findFirst({
+      where: { token_hash: hash, token_type: 'invite' },
+      select: {
+        expires_at: true,
+        used_at: true,
+        users: {
+          select: {
+            email: true,
+            phone: true,
+            full_name: true,
+            user_type: true,
+            status: true,
+            deleted_at: true,
+            user_roles_user_roles_user_idTousers: {
+              select: {
+                roles: { select: { slug: true, name: true } },
+                users_user_roles_assigned_byTousers: { select: { full_name: true } },
+              },
+              orderBy: [{ assigned_at: 'asc' }, { role_id: 'asc' }],
+              take: 1,
+            },
+            organisation_members_organisation_members_user_idTousers: {
+              where: { status: { in: ['invited', 'active'] } },
+              select: {
+                organisations: { select: { name: true } },
+                users_organisation_members_invited_byTousers: { select: { full_name: true } },
+              },
+              orderBy: { created_at: 'asc' },
+              take: 1,
+            },
+          },
+        },
+      },
+    });
+  },
+
+  /**
    * Accept an invitation: consume the token, activate an invited user with their password,
    * activate pending organisation memberships, and open a session.
    * Returns null if the token is not valid or the user is not in "invited" status.
@@ -423,42 +465,51 @@ export const authRepository = {
     fullName?: string;
     session: Omit<NewSession, 'userId'>;
   }): Promise<{ user: UserRecord; sessionId: string } | null> {
-    return prisma.$transaction(async (tx) => {
-      const userId = await authRepository.consumeAuthToken(tx, 'invite', input.hash);
-      if (!userId) return null;
-      const current = await tx.users.findUnique({
-        where: { id: userId },
-        select: { status: true, email: true, email_verified_at: true },
-      });
-      if (current?.status !== 'invited') return null;
+    return prisma
+      .$transaction(async (tx) => {
+        const userId = await authRepository.consumeAuthToken(tx, 'invite', input.hash);
+        if (!userId) return null;
+        const current = await tx.users.findUnique({
+          where: { id: userId },
+          select: { status: true, email: true, email_verified_at: true },
+        });
+        // Not invited any more: roll back, so the token stays as it was.
+        if (current?.status !== 'invited') throw new NotInvited();
 
-      const now = new Date();
-      const user = await tx.users.update({
-        where: { id: userId },
-        data: {
-          password_hash: input.passwordHash,
-          status: 'active',
-          last_login_at: now,
-          failed_login_count: 0,
-          locked_until: null,
-          ...(input.fullName && { full_name: input.fullName }),
-          // The invitation was delivered to this address, which proves it.
-          ...(current.email && !current.email_verified_at && { email_verified_at: now }),
-        },
-        select: userSelect,
+        const now = new Date();
+        const user = await tx.users.update({
+          where: { id: userId },
+          data: {
+            password_hash: input.passwordHash,
+            status: 'active',
+            last_login_at: now,
+            failed_login_count: 0,
+            locked_until: null,
+            ...(input.fullName && { full_name: input.fullName }),
+            // The invitation was delivered to this address, which proves it.
+            ...(current.email && !current.email_verified_at && { email_verified_at: now }),
+          },
+          select: userSelect,
+        });
+        await tx.organisation_members.updateMany({
+          where: { user_id: userId, status: 'invited' },
+          data: { status: 'active', joined_at: now },
+        });
+        const session = await tx.user_sessions.create({
+          data: sessionData({ ...input.session, userId }),
+          select: { id: true },
+        });
+        return { user, sessionId: session.id };
+      })
+      .catch((err: unknown) => {
+        if (err instanceof NotInvited) return null;
+        throw err;
       });
-      await tx.organisation_members.updateMany({
-        where: { user_id: userId, status: 'invited' },
-        data: { status: 'active', joined_at: now },
-      });
-      const session = await tx.user_sessions.create({
-        data: sessionData({ ...input.session, userId }),
-        select: { id: true },
-      });
-      return { user, sessionId: session.id };
-    });
   },
 };
+
+/** Thrown inside the accept transaction to roll it back (the account is not "invited"). */
+class NotInvited extends Error {}
 
 export const isUniqueViolation = (err: unknown): boolean =>
   err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002';

@@ -380,6 +380,32 @@ describe('enquiries', () => {
     expect(filtered.body.count).toBe(1);
   });
 
+  it('GET /admin/enquiries/{id}: the list item; 404 outside scope; 403 and 400', async () => {
+    const email = uniqueEmail();
+    const sent = await submit({ email, subject: 'One enquiry' });
+    expect(sent.status, JSON.stringify(sent.body)).toBe(201);
+    const id = sent.body.id as string;
+
+    const one = await adminGet(viewer, `/enquiries/${id}`);
+    expect(one.status, JSON.stringify(one.body)).toBe(200);
+    expect(one.body).toMatchObject({ id, subject: 'One enquiry', message_format: 'text' });
+    const list = await adminGet(viewer, `/enquiries?q=${encodeURIComponent(email)}`);
+    expect(one.body).toEqual(list.body.results[0]);
+
+    // Scope own: not assigned to ownAgent yet, so 404 (never 403); visible once assigned.
+    expectError(await adminGet(ownAgent, `/enquiries/${id}`), 404, 'NOT_FOUND');
+    await adminPatch(agent, `/enquiries/${id}`, { assigned_to: ownAgent.id });
+    expect((await adminGet(ownAgent, `/enquiries/${id}`)).status).toBe(200);
+
+    expectError(await adminGet(viewer, `/enquiries/${randomUUID()}`), 404, 'NOT_FOUND');
+    expectError(
+      await api.get(`/api/v1/admin/enquiries/${id}`).set(client.auth),
+      403,
+      'PERMISSION_DENIED',
+    );
+    expectError(await adminGet(viewer, '/enquiries/not-a-uuid'), 400, 'VALIDATION_ERROR');
+  });
+
   it('converts to an invited client and a draft project; never duplicates an account', async () => {
     const email = uniqueEmail();
     const first = await submit({

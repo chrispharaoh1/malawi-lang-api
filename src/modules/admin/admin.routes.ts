@@ -21,6 +21,7 @@ import { adminRequestsRouter } from './requests/requests.routes.js';
 import { rolesRouter } from './roles/roles.routes.js';
 import { tagsNotesRouter } from './tags-notes/tags-notes.routes.js';
 import { adminTasksRouter } from './tasks/tasks.routes.js';
+import { adminTemplatesRouter } from './templates/templates.routes.js';
 import { usersRouter } from './users/users.routes.js';
 
 /**
@@ -42,6 +43,7 @@ adminRouter.use(adminPricingRouter);
 adminRouter.use(adminSupportRouter);
 adminRouter.use(adminAuditRouter);
 adminRouter.use(adminSettingsRouter);
+adminRouter.use(adminTemplatesRouter);
 adminRouter.use(adminCmsRouter);
 adminRouter.use(adminVoiceArtistsRouter);
 adminRouter.use(adminProjectsRouter);

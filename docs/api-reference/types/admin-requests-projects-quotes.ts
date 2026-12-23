@@ -99,7 +99,7 @@ export type AdminListDashboardAlertsResponse = {
       /** format: uuid */
       id: string;
       reference: string;
-      /** values seen: submitted */
+      /** values seen: awaiting_payment, queued, revision_requested, submitted */
       status: string;
       /** values seen: normal */
       priority: string;
@@ -1513,7 +1513,7 @@ export type AdminListRequestsItem = {
   /** format: uuid */
   id: string;
   reference: string;
-  /** values seen: awaiting_payment, delivered, in_progress, queued, quote_sent, submitted */
+  /** values seen: awaiting_payment, delivered, queued, quote_sent, submitted */
   status: string;
   /** values seen: normal, urgent */
   priority: string;
@@ -1525,7 +1525,7 @@ export type AdminListRequestsItem = {
   source_language: null | string;
   target_language: null | string;
   quantity: string;
-  /** values seen: audio_minute, video_minute, word */
+  /** values seen: audio_minute, word */
   unit: string;
   /** format: decimal */
   unit_price: string;

@@ -1,6 +1,6 @@
 # API Endpoints
 
-Total endpoints: 514 (Phase 1: 315, Phase 2: 172, Phase 3: 12, Phase 4: 15), plus 5 operations-only routes outside `/api/v1` (see Webhooks and Operations).
+Total endpoints: 527 (Phase 1: 333, Phase 2: 167, Phase 3: 12, Phase 4: 15), plus 5 operations-only routes outside `/api/v1` (see Webhooks and Operations).
 Base path: `/api/v1`. Access column: a permission (module:action) or a role. Phase 1 = MVP, 2 = finance and team features, 3 = AI, 4 = partner API. Build Phase 1 first; mark later endpoints `TODO(phase-N)`.
 
 ## Authentication and Account
@@ -29,7 +29,8 @@ Sign-in, registration, password and security settings, and the signed-in user's 
 | POST | `/auth/verify-phone/confirm` | Confirm the SMS code | Any user | 2 |
 | POST | `/auth/password/forgot` | Request a password reset by email or SMS (Always returns 202) | Public | 1 |
 | POST | `/auth/password/reset` | Set a new password using the reset token | Public | 1 |
-| POST | `/auth/invitations/accept` | Accept a staff, linguist or team invitation and set a password | Public (invite token) | 1 |
+| POST | `/auth/invitations/check` | Check an invitation before accepting it (Body: { token }; the token stays out of URLs and logs) (Rate limited like accept). 200: { email, full_name, user_type (client, staff or linguist), role { slug, name } or null, organisation { name } or null, invited_by { full_name } or null, expires_at, name_required }; never the token, hashes or ids. Errors as accept; checking does not use the invitation up | Public (invite token) | 1 |
+| POST | `/auth/invitations/accept` | Accept a staff, linguist or team invitation and set a password (full_name is optional unless check says name_required). Errors: 400 INVALID_TOKEN (unknown token), 400 INVITATION_EXPIRED, 409 INVITATION_ALREADY_ACCEPTED (details.action sign_in), 409 INVITATION_REVOKED (details.reason replaced: a newer invitation was sent; account_closed: the account was suspended or removed), 409 EMAIL_ALREADY_REGISTERED (the account is already active, e.g. signed in with Google; details.action sign_in). A refused accept never uses the token | Public (invite token) | 1 |
 
 ### My profile and security
 
@@ -89,6 +90,7 @@ Endpoints used by the public website and its forms. No sign-in needed. Responses
 | GET | `/public/blog` | Blog posts (Filters: tag) | Public | 2 |
 | GET | `/public/blog/{slug}` | One blog post | Public | 2 |
 | GET | `/public/legal/{type}` | Current terms, privacy, refund, cookie or NDA text | Public | 1 |
+| GET | `/public/maintenance` | Maintenance status, polled by the website (never cached: Cache-Control no-store; open while maintenance is on): { enabled, message { en, ny } (null when not set), ends_at, allow_admin_sign_in, updated_at }; no staff names or ids | Public | 1 |
 | GET | `/public/search` | Search help articles, services and blog (q parameter) | Public | 2 |
 
 ### Forms and sign-ups
@@ -572,6 +574,7 @@ Scope "own" (and "team", which is own for now) means tickets and enquiries assig
 | POST | `/admin/support/tickets/{ticketId}/assign` | Assign a ticket (Body: assignee_id or null) to active staff with support:view (422 INVALID_ASSIGNEE); the assignee joins the conversation | support:assign | 1 |
 | POST | `/admin/support/tickets/{ticketId}/resolve` | Mark resolved (Body: optional closing message, posted as a reply); a client reply reopens it | support:reply | 1 |
 | GET | `/admin/enquiries` | Website enquiries and leads (Filters: status, enquiry_type, assignee, from, to, q on name, email, phone, subject); text returned as plain text | support:view | 1 |
+| GET | `/admin/enquiries/{enquiryId}` | One enquiry, shaped as a list item; same support:view scope as the list (own: assigned to you); 404 NOT_FOUND when not visible | support:view | 1 |
 | PATCH | `/admin/enquiries/{enquiryId}` | Update status or assignee, or add an internal note (Body: status new/contacted/closed/spam, assigned_to, note); 409 ENQUIRY_CONVERTED | support:reply | 1 |
 | POST | `/admin/enquiries/{enquiryId}/convert` | Convert to a client and project (Body: title, currency, language): links the existing client with the same email (any case) or phone, else creates an invited client and sends the invitation; creates a draft project; 409 ENQUIRY_ALREADY_CONVERTED, ENQUIRY_NOT_CONVERTIBLE, NOT_A_CLIENT, CONTACT_MATCHES_TWO_USERS | requests:create | 1 |
 | GET | `/admin/newsletter/subscribers` | Subscribers | support:view | 2 |
@@ -580,12 +583,19 @@ Scope "own" (and "team", which is own for now) means tickets and enquiries assig
 
 ### Notifications and templates
 
+**Notification templates (Prompt B10).** A template is the current (highest) version of one event, channel (email, sms, in_app) and language (en, ny). Placeholders are `{{name}}` only (lower-case letters, digits and _; spaces inside the braces allowed; no logic or filters); a variable the event does not offer, a missing required one (the link of verify_email, password_reset and invitation, on email and SMS) or a stray `{{` is refused with 422 TEMPLATE_INVALID. Values are HTML-escaped in email bodies; subjects, SMS and in-app texts are plain text. Email bodies may use only p, br, strong, b, em, i, u, a (href: https, http, mailto or one placeholder), ul, ol, li, h1 to h3, blockquote and hr; no attributes except href. Limits: email subject 200 and body 20,000 characters; in-app title 200 and body 1,000; SMS 480 characters of template text and, with sample values filled in, at most 3 parts (GSM-7: 160 in one SMS, 153 per part; any other character makes it UCS-2: 70 and 67). Editing raises version, which is also the concurrency token. Inactive: not used in that language (Chichewa falls back to English; an inactive English template sends nothing on that channel); the English email and SMS of account messages cannot be switched off. Chichewa text is only ever typed by staff. Every change is kept in the history and audited (notification_template.create, update, reset, test). Running the template seed again never overwrites a template staff created or edited.
+
 | Method | Path | Description | Access | Phase |
 |---|---|---|---|---|
-| GET | `/admin/notification-templates` | List templates | settings:view | 2 |
-| POST | `/admin/notification-templates` | Create a template version | settings:edit | 2 |
-| PATCH | `/admin/notification-templates/{id}` | Edit a template | settings:edit | 2 |
-| POST | `/admin/notification-templates/{id}/test` | Send a test | settings:edit | 2 |
+| GET | `/admin/notification-templates` | Current template of each event, channel (email, sms, in_app) and language (en, ny) (Filters: event, channel, language, is_active, q on event, subject and body). Each: id, event, channel, language, subject (null for sms), body, is_active, version, updated_at, updated_by { id, full_name } or null, is_edited, has_default, variables [{ name, required, description, sample }] (Lookup list, unpaginated: { results } with every item; no page, page_size, count, next or previous) (Built ahead in Prompt B10; was Phase 2) | settings:view | 1 |
+| GET | `/admin/notification-templates/events` | For each event: audience, account, title and variables [{ name, required, description, sample }]; also the placeholder syntax ({{name}}), formats, length limits, SMS limits and the allowed email HTML (Lookup list, unpaginated: { results } with every item; no page, page_size, count, next or previous) | settings:view | 1 |
+| GET | `/admin/notification-templates/{id}` | One current template (404 for an older version) | settings:view | 1 |
+| POST | `/admin/notification-templates` | Add a language version that does not exist yet, e.g. the first Chichewa one (Body: event, channel, language, subject, body, is_active); 409 TEMPLATE_EXISTS (details.id); 422 TEMPLATE_INVALID (details.issues) (Built ahead in Prompt B10; was Phase 2) | settings:edit | 1 |
+| PATCH | `/admin/notification-templates/{id}` | Edit subject (email subject or in-app title; none for SMS), body and is_active (Body: subject, body, is_active, version: the version you edited); 409 VERSION_CONFLICT (details.current_version); 422 TEMPLATE_INVALID with details.issues [{ path, code, message }] for unknown or missing variables, lengths, SMS parts, unsafe HTML, or switching off an English account message (Built ahead in Prompt B10; was Phase 2) | settings:edit | 1 |
+| POST | `/admin/notification-templates/preview` | Render unsaved text with sample values only, never customer data (Body: event, channel, language, subject, body) → { subject, body, text (email plain text), sms { encoding, characters, parts } or null }; 422 TEMPLATE_INVALID | settings:view | 1 |
+| POST | `/admin/notification-templates/{id}/test` | Send the saved template with sample values to your own verified email or phone through the normal provider (in_app: a notification in your own panel) → { sent, channel, to (masked) }; 409 NO_EMAIL or NO_PHONE; 502 SEND_FAILED; rate limited (5 per 10 minutes); audited (Built ahead in Prompt B10; was Phase 2) | settings:edit | 1 |
+| POST | `/admin/notification-templates/{id}/reset` | Restore the English default text and switch it on (Body: version, optional); 409 NO_DEFAULT for Chichewa and templates without a default; 409 VERSION_CONFLICT | settings:edit | 1 |
+| GET | `/admin/notification-templates/{id}/versions` | History, newest first: version, action (original, create, edit, reset, seed), subject, body, is_active, changed_fields, changed_by { id, full_name } or null, changed_at | settings:view | 1 |
 | GET | `/admin/notification-deliveries` | Delivery log | settings:view | 2 |
 | POST | `/admin/notification-deliveries/{id}/retry` | Retry a failed delivery | settings:edit | 2 |
 
@@ -644,6 +654,8 @@ Scope "own" (and "team", which is own for now) means tickets and enquiries assig
 
 | Method | Path | Description | Access | Phase |
 |---|---|---|---|---|
+**Maintenance mode (Prompt B10)** is stored in the settings maintenance.enabled, maintenance.message_en, maintenance.message_ny, maintenance.ends_at and maintenance.allow_admin_sign_in (listed by GET /admin/settings; only POST /admin/maintenance-mode changes them: PUT /admin/settings answers 422 SETTING_NOT_ALLOWED). No row means off; the seed never turns it on. While it is on, every request answers **503 MAINTENANCE_MODE** with a Retry-After header (seconds to ends_at, else 300), Cache-Control no-store and details { message (request language), ends_at }, except: GET /health, /health/ready and /version, GET /public/maintenance, GET /public/config, every /webhooks route (payment callbacks are still verified and processed), POST /auth/refresh and /auth/logout, and signed-in staff who may still work. **Who may work:** staff with the super_admin role, always (by default only they hold settings:edit, so they can always switch it off), and staff with the admin role while allow_admin_sign_in is true (the default); everyone else gets the 503, including clients, linguists (all /work routes) and other staff roles. POST /auth/login and /auth/google check this after the password: allowed staff get a session, everyone else the 503 (a wrong password is still 401). A request with an invalid or expired token is still 401, so apps can refresh. Background jobs (virus scans, email and SMS, payment polling) keep running. A change applies at once in the API process that made it and within 5 seconds in others.
+
 | GET | `/admin/audit-logs` | Search the audit log, newest first (Filters: actor, action prefix, entity_type, entity_id, from, to in Malawi time); scope own shows your own actions | audit:view | 1 |
 | GET | `/admin/audit-logs/{logId}` | One entry with before and after values, secrets redacted again on read | audit:view | 1 |
 | GET | `/admin/audit-logs/export` | Export as CSV | audit:view | 2 |
@@ -652,7 +664,7 @@ Scope "own" (and "team", which is own for now) means tickets and enquiries assig
 | GET | `/admin/integrations` | Integration status for payment, sms, whatsapp, email and storage: stored choice, effective adapter and mode, which variables are set (never values), last test (Lookup list, unpaginated: { results } with every item; no page, page_size, count, next or previous) | settings:view | 1 |
 | PUT | `/admin/integrations/{provider}` | Configure an integration (Body: enabled, mode, non-secret config); live needs a super admin and current_password; 503 PROVIDER_NOT_CONFIGURED | settings:edit | 1 |
 | POST | `/admin/integrations/{provider}/test` | Test connection safely: email or message only to you, never a payment; result stored and audited (200 with ok false when it fails; 409 NO_EMAIL or NO_PHONE) | settings:edit | 1 |
-| POST | `/admin/maintenance-mode` | Switch maintenance mode on or off | settings:edit | 2 |
+| POST | `/admin/maintenance-mode` | Switch maintenance mode on or off and set its message and end time (Body: enabled, message { en, ny } (at most 1000 characters each; empty clears), ends_at (future ISO date and time, or null), allow_admin_sign_in; a field left out keeps its value) → the status as GET /public/maintenance plus updated_by, switched_at and switched_by; audited as maintenance.enable, maintenance.disable or maintenance.update (Built ahead in Prompt B10; was Phase 2) | settings:edit | 1 |
 | GET | `/admin/legal-documents` | List legal document versions | settings:view | 2 |
 | POST | `/admin/legal-documents` | Add a new version | settings:edit | 2 |
 | POST | `/admin/legal-documents/{id}/make-current` | Make a version current | settings:edit | 2 |

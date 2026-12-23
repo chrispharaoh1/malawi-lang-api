@@ -1,4 +1,5 @@
 import type { Request, RequestHandler } from 'express';
+import { maintenanceModeService } from '../../services/maintenance-mode.service.js';
 import { publicService } from './public.service.js';
 import type {
   CastingRequestBody,
@@ -61,6 +62,11 @@ export const publicController = {
 
   config: (async (_req, res) => {
     res.json(await publicService.config());
+  }) satisfies RequestHandler,
+
+  /** Open during maintenance; never cached. */
+  maintenance: (async (_req, res) => {
+    res.json(await maintenanceModeService.publicStatus());
   }) satisfies RequestHandler,
 
   /* ---- Content ---- */

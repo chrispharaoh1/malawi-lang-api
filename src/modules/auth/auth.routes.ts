@@ -3,6 +3,7 @@ import { ValidationError } from '../../common/errors.js';
 import { authenticate, authenticateIfPresent } from '../../middleware/authenticate.js';
 import {
   invitationAcceptLimiter,
+  invitationCheckLimiter,
   passwordForgotAccountLimiter,
   passwordForgotLimiter,
   passwordResetLimiter,
@@ -19,6 +20,7 @@ import { validate } from '../../middleware/validate.js';
 import { authController } from './auth.controller.js';
 import {
   acceptInvitationBody,
+  checkInvitationBody,
   emptyBody,
   googleBody,
   loginBody,
@@ -117,6 +119,12 @@ authRouter.post(
   passwordResetLimiter,
   validate({ body: passwordResetBody }),
   authController.resetPassword,
+);
+authRouter.post(
+  '/invitations/check',
+  invitationCheckLimiter,
+  validate({ body: checkInvitationBody }),
+  authController.checkInvitation,
 );
 authRouter.post(
   '/invitations/accept',

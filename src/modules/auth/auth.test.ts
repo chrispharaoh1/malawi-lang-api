@@ -373,12 +373,143 @@ describe('POST /auth/invitations/accept', () => {
       email_verified: true,
     });
 
-    expectError(
+    const again = expectError(
       await api.post('/api/v1/auth/invitations/accept').send({ token, password: PASSWORD }),
-      400,
-      'INVALID_TOKEN',
+      409,
+      'INVITATION_ALREADY_ACCEPTED',
     );
+    expect(again.details).toEqual({ action: 'sign_in' });
     expect((await login({ email })).status).toBe(200);
+  });
+
+  it('tells the invitation problems apart; a refused accept never uses the token', async () => {
+    const accept = (token: string) =>
+      api.post('/api/v1/auth/invitations/accept').send({ token, password: PASSWORD });
+    const check = (token: string) => api.post('/api/v1/auth/invitations/check').send({ token });
+
+    expectError(await accept(tokenService.generateOpaqueToken()), 400, 'INVALID_TOKEN');
+    expectError(await check(tokenService.generateOpaqueToken()), 400, 'INVALID_TOKEN');
+
+    const expired = await invite({ expiresInMs: -1000 });
+    expectError(await check(expired.token), 400, 'INVITATION_EXPIRED');
+    expectError(await accept(expired.token), 400, 'INVITATION_EXPIRED');
+
+    const suspended = await invite({ status: 'suspended' });
+    const revoked = expectError(await check(suspended.token), 409, 'INVITATION_REVOKED');
+    expect(revoked.details).toEqual({ reason: 'account_closed' });
+    expectError(await accept(suspended.token), 409, 'INVITATION_REVOKED');
+
+    // A newer invitation replaces the older link (the resend marks it used).
+    const replaced = await invite({ used: true });
+    const old = expectError(await check(replaced.token), 409, 'INVITATION_REVOKED');
+    expect(old.details).toEqual({ reason: 'replaced' });
+
+    // Already active (e.g. signed in with Google): the unused link cannot take the account over.
+    const active = await invite({ status: 'active' });
+    const taken = expectError(await accept(active.token), 409, 'EMAIL_ALREADY_REGISTERED');
+    expect(taken.details).toEqual({ action: 'sign_in' });
+    expectError(await check(active.token), 409, 'EMAIL_ALREADY_REGISTERED');
+    const row = await prisma.auth_tokens.findUniqueOrThrow({
+      where: { token_hash: tokenService.hash('invite', active.token) },
+      select: { used_at: true },
+    });
+    expect(row.used_at).toBeNull();
+  });
+});
+
+/** An invited user and their invite token (raw), as POST /admin/users/invite would create. */
+async function invite(
+  options: { status?: string; expiresInMs?: number; used?: boolean; fullName?: string } = {},
+) {
+  const user = await prisma.users.create({
+    data: {
+      email: uniqueEmail(),
+      full_name: options.fullName ?? 'Invited Person',
+      user_type: 'staff',
+      status: options.status ?? 'invited',
+    },
+  });
+  const token = tokenService.generateOpaqueToken();
+  await prisma.auth_tokens.create({
+    data: {
+      user_id: user.id,
+      token_type: 'invite',
+      token_hash: tokenService.hash('invite', token),
+      expires_at: new Date(Date.now() + (options.expiresInMs ?? 3_600_000)),
+      used_at: options.used ? new Date() : null,
+    },
+  });
+  return { user, token };
+}
+
+describe('POST /auth/invitations/check', () => {
+  it('shows who invited whom, with which role and organisation; never the token or ids', async () => {
+    const inviter = await prisma.users.create({
+      data: { email: uniqueEmail(), full_name: 'Chikondi Admin', user_type: 'staff' },
+    });
+    const { user, token } = await invite();
+    const role = await prisma.roles.findFirstOrThrow({
+      where: { applies_to: 'staff' },
+      select: { id: true, slug: true, name: true },
+    });
+    await prisma.user_roles.create({
+      data: { user_id: user.id, role_id: role.id, assigned_by: inviter.id },
+    });
+
+    const res = await api.post('/api/v1/auth/invitations/check').send({ token });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.headers['cache-control']).toMatch(/no-store/);
+    expect(res.body).toEqual({
+      email: user.email,
+      full_name: 'Invited Person',
+      user_type: 'staff',
+      role: { slug: role.slug, name: role.name },
+      organisation: null,
+      invited_by: { full_name: 'Chikondi Admin' },
+      expires_at: expect.any(String),
+      name_required: false,
+    });
+    const text = JSON.stringify(res.body);
+    expect(text).not.toContain(token);
+    expect(text).not.toContain(user.id);
+    expect(text).not.toContain(inviter.id);
+
+    // Checking does not use the invitation up.
+    expect((await api.post('/api/v1/auth/invitations/check').send({ token })).status).toBe(200);
+  });
+
+  it('names the organisation and who added the member', async () => {
+    const inviter = await prisma.users.create({
+      data: { email: uniqueEmail(), full_name: 'Org Owner', user_type: 'client' },
+    });
+    const { user, token } = await invite();
+    const org = await prisma.organisations.create({ data: { name: 'Blantyre Media Ltd' } });
+    await prisma.organisation_members.create({
+      data: {
+        organisation_id: org.id,
+        user_id: user.id,
+        status: 'invited',
+        invited_by: inviter.id,
+      },
+    });
+    const res = await api.post('/api/v1/auth/invitations/check').send({ token });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({
+      organisation: { name: 'Blantyre Media Ltd' },
+      invited_by: { full_name: 'Org Owner' },
+      role: null,
+    });
+  });
+
+  it('400 for a missing token or an unknown field', async () => {
+    expectError(await api.post('/api/v1/auth/invitations/check').send({}), 400, 'VALIDATION_ERROR');
+    expectError(
+      await api
+        .post('/api/v1/auth/invitations/check')
+        .send({ token: tokenService.generateOpaqueToken(), email: 'a@b.mw' }),
+      400,
+      'VALIDATION_ERROR',
+    );
   });
 });
 

@@ -31,9 +31,14 @@ export const notificationRepository = {
   },
 
   /** Active templates of an event for some languages, highest version first. */
+  /**
+   * Every version of an event's templates in these languages, highest version first. Only
+   * the highest version of each channel and language counts (inactive ones included, so an
+   * older active version never comes back when staff switch the current one off).
+   */
   findTemplates(code: string, languageIds: readonly string[]) {
     return prisma.notification_templates.findMany({
-      where: { code, is_active: true, language_id: { in: [...languageIds] } },
+      where: { code, language_id: { in: [...languageIds] } },
       select: {
         id: true,
         channel: true,
@@ -41,6 +46,7 @@ export const notificationRepository = {
         subject: true,
         body: true,
         version: true,
+        is_active: true,
       },
       orderBy: { version: 'desc' },
     });

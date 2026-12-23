@@ -42,6 +42,9 @@ export interface SettingDefinition {
   refuse?: (value: unknown, nodeEnv: string) => string | null;
 }
 
+/** Longest maintenance message per language. */
+export const MAINTENANCE_MESSAGE_MAX = 1000;
+
 const days = (max: number, min = 1) => z.number().int().min(min).max(max);
 
 const httpsUrl = z
@@ -521,7 +524,69 @@ const DEFINITIONS: SettingDefinition[] = [
     default: null,
     perService: true,
   },
+  /* Maintenance mode: changed only with POST /admin/maintenance-mode -------------- */
+  ...maintenanceDefinitions(),
 ];
+
+/**
+ * Maintenance mode keys (src/services/maintenance-mode.service.ts). Listed in GET
+ * /admin/settings, but PUT /admin/settings refuses them (422 SETTING_NOT_ALLOWED): the switch
+ * goes through POST /admin/maintenance-mode, which audits it and clears the gate's cache.
+ * No row means off: the seed never writes them.
+ */
+function maintenanceDefinitions(): SettingDefinition[] {
+  const refuse = () => 'Use POST /admin/maintenance-mode to change maintenance mode';
+  const message = z.string().trim().max(MAINTENANCE_MESSAGE_MAX).nullable();
+  return [
+    {
+      key: 'maintenance.enabled',
+      group: 'maintenance',
+      type: 'boolean',
+      description:
+        'Maintenance mode: while true, the API answers 503 MAINTENANCE_MODE to everyone except allowed staff, health checks, the public status and payment webhooks',
+      schema: z.boolean(),
+      default: false,
+      refuse,
+    },
+    {
+      key: 'maintenance.message_en',
+      group: 'maintenance',
+      type: 'string',
+      description: 'Maintenance message shown to visitors (English)',
+      schema: message,
+      default: null,
+      refuse,
+    },
+    {
+      key: 'maintenance.message_ny',
+      group: 'maintenance',
+      type: 'string',
+      description: 'Maintenance message shown to visitors (Chichewa, typed by staff)',
+      schema: message,
+      default: null,
+      refuse,
+    },
+    {
+      key: 'maintenance.ends_at',
+      group: 'maintenance',
+      type: 'string',
+      description: 'Expected end of maintenance (ISO date and time); sets Retry-After',
+      schema: z.iso.datetime({ offset: true }).nullable(),
+      default: null,
+      refuse,
+    },
+    {
+      key: 'maintenance.allow_admin_sign_in',
+      group: 'maintenance',
+      type: 'boolean',
+      description:
+        'While maintenance is on, admins may also sign in and work (super admins always may)',
+      schema: z.boolean(),
+      default: true,
+      refuse,
+    },
+  ];
+}
 
 export const SETTINGS_REGISTRY: readonly SettingDefinition[] = DEFINITIONS;
 

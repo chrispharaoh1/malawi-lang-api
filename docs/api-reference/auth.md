@@ -4,12 +4,12 @@
 
 Sign-up, sign-in, tokens, email verification, passwords and invitations.
 
-14 endpoints: 11 implemented, 3 planned. Shared conventions (auth, errors, pagination, files, statuses): [README](README.md). All endpoints: [INDEX](INDEX.md).
+15 endpoints: 12 implemented, 3 planned. Shared conventions (auth, errors, pagination, files, statuses): [README](README.md). All endpoints: [INDEX](INDEX.md).
 
 ## Contents
 
 - Sign-up and sign-in: [POST /auth/register](#post-auth-register), [POST /auth/login](#post-auth-login), [POST /auth/google](#post-auth-google), [POST /auth/2fa/verify](#post-auth-2fa-verify), [POST /auth/refresh](#post-auth-refresh), [POST /auth/logout](#post-auth-logout), [POST /auth/logout-all](#post-auth-logout-all)
-- Verification, password and invitations: [POST /auth/verify-email](#post-auth-verify-email), [POST /auth/verify-email/resend](#post-auth-verify-email-resend), [POST /auth/verify-phone/send](#post-auth-verify-phone-send), [POST /auth/verify-phone/confirm](#post-auth-verify-phone-confirm), [POST /auth/password/forgot](#post-auth-password-forgot), [POST /auth/password/reset](#post-auth-password-reset), [POST /auth/invitations/accept](#post-auth-invitations-accept)
+- Verification, password and invitations: [POST /auth/verify-email](#post-auth-verify-email), [POST /auth/verify-email/resend](#post-auth-verify-email-resend), [POST /auth/verify-phone/send](#post-auth-verify-phone-send), [POST /auth/verify-phone/confirm](#post-auth-verify-phone-confirm), [POST /auth/password/forgot](#post-auth-password-forgot), [POST /auth/password/reset](#post-auth-password-reset), [POST /auth/invitations/check](#post-auth-invitations-check), [POST /auth/invitations/accept](#post-auth-invitations-accept)
 
 ## Sign-up and sign-in
 
@@ -46,7 +46,7 @@ Example (recorded):
 ```json
 {
   "full_name": "Takondwa Mbewe",
-  "email": "orgclient.demo@example.com",
+  "email": "transcriber.demo@example.com",
   "password": "S3cure-example-passw0rd",
   "terms_version": "2026-01",
   "accept_terms": true,
@@ -94,10 +94,10 @@ Example (recorded, ids fake, personal data replaced):
   "access_token": "eyJhbGciOi…(shortened)",
   "expires_in": 900,
   "refresh_token": "eyJhbGciOi…(shortened)",
-  "refresh_token_expires_at": "2027-01-19T10:04:05.366Z",
+  "refresh_token_expires_at": "2027-01-22T06:10:59.796Z",
   "user": {
     "id": "00000000-0000-4000-8000-000000000001",
-    "email": "orgclient.demo@example.com",
+    "email": "transcriber.demo@example.com",
     "phone": "+26599*****67",
     "full_name": "Takondwa Mbewe",
     "display_name": null,
@@ -110,8 +110,8 @@ Example (recorded, ids fake, personal data replaced):
     "two_factor_enabled": false,
     "marketing_opt_in": false,
     "avatar_file_id": null,
-    "last_login_at": "2026-12-20T10:04:05.369Z",
-    "created_at": "2026-12-20T10:04:05.374Z"
+    "last_login_at": "2026-12-23T06:10:59.800Z",
+    "created_at": "2026-12-23T06:10:59.801Z"
   }
 }
 ```
@@ -210,10 +210,10 @@ Example (recorded, ids fake, personal data replaced):
   "access_token": "eyJhbGciOi…(shortened)",
   "expires_in": 900,
   "refresh_token": "eyJhbGciOi…(shortened)",
-  "refresh_token_expires_at": "2027-01-19T10:04:05.563Z",
+  "refresh_token_expires_at": "2027-01-22T06:10:59.964Z",
   "user": {
     "id": "00000000-0000-4000-8000-000000000001",
-    "email": "orgclient.demo@example.com",
+    "email": "transcriber.demo@example.com",
     "phone": "+26599*****67",
     "full_name": "Takondwa Mbewe",
     "display_name": null,
@@ -226,8 +226,8 @@ Example (recorded, ids fake, personal data replaced):
     "two_factor_enabled": false,
     "marketing_opt_in": false,
     "avatar_file_id": null,
-    "last_login_at": "2026-12-20T10:04:05.369Z",
-    "created_at": "2026-12-20T10:04:05.374Z"
+    "last_login_at": "2026-12-23T06:10:59.800Z",
+    "created_at": "2026-12-23T06:10:59.801Z"
   }
 }
 ```
@@ -241,6 +241,7 @@ Example (recorded, ids fake, personal data replaced):
 | 403 | `ACCOUNT_SUSPENDED` | This account has been suspended. Please contact support. | seen in tests |
 | 403 | `INVITATION_NOT_ACCEPTED` | Accept your invitation before signing in. Use the link in the invitation email. | seen in tests |
 | 429 | `RATE_LIMITED` | Too many requests | middleware |
+| 503 | `MAINTENANCE_MODE` | The service is closed for maintenance. Please try again later. | seen in tests |
 
 Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLOAD_TOO_LARGE or 400 JSON_TOO_DEEP for a bad JSON body. See [README](README.md#errors).
 
@@ -329,10 +330,10 @@ Example (recorded, ids fake, personal data replaced):
   "access_token": "eyJhbGciOi…(shortened)",
   "expires_in": 900,
   "refresh_token": "eyJhbGciOi…(shortened)",
-  "refresh_token_expires_at": "2027-01-19T10:04:11.328Z",
+  "refresh_token_expires_at": "2027-01-22T06:11:05.225Z",
   "user": {
     "id": "00000000-0000-4000-8000-000000000001",
-    "email": "admin.demo@example.com",
+    "email": "orgclient.demo@example.com",
     "phone": null,
     "full_name": "Chikondi Banda",
     "display_name": null,
@@ -345,8 +346,8 @@ Example (recorded, ids fake, personal data replaced):
     "two_factor_enabled": false,
     "marketing_opt_in": false,
     "avatar_file_id": null,
-    "last_login_at": "2026-12-20T10:04:11.333Z",
-    "created_at": "2026-12-20T10:04:11.338Z"
+    "last_login_at": "2026-12-23T06:11:05.229Z",
+    "created_at": "2026-12-23T06:11:05.230Z"
   }
 }
 ```
@@ -430,7 +431,7 @@ Fields (inferred from recorded responses):
 | `user.phone` | null (only null seen) | yes | always |  |
 | `user.full_name` | string | no | always |  |
 | `user.display_name` | null (only null seen) | yes | always |  |
-| `user.user_type` | string | no | always | seen: client |
+| `user.user_type` | string | no | always | seen: client, staff |
 | `user.status` | string | no | always | seen: active |
 | `user.language` | string | no | always |  |
 | `user.timezone` | string | no | always |  |
@@ -450,24 +451,24 @@ Example (recorded, ids fake, personal data replaced):
   "access_token": "eyJhbGciOi…(shortened)",
   "expires_in": 900,
   "refresh_token": "eyJhbGciOi…(shortened)",
-  "refresh_token_expires_at": "2027-01-19T10:04:08.812Z",
+  "refresh_token_expires_at": "2027-01-22T06:14:09.241Z",
   "user": {
     "id": "00000000-0000-4000-8000-000000000001",
-    "email": "officer.demo@example.com",
+    "email": "client.demo@example.com",
     "phone": null,
-    "full_name": "Takondwa Mbewe",
+    "full_name": "Mphatso Chirwa",
     "display_name": null,
-    "user_type": "client",
+    "user_type": "staff",
     "status": "active",
     "language": "en",
     "timezone": "Africa/Blantyre",
-    "email_verified": false,
+    "email_verified": true,
     "phone_verified": false,
     "two_factor_enabled": false,
     "marketing_opt_in": false,
     "avatar_file_id": null,
-    "last_login_at": "2026-12-20T10:04:08.771Z",
-    "created_at": "2026-12-20T10:04:08.776Z"
+    "last_login_at": "2026-12-23T06:14:09.213Z",
+    "created_at": "2026-12-23T06:14:07.668Z"
   }
 }
 ```
@@ -681,7 +682,7 @@ Example (recorded):
 
 ```json
 {
-  "email": "admin.demo@example.com"
+  "email": "officer.demo@example.com"
 }
 ```
 
@@ -769,7 +770,7 @@ Example (recorded):
 
 ```json
 {
-  "email": "orgclient.demo@example.com"
+  "email": "translator.demo@example.com"
 }
 ```
 
@@ -878,10 +879,101 @@ Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLO
 - Forgot always answers the same way, whether or not the email exists.
 - Types: `AuthResetPasswordRequest` (body), `AuthResetPasswordResponse` (response).
 
+<a id="post-auth-invitations-check"></a>
+### POST /auth/invitations/check
+
+**Purpose:** Check an invitation before accepting it (Body: { token }; the token stays out of URLs and logs) (Rate limited like accept). 200: { email, full_name, user_type (client, staff or linguist), role { slug, name } or null, organisation { name } or null, invited_by { full_name } or null, expires_at, name_required }; never the token, hashes or ids. Errors as accept; checking does not use the invitation up
+
+**Who can call it:** Anyone (invite token). Access: `Public (invite token)`. Scope: None.
+
+**Phase:** 1 · **Status:** Implemented (example observed in tests)
+
+#### Request
+
+Authentication: None.
+Rate limit: 10 requests per 1 minutes per IP address (`invitationCheck`).
+
+Body (JSON):
+
+| Field | Type | Required | Constraints |
+| --- | --- | --- | --- |
+| `token` | string | yes | min length 20; max length 200 |
+
+Example (recorded):
+
+```json
+{
+  "token": "eyJhbGciOi…(shortened)"
+}
+```
+
+#### Response
+
+Success: 200 · Content-Type: application/json
+
+Fields (inferred from recorded responses):
+
+| Field | Type | Nullable | Present | Notes |
+| --- | --- | --- | --- | --- |
+| `email` | string (email) | no | always |  |
+| `full_name` | string | no | always |  |
+| `user_type` | string | no | always | seen: staff |
+| `role` | object | yes | always |  |
+| `role.slug` | string | no | always |  |
+| `role.name` | string | no | always |  |
+| `organisation` | object | yes | always |  |
+| `organisation.name` | string | no | always |  |
+| `invited_by` | object | no | always |  |
+| `invited_by.full_name` | string | no | always |  |
+| `expires_at` | string (date-time) | no | always |  |
+| `name_required` | boolean | no | always |  |
+
+Example (recorded, ids fake, personal data replaced):
+
+```json
+{
+  "email": "orgclient.demo@example.com",
+  "full_name": "Tiwonge Mwale",
+  "user_type": "staff",
+  "role": {
+    "slug": "super_admin",
+    "name": "Super Admin"
+  },
+  "organisation": null,
+  "invited_by": {
+    "full_name": "Kondwani Nyirenda"
+  },
+  "expires_at": "2026-12-23T07:11:05.108Z",
+  "name_required": false
+}
+```
+
+#### Errors
+
+| Status | Code | When | Source |
+| --- | --- | --- | --- |
+| 400 | `INVALID_TOKEN` | This link is invalid or has expired | seen in tests |
+| 400 | `INVITATION_EXPIRED` | This invitation has expired. Ask the person who invited you to send a new one. | seen in tests |
+| 400 | `VALIDATION_ERROR` | The request is not valid | seen in tests |
+| 409 | `EMAIL_ALREADY_REGISTERED` | An account with this email address already exists. Sign in instead. | seen in tests |
+| 409 | `INVITATION_REVOKED` | This invitation was withdrawn | seen in tests |
+| 429 | `RATE_LIMITED` | Too many requests | middleware |
+
+Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLOAD_TOO_LARGE or 400 JSON_TOO_DEEP for a bad JSON body. See [README](README.md#errors).
+
+#### Side effects
+
+- None recorded (read-only, or not observed in tests).
+
+#### UI notes
+
+- Screen: account security.
+- Types: `AuthCheckInvitationRequest` (body), `AuthCheckInvitationResponse` (response).
+
 <a id="post-auth-invitations-accept"></a>
 ### POST /auth/invitations/accept
 
-**Purpose:** Accept a staff, linguist or team invitation and set a password
+**Purpose:** Accept a staff, linguist or team invitation and set a password (full_name is optional unless check says name_required). Errors: 400 INVALID_TOKEN (unknown token), 400 INVITATION_EXPIRED, 409 INVITATION_ALREADY_ACCEPTED (details.action sign_in), 409 INVITATION_REVOKED (details.reason replaced: a newer invitation was sent; account_closed: the account was suspended or removed), 409 EMAIL_ALREADY_REGISTERED (the account is already active, e.g. signed in with Google; details.action sign_in). A refused accept never uses the token
 
 **Who can call it:** Anyone (invite token). Access: `Public (invite token)`. Scope: None.
 
@@ -948,24 +1040,24 @@ Example (recorded, ids fake, personal data replaced):
   "access_token": "eyJhbGciOi…(shortened)",
   "expires_in": 900,
   "refresh_token": "eyJhbGciOi…(shortened)",
-  "refresh_token_expires_at": "2027-01-19T10:06:52.718Z",
+  "refresh_token_expires_at": "2027-01-22T06:12:47.152Z",
   "user": {
     "id": "00000000-0000-4000-8000-000000000001",
-    "email": "translator.demo@example.com",
+    "email": "transcriber.demo@example.com",
     "phone": null,
     "full_name": "Limbani Gondwe",
     "display_name": null,
-    "user_type": "linguist",
+    "user_type": "client",
     "status": "active",
-    "language": "en",
+    "language": "ny",
     "timezone": "Africa/Blantyre",
     "email_verified": true,
     "phone_verified": false,
     "two_factor_enabled": false,
     "marketing_opt_in": false,
     "avatar_file_id": null,
-    "last_login_at": "2026-12-20T10:06:52.838Z",
-    "created_at": "2026-12-20T10:06:52.620Z"
+    "last_login_at": "2026-12-23T06:12:47.314Z",
+    "created_at": "2026-12-23T06:12:47.053Z"
   }
 }
 ```
@@ -975,7 +1067,11 @@ Example (recorded, ids fake, personal data replaced):
 | Status | Code | When | Source |
 | --- | --- | --- | --- |
 | 400 | `INVALID_TOKEN` | This link is invalid or has expired | seen in tests |
+| 400 | `INVITATION_EXPIRED` | This invitation has expired. Ask the person who invited you to send a new one. | seen in tests |
 | 400 | `VALIDATION_ERROR` | The request is not valid (details.issues lists the fields) | middleware |
+| 409 | `EMAIL_ALREADY_REGISTERED` | An account with this email address already exists. Sign in instead. | seen in tests |
+| 409 | `INVITATION_ALREADY_ACCEPTED` | This invitation was already accepted. Sign in with your email or phone and password. | seen in tests |
+| 409 | `INVITATION_REVOKED` | A newer invitation was sent. Use the link in the latest message. | seen in tests |
 | 429 | `RATE_LIMITED` | Too many requests | middleware |
 
 Any endpoint can also return 500 INTERNAL_ERROR, and 400 INVALID_JSON, 413 PAYLOAD_TOO_LARGE or 400 JSON_TOO_DEEP for a bad JSON body. See [README](README.md#errors).
