@@ -184,7 +184,7 @@ export type AdminListInvoicesItem = {
   promo_code: null;
   issued_at: null | string;
   due_at: null | string;
-  paid_at: null | string;
+  paid_at: null;
   /** format: date-time */
   created_at: string;
   tax_rate_percent: null | string;

@@ -31,7 +31,7 @@ export type AdminListAuditLogsQuery = {
  */
 export type AdminListAuditLogsItem = {
   id: string;
-  /** values seen: setting.update, t22ffa65c.create, t22ffa65c.secret, t22ffa65c.update */
+  /** values seen: setting.update, t1a80fc74.create, t1a80fc74.secret, t1a80fc74.update */
   action: string;
   /** values seen: fixture, setting */
   entity_type: string;
@@ -64,7 +64,7 @@ export type AdminListAuditLogsResponse = Page<AdminListAuditLogsItem>;
  */
 export type AdminGetAuditLogResponse = {
   id: string;
-  /** values seen: t22ffa65c.secret */
+  /** values seen: t1a80fc74.secret */
   action: string;
   /** values seen: fixture */
   entity_type: string;
@@ -706,7 +706,7 @@ export type AdminCreateNotificationTemplateRequest = {
 export type AdminCreateNotificationTemplateResponse = {
   /** format: uuid */
   id: string;
-  /** values seen: quote_accepted */
+  /** values seen: quote_declined */
   event: string;
   /** values seen: email */
   channel: string;

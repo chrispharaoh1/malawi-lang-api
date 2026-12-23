@@ -13,7 +13,9 @@
  *   unpaid invoice   status issued, partially_paid or overdue; balance = total - amount_paid;
  *   overdue invoice  unpaid with status overdue or due_at before today (finance summary);
  *   invoiced         invoices issued in the range, not draft or void (finance summary);
- *   paid             payments confirmed in the range (finance summary "collected").
+ *   paid             payments confirmed in the range (finance summary "collected");
+ *   counted project  not draft: a draft project's requests, tasks, deliveries, reviews and
+ *                    invoices count nowhere, in the reports or on the dashboard (Prompt B11b).
  * Dates are Malawi time (Africa/Blantyre, UTC+2); "from" and "to" are whole days, inclusive.
  */
 
@@ -155,7 +157,7 @@ export const REPORTS: readonly ReportDef[] = [
       {
         term: 'request',
         meaning:
-          'A service request of a project that is not deleted (draft projects included, as on the dashboard), counted on the day it was created.',
+          'A service request of a project that is not deleted or a draft (as on the dashboard), counted on the day it was created.',
       },
       { term: 'open', meaning: 'Status now not delivered, completed or cancelled.' },
       { term: 'delivered', meaning: 'Status now delivered or completed.' },
@@ -170,7 +172,7 @@ export const REPORTS: readonly ReportDef[] = [
     title: 'Turnaround and on-time delivery',
     group: 'operations',
     description:
-      'Time from creation to first delivery and the on-time rate, with the late and at-risk requests.',
+      'Time from submission to first delivery and the on-time rate, with the late and at-risk requests.',
     uses_range: true,
     filters: [...REQUEST_FILTERS],
     group_by: { options: ['service', 'language_pair', 'day', 'week', 'month'], default: 'service' },
@@ -186,7 +188,8 @@ export const REPORTS: readonly ReportDef[] = [
       },
       {
         term: 'turnaround',
-        meaning: 'Hours from the request’s created_at to its first delivery (average and median).',
+        meaning:
+          'Hours from the project’s submitted_at (the request’s created_at when the project has none) to the request’s first delivery (average and median).',
       },
       {
         term: 'on time',

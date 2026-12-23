@@ -143,7 +143,7 @@ Example (recorded, ids fake, personal data replaced):
   "results": [
     {
       "id": "00000000-0000-4000-8000-000000000002",
-      "reference": "TSK-2029",
+      "reference": "TSK-2734",
       "task_type": "deliver",
       "title": "Delivery",
       "staff_only": true,
@@ -153,7 +153,7 @@ Example (recorded, ids fake, personal data replaced):
       "blocked_by": [
         {
           "task_id": "00000000-0000-4000-8000-000000000003",
-          "task_number": "TSK-2024",
+          "task_number": "TSK-2729",
           "title": "Intake check",
           "task_type": "intake_check",
           "staff_step": true,
@@ -162,7 +162,7 @@ Example (recorded, ids fake, personal data replaced):
         },
         {
           "task_id": "00000000-0000-4000-8000-000000000004",
-          "task_number": "TSK-2025",
+          "task_number": "TSK-2730",
           "title": "Transcription",
           "task_type": "transcribe",
           "staff_step": false,
@@ -174,7 +174,7 @@ Example (recorded, ids fake, personal data replaced):
           }
         }
       ],
-      "unblock_hint": "Assign or complete TSK-2024 (Intake check) (unassigned); Complete or reassign TSK-2025 (Transcription); Complete or reassign TSK-2026 (Subtitle timing); Assign or complete TSK-2027 (Proofreading) (unassigned); Assign or complete TSK-2028 (Q…",
+      "unblock_hint": "Assign or complete TSK-2729 (Intake check) (unassigned); Complete or reassign TSK-2730 (Transcription); Complete or reassign TSK-2731 (Subtitle timing); Assign or complete TSK-2732 (Proofreading) (unassigned); Assign or complete TSK-2733 (Q…",
       "due_at": null,
       "is_overdue": false,
       "assignee": null,
@@ -203,7 +203,7 @@ Example (recorded, ids fake, personal data replaced):
       },
       "request": {
         "id": "00000000-0000-4000-8000-000000000001",
-        "reference": "REQ-1099",
+        "reference": "REQ-1516",
         "status": "queued",
         "service": {
           "code": "subtitling",
@@ -214,16 +214,16 @@ Example (recorded, ids fake, personal data replaced):
       },
       "project": {
         "id": "00000000-0000-4000-8000-000000000006",
-        "reference": "PRJ-1202",
+        "reference": "PRJ-1622",
         "title": "Tasks",
         "is_confidential": false
       },
-      "created_at": "2026-12-23T08:54:36.809Z",
-      "updated_at": "2026-12-23T08:54:36.809Z"
+      "created_at": "2026-12-23T09:36:47.720Z",
+      "updated_at": "2026-12-23T09:36:47.720Z"
     },
     {
       "id": "00000000-0000-4000-8000-000000000007",
-      "reference": "TSK-2028",
+      "reference": "TSK-2733",
       "task_type": "qa_review",
       "title": "Quality review",
       "staff_only": true,
@@ -233,7 +233,7 @@ Example (recorded, ids fake, personal data replaced):
       "blocked_by": [
         {
           "task_id": "00000000-0000-4000-8000-000000000003",
-          "task_number": "TSK-2024",
+          "task_number": "TSK-2729",
           "title": "Intake check",
           "task_type": "intake_check",
           "staff_step": true,
@@ -242,7 +242,7 @@ Example (recorded, ids fake, personal data replaced):
         },
         {
           "task_id": "00000000-0000-4000-8000-000000000004",
-          "task_number": "TSK-2025",
+          "task_number": "TSK-2730",
           "title": "Transcription",
           "task_type": "transcribe",
           "staff_step": false,
@@ -254,7 +254,7 @@ Example (recorded, ids fake, personal data replaced):
           }
         }
       ],
-      "unblock_hint": "Assign or complete TSK-2024 (Intake check) (unassigned); Complete or reassign TSK-2025 (Transcription); Complete or reassign TSK-2026 (Subtitle timing); Assign or complete TSK-2027 (Proofreading) (unassigned)",
+      "unblock_hint": "Assign or complete TSK-2729 (Intake check) (unassigned); Complete or reassign TSK-2730 (Transcription); Complete or reassign TSK-2731 (Subtitle timing); Assign or complete TSK-2732 (Proofreading) (unassigned)",
       "due_at": null,
   … (shortened)
 ```
@@ -430,7 +430,7 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000001",
-  "reference": "TSK-1654",
+  "reference": "TSK-2346",
   "task_type": "transcribe",
   "title": "Transcription",
   "staff_only": false,
@@ -446,9 +446,9 @@ Example (recorded, ids fake, personal data replaced):
     "full_name": "Kondwani Nyirenda",
     "user_type": "linguist"
   },
-  "assigned_at": "2026-12-23T08:51:15.294Z",
-  "started_at": "2026-12-23T08:51:15.314Z",
-  "submitted_at": "2026-12-23T08:51:15.462Z",
+  "assigned_at": "2026-12-23T09:29:56.716Z",
+  "started_at": "2026-12-23T09:29:56.753Z",
+  "submitted_at": "2026-12-23T09:29:57.034Z",
   "approved_at": null,
   "round": 1,
   "priority": "normal",
@@ -468,7 +468,7 @@ Example (recorded, ids fake, personal data replaced):
   },
   "request": {
     "id": "00000000-0000-4000-8000-000000000003",
-    "reference": "REQ-0857",
+    "reference": "REQ-1280",
     "status": "in_progress",
     "service": {
       "code": "transcription",
@@ -483,7 +483,7 @@ Example (recorded, ids fake, personal data replaced):
   },
   "project": {
     "id": "00000000-0000-4000-8000-000000000004",
-    "reference": "PRJ-0953",
+    "reference": "PRJ-1377",
     "title": "Tasks",
     "status": "in_progress",
     "is_confidential": false,
@@ -493,8 +493,8 @@ Example (recorded, ids fake, personal data replaced):
       "full_name": "Takondwa Mbewe"
     }
   },
-  "created_at": "2026-12-23T08:51:15.296Z",
-  "updated_at": "2026-12-23T08:51:15.501Z",
+  "created_at": "2026-12-23T09:29:56.719Z",
+  "updated_at": "2026-12-23T09:29:57.104Z",
   "instructions": "Transcribe the interview.",
   "time_spent_seconds": 0,
   "is_ready": true,
@@ -505,7 +505,7 @@ Example (recorded, ids fake, personal data replaced):
   },
   "history": [
     {
-      "id": 5047,
+      "id": 7376,
       "from": "queued",
       "to": "in_progress",
       "reason": null,
@@ -513,17 +513,17 @@ Example (recorded, ids fake, personal data replaced):
         "id": "00000000-0000-4000-8000-000000000002",
         "name": "Kondwani Nyirenda"
       },
-      "at": "2026-12-23T08:51:15.317Z",
+      "at": "2026-12-23T09:29:56.781Z",
       "from_status": "queued",
       "to_status": "in_progress",
-      "changed_at": "2026-12-23T08:51:15.317Z",
+      "changed_at": "2026-12-23T09:29:56.781Z",
       "changed_by": {
         "id": "00000000-0000-4000-8000-000000000002",
         "full_name": "Kondwani Nyirenda"
       }
     },
     {
-      "id": 5050,
+      "id": 7379,
       "from": "in_progress",
       "to": "submitted",
       "reason": null,
@@ -531,10 +531,10 @@ Example (recorded, ids fake, personal data replaced):
         "id": "00000000-0000-4000-8000-000000000002",
         "name": "Kondwani Nyirenda"
       },
-      "at": "2026-12-23T08:51:15.465Z",
+      "at": "2026-12-23T09:29:57.039Z",
       "from_status": "in_progress",
       "to_status": "submitted",
-      "changed_at": "2026-12-23T08:51:15.465Z",
+      "changed_at": "2026-12-23T09:29:57.039Z",
       "changed_by": {
         "id": "00000000-0000-4000-8000-000000000002",
         "full_name": "Kondwani Nyirenda"
@@ -544,7 +544,7 @@ Example (recorded, ids fake, personal data replaced):
   "sequence_tasks": [
     {
       "id": "00000000-0000-4000-8000-000000000007",
-      "reference": "TSK-1653",
+      "reference": "TSK-2345",
       "task_type": "intake_check",
       "sequence": 1,
       "status": "approved",
@@ -773,7 +773,7 @@ Example (recorded, ids fake, personal data replaced):
 {
   "task": {
     "id": "00000000-0000-4000-8000-000000000001",
-    "reference": "TSK-1627",
+    "reference": "TSK-2319",
     "task_type": "transcribe",
     "title": "Transcription",
     "staff_only": false,
@@ -789,9 +789,9 @@ Example (recorded, ids fake, personal data replaced):
       "full_name": "Kondwani Nyirenda",
       "user_type": "linguist"
     },
-    "assigned_at": "2026-12-23T08:51:11.123Z",
-    "started_at": "2026-12-23T08:51:11.156Z",
-    "submitted_at": "2026-12-23T08:51:12.473Z",
+    "assigned_at": "2026-12-23T09:29:47.749Z",
+    "started_at": "2026-12-23T09:29:47.794Z",
+    "submitted_at": "2026-12-23T09:29:50.622Z",
     "approved_at": null,
     "round": 2,
     "priority": "normal",
@@ -811,7 +811,7 @@ Example (recorded, ids fake, personal data replaced):
     },
     "request": {
       "id": "00000000-0000-4000-8000-000000000003",
-      "reference": "REQ-0851",
+      "reference": "REQ-1274",
       "status": "in_progress",
       "service": {
         "code": "transcription",
@@ -822,7 +822,7 @@ Example (recorded, ids fake, personal data replaced):
     },
     "project": {
       "id": "00000000-0000-4000-8000-000000000004",
-      "reference": "PRJ-0947",
+      "reference": "PRJ-1371",
       "title": "Tasks",
       "is_confidential": false,
       "status": "in_progress",
@@ -832,21 +832,21 @@ Example (recorded, ids fake, personal data replaced):
         "full_name": "Takondwa Mbewe"
       }
     },
-    "created_at": "2026-12-23T08:51:11.124Z",
-    "updated_at": "2026-12-23T08:51:12.474Z"
+    "created_at": "2026-12-23T09:29:47.752Z",
+    "updated_at": "2026-12-23T09:29:50.623Z"
   },
   "kind": "transcript",
   "round": 2,
   "version": 1,
-  "submitted_at": "2026-12-23T08:51:12.476Z",
+  "submitted_at": "2026-12-23T09:29:50.628Z",
   "editing_in_progress": false,
   "media": {
     "file_id": "00000000-0000-4000-8000-000000000006",
     "name": "interview.mp3",
     "mime_type": "audio/mpeg",
     "duration_ms": 600000,
-    "stream_path": "/files/-7f6c-4758-bc16-/stream",
-    "waveform_path": "/files/-7f6c-4758-bc16-/waveform"
+    "stream_path": "/files/-a0f3-4683-acf0-/stream",
+    "waveform_path": "/files/-a0f3-4683-acf0-/waveform"
   },
   "transcript": {
     "id": "00000000-0000-4000-8000-000000000007",
@@ -871,7 +871,7 @@ Example (recorded, ids fake, personal data replaced):
       },
       "text": "Moni nonse, mwadzuka bwanji",
       "is_unclear": false,
-      "updated_at": "2026-12-23T08:51:12.436Z"
+      "updated_at": "2026-12-23T09:29:50.555Z"
     },
     {
       "id": "00000000-0000-4000-8000-00000000000a",
@@ -885,7 +885,7 @@ Example (recorded, ids fake, personal data replaced):
       },
       "text": "Zikomo kwambiri",
       "is_unclear": false,
-      "updated_at": "2026-12-23T08:51:12.436Z"
+      "updated_at": "2026-12-23T09:29:50.555Z"
     }
   ],
   "cues": null,
@@ -1037,7 +1037,7 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000001",
-  "reference": "TSK-1991",
+  "reference": "TSK-2696",
   "task_type": "proofread",
   "title": "Proofreading",
   "staff_only": false,
@@ -1047,7 +1047,7 @@ Example (recorded, ids fake, personal data replaced):
   "blocked_by": [
     {
       "task_id": "00000000-0000-4000-8000-000000000002",
-      "task_number": "TSK-1988",
+      "task_number": "TSK-2693",
       "title": "Intake check",
       "task_type": "intake_check",
       "staff_step": true,
@@ -1056,7 +1056,7 @@ Example (recorded, ids fake, personal data replaced):
     },
     {
       "task_id": "00000000-0000-4000-8000-000000000003",
-      "task_number": "TSK-1989",
+      "task_number": "TSK-2694",
       "title": "Transcription",
       "task_type": "transcribe",
       "staff_step": false,
@@ -1068,7 +1068,7 @@ Example (recorded, ids fake, personal data replaced):
       }
     }
   ],
-  "unblock_hint": "Assign or complete TSK-1988 (Intake check) (unassigned); Complete or reassign TSK-1989 (Transcription); Complete or reassign TSK-1990 (Subtitle timing)",
+  "unblock_hint": "Assign or complete TSK-2693 (Intake check) (unassigned); Complete or reassign TSK-2694 (Transcription); Complete or reassign TSK-2695 (Subtitle timing)",
   "due_at": null,
   "is_overdue": false,
   "assignee": {
@@ -1076,7 +1076,7 @@ Example (recorded, ids fake, personal data replaced):
     "full_name": "Kondwani Nyirenda",
     "user_type": "linguist"
   },
-  "assigned_at": "2026-12-23T08:54:35.958Z",
+  "assigned_at": "2026-12-23T09:36:45.963Z",
   "started_at": null,
   "submitted_at": null,
   "approved_at": null,
@@ -1101,7 +1101,7 @@ Example (recorded, ids fake, personal data replaced):
   },
   "request": {
     "id": "00000000-0000-4000-8000-000000000005",
-    "reference": "REQ-1093",
+    "reference": "REQ-1510",
     "status": "queued",
     "service": {
       "code": "subtitling",
@@ -1112,12 +1112,12 @@ Example (recorded, ids fake, personal data replaced):
   },
   "project": {
     "id": "00000000-0000-4000-8000-000000000006",
-    "reference": "PRJ-1196",
+    "reference": "PRJ-1616",
     "title": "Tasks",
     "is_confidential": false
   },
-  "created_at": "2026-12-23T08:54:35.917Z",
-  "updated_at": "2026-12-23T08:54:36.016Z"
+  "created_at": "2026-12-23T09:36:45.863Z",
+  "updated_at": "2026-12-23T09:36:46.073Z"
 }
 ```
 
@@ -1268,7 +1268,7 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000002",
-  "reference": "TSK-1991",
+  "reference": "TSK-2696",
   "task_type": "proofread",
   "title": "Proofreading",
   "staff_only": false,
@@ -1278,7 +1278,7 @@ Example (recorded, ids fake, personal data replaced):
   "blocked_by": [
     {
       "task_id": "00000000-0000-4000-8000-000000000003",
-      "task_number": "TSK-1988",
+      "task_number": "TSK-2693",
       "title": "Intake check",
       "task_type": "intake_check",
       "staff_step": true,
@@ -1287,7 +1287,7 @@ Example (recorded, ids fake, personal data replaced):
     },
     {
       "task_id": "00000000-0000-4000-8000-000000000004",
-      "task_number": "TSK-1989",
+      "task_number": "TSK-2694",
       "title": "Transcription",
       "task_type": "transcribe",
       "staff_step": false,
@@ -1299,7 +1299,7 @@ Example (recorded, ids fake, personal data replaced):
       }
     }
   ],
-  "unblock_hint": "Assign or complete TSK-1988 (Intake check) (unassigned); Complete or reassign TSK-1989 (Transcription); Complete or reassign TSK-1990 (Subtitle timing)",
+  "unblock_hint": "Assign or complete TSK-2693 (Intake check) (unassigned); Complete or reassign TSK-2694 (Transcription); Complete or reassign TSK-2695 (Subtitle timing)",
   "due_at": null,
   "is_overdue": false,
   "assignee": {
@@ -1307,7 +1307,7 @@ Example (recorded, ids fake, personal data replaced):
     "full_name": "Kondwani Nyirenda",
     "user_type": "linguist"
   },
-  "assigned_at": "2026-12-23T08:54:35.958Z",
+  "assigned_at": "2026-12-23T09:36:45.963Z",
   "started_at": null,
   "submitted_at": null,
   "approved_at": null,
@@ -1332,7 +1332,7 @@ Example (recorded, ids fake, personal data replaced):
   },
   "request": {
     "id": "00000000-0000-4000-8000-000000000005",
-    "reference": "REQ-1093",
+    "reference": "REQ-1510",
     "status": "queued",
     "service": {
       "code": "subtitling",
@@ -1343,19 +1343,19 @@ Example (recorded, ids fake, personal data replaced):
   },
   "project": {
     "id": "00000000-0000-4000-8000-000000000006",
-    "reference": "PRJ-1196",
+    "reference": "PRJ-1616",
     "title": "Tasks",
     "is_confidential": false
   },
-  "created_at": "2026-12-23T08:54:35.917Z",
-  "updated_at": "2026-12-23T08:54:35.964Z",
+  "created_at": "2026-12-23T09:36:45.863Z",
+  "updated_at": "2026-12-23T09:36:45.963Z",
   "warnings": [
     {
       "code": "NO_PAY_RATE",
-      "message": "Assigned. The task has no pay rate: the linguist's skill has no rate_override and neither \"pay.task_rates.subtitling\" nor \"pay.default_rate.subtitling\" gives one. Set pay_rate with PATCH /admin/tasks/-064d-4e95-97b4-; payouts wait until it …",
+      "message": "Assigned. The task has no pay rate: the linguist's skill has no rate_override and neither \"pay.task_rates.subtitling\" nor \"pay.default_rate.subtitling\" gives one. Set pay_rate with PATCH /admin/tasks/-9433-4bea-b0f7-; payouts wait until it …",
       "fix": {
         "method": "PATCH",
-        "path": "/admin/tasks/-064d-4e95-97b4-",
+        "path": "/admin/tasks/-9433-4bea-b0f7-",
         "field": "pay_rate"
       },
       "settings": [
@@ -1376,7 +1376,7 @@ Example (recorded, ids fake, personal data replaced):
 | 401 | `UNAUTHORIZED` | No or invalid access token | middleware |
 | 403 | `PERMISSION_DENIED` | You need the "tasks:assign" permission to do this | seen in tests |
 | 404 | `NOT_FOUND` | The record does not exist or is not visible to this user | middleware |
-| 409 | `ASSIGNEE_NOT_ELIGIBLE` | This linguist has no Translation skill in the target language | seen in tests |
+| 409 | `ASSIGNEE_NOT_ELIGIBLE` | A intake_check task is done by staff: choose an active staff member | seen in tests |
 | 409 | `LINGUIST_UNAVAILABLE` | This linguist is set to "away" | seen in tests |
 | 409 | `NDA_REQUIRED` | The project is confidential and this linguist has not signed an NDA | seen in tests |
 | 409 | `TASK_ALREADY_ASSIGNED` | The task is already assigned; use POST /admin/tasks/{id}/reassign with a reason | seen in tests |
@@ -1514,7 +1514,7 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000002",
-  "reference": "TSK-1915",
+  "reference": "TSK-2487",
   "task_type": "transcribe",
   "title": "Transcription",
   "staff_only": false,
@@ -1524,7 +1524,7 @@ Example (recorded, ids fake, personal data replaced):
   "blocked_by": [
     {
       "task_id": "00000000-0000-4000-8000-000000000003",
-      "task_number": "TSK-1914",
+      "task_number": "TSK-2486",
       "title": "Intake check",
       "task_type": "intake_check",
       "staff_step": true,
@@ -1532,7 +1532,7 @@ Example (recorded, ids fake, personal data replaced):
       "assignee": null
     }
   ],
-  "unblock_hint": "Assign or complete TSK-1914 (Intake check) (unassigned)",
+  "unblock_hint": "Assign or complete TSK-2486 (Intake check) (unassigned)",
   "due_at": null,
   "is_overdue": false,
   "assignee": {
@@ -1540,7 +1540,7 @@ Example (recorded, ids fake, personal data replaced):
     "full_name": "Kondwani Nyirenda",
     "user_type": "linguist"
   },
-  "assigned_at": "2026-12-23T08:53:37.671Z",
+  "assigned_at": "2026-12-23T09:33:17.003Z",
   "started_at": null,
   "submitted_at": null,
   "approved_at": null,
@@ -1562,7 +1562,7 @@ Example (recorded, ids fake, personal data replaced):
   },
   "request": {
     "id": "00000000-0000-4000-8000-000000000004",
-    "reference": "REQ-1050",
+    "reference": "REQ-1397",
     "status": "queued",
     "service": {
       "code": "transcription",
@@ -1573,19 +1573,19 @@ Example (recorded, ids fake, personal data replaced):
   },
   "project": {
     "id": "00000000-0000-4000-8000-000000000005",
-    "reference": "PRJ-1149",
+    "reference": "PRJ-1485",
     "title": "Tasks",
     "is_confidential": false
   },
-  "created_at": "2026-12-23T08:53:37.432Z",
-  "updated_at": "2026-12-23T08:53:37.672Z",
+  "created_at": "2026-12-23T09:33:16.421Z",
+  "updated_at": "2026-12-23T09:33:17.010Z",
   "warnings": [
     {
       "code": "NO_PAY_RATE",
-      "message": "Assigned. The task has no pay rate: the linguist's skill has no rate_override and neither \"pay.task_rates.transcription\" nor \"pay.default_rate.transcription\" gives one. Set pay_rate with PATCH /admin/tasks/-6298-41a5-9d9b-; payouts wait unt…",
+      "message": "Assigned. The task has no pay rate: the linguist's skill has no rate_override and neither \"pay.task_rates.transcription\" nor \"pay.default_rate.transcription\" gives one. Set pay_rate with PATCH /admin/tasks/-d034-438c-bbc8-; payouts wait unt…",
       "fix": {
         "method": "PATCH",
-        "path": "/admin/tasks/-6298-41a5-9d9b-",
+        "path": "/admin/tasks/-d034-438c-bbc8-",
         "field": "pay_rate"
       },
       "settings": [
@@ -1750,7 +1750,7 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000001",
-  "reference": "TSK-1621",
+  "reference": "TSK-2313",
   "task_type": "transcribe",
   "title": "Transcription",
   "staff_only": false,
@@ -1766,10 +1766,10 @@ Example (recorded, ids fake, personal data replaced):
     "full_name": "Kondwani Nyirenda",
     "user_type": "linguist"
   },
-  "assigned_at": "2026-12-23T08:51:09.682Z",
-  "started_at": "2026-12-23T08:51:09.721Z",
-  "submitted_at": "2026-12-23T08:51:09.957Z",
-  "approved_at": "2026-12-23T08:51:10.202Z",
+  "assigned_at": "2026-12-23T09:29:45.828Z",
+  "started_at": "2026-12-23T09:29:45.882Z",
+  "submitted_at": "2026-12-23T09:29:46.238Z",
+  "approved_at": "2026-12-23T09:29:46.530Z",
   "round": 1,
   "priority": "normal",
   "language_pair": {
@@ -1788,7 +1788,7 @@ Example (recorded, ids fake, personal data replaced):
   },
   "request": {
     "id": "00000000-0000-4000-8000-000000000003",
-    "reference": "REQ-0849",
+    "reference": "REQ-1272",
     "status": "in_progress",
     "service": {
       "code": "transcription",
@@ -1799,16 +1799,16 @@ Example (recorded, ids fake, personal data replaced):
   },
   "project": {
     "id": "00000000-0000-4000-8000-000000000004",
-    "reference": "PRJ-0945",
+    "reference": "PRJ-1369",
     "title": "Tasks",
     "is_confidential": false
   },
-  "created_at": "2026-12-23T08:51:09.684Z",
-  "updated_at": "2026-12-23T08:51:10.197Z",
+  "created_at": "2026-12-23T09:29:45.831Z",
+  "updated_at": "2026-12-23T09:29:46.524Z",
   "unblocked": [
     {
       "task_id": "00000000-0000-4000-8000-000000000005",
-      "task_number": "TSK-1622",
+      "task_number": "TSK-2314",
       "title": "Proofreading",
       "task_type": "proofread",
       "status": "queued",
@@ -1822,10 +1822,10 @@ Example (recorded, ids fake, personal data replaced):
   "warnings": [
     {
       "code": "NO_PAY_RATE",
-      "message": "Approved. The task has no pay rate: the linguist's skill has no rate_override and neither \"pay.task_rates.transcription\" nor \"pay.default_rate.transcription\" gives one. Set pay_rate with PATCH /admin/tasks/-e3d3-45f7-9b46-; payouts wait unt…",
+      "message": "Approved. The task has no pay rate: the linguist's skill has no rate_override and neither \"pay.task_rates.transcription\" nor \"pay.default_rate.transcription\" gives one. Set pay_rate with PATCH /admin/tasks/-a19a-4cea-a78f-; payouts wait unt…",
       "fix": {
         "method": "PATCH",
-        "path": "/admin/tasks/-e3d3-45f7-9b46-",
+        "path": "/admin/tasks/-a19a-4cea-a78f-",
         "field": "pay_rate"
       },
       "settings": [
@@ -1844,7 +1844,7 @@ Example (recorded, ids fake, personal data replaced):
 | 400 | `VALIDATION_ERROR` | The request is not valid | seen in tests |
 | 401 | `TOKEN_EXPIRED` | The access token has expired: refresh it | middleware |
 | 401 | `UNAUTHORIZED` | No or invalid access token | middleware |
-| 403 | `PERMISSION_DENIED` | You need the "tasks:edit" permission to do this | seen in tests |
+| 403 | `PERMISSION_DENIED` | You need the "tasks:edit" permission to do this. With quality:review you can only approve or return a submitted task; with tasks:work you can only complete a staff step assigned to you. | seen in tests |
 | 404 | `NOT_FOUND` | Task not found | seen in tests |
 | 409 | `INVALID_STATUS_TRANSITION` | Cannot change the task from "queued" to "approved" | seen in tests |
 | 409 | `SKIP_NOT_ALLOWED` | The quality review cannot be skipped; complete it or reassign it | seen in tests |
@@ -1972,7 +1972,7 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "id": "00000000-0000-4000-8000-000000000001",
-  "reference": "TSK-1931",
+  "reference": "TSK-2503",
   "task_type": "proofread",
   "title": "Proofreading",
   "staff_only": false,
@@ -2006,7 +2006,7 @@ Example (recorded, ids fake, personal data replaced):
   },
   "request": {
     "id": "00000000-0000-4000-8000-000000000002",
-    "reference": "REQ-1053",
+    "reference": "REQ-1400",
     "status": "queued",
     "service": {
       "code": "transcription",
@@ -2017,12 +2017,12 @@ Example (recorded, ids fake, personal data replaced):
   },
   "project": {
     "id": "00000000-0000-4000-8000-000000000003",
-    "reference": "PRJ-1152",
+    "reference": "PRJ-1488",
     "title": "Tasks",
     "is_confidential": false
   },
-  "created_at": "2026-12-23T08:53:38.119Z",
-  "updated_at": "2026-12-23T08:53:38.144Z",
+  "created_at": "2026-12-23T09:33:17.900Z",
+  "updated_at": "2026-12-23T09:33:17.951Z",
   "unblocked": [],
   "warnings": []
 }

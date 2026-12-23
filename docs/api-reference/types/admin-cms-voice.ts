@@ -27,7 +27,7 @@ export type AdminListCmFaqsQuery = {
 export type AdminListCmFaqsItem = {
   /** format: uuid */
   id: string;
-  /** values seen: c384d4211, c71c03d19, cat93ed850d62, catfcde7f0a8c, general */
+  /** values seen: c384d4211, c56ecb282, c71c03d19, cat0a93e1de02, cat93ed850d62, catfcde7f0a8c, general */
   category: string;
   question: {
     en: string;
@@ -78,7 +78,7 @@ export type AdminCreateCmFaqRequest = {
 export type AdminCreateCmFaqResponse = {
   /** format: uuid */
   id: string;
-  /** values seen: c56ecb282, general */
+  /** values seen: c58821bf5, general */
   category: string;
   question: {
     en: string;
@@ -123,7 +123,7 @@ export type AdminUpdateCmFaqRequest = {
 export type AdminUpdateCmFaqResponse = {
   /** format: uuid */
   id: string;
-  /** values seen: c56ecb282 */
+  /** values seen: c58821bf5 */
   category: string;
   question: {
     en: string;
@@ -168,7 +168,7 @@ export type AdminSetCmFaqOrderResponse = {
   results: {
     /** format: uuid */
     id: string;
-    /** values seen: c56ecb282 */
+    /** values seen: c58821bf5 */
     category: string;
     question: {
       en: string;

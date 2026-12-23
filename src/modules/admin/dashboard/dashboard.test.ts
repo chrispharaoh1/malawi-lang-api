@@ -17,13 +17,16 @@ import { prisma } from '../../../lib/prisma.js';
  * A small prepared data set assigned to one officer whose scope is "own", so the numbers do
  * not depend on other tests sharing the database:
  *   project A (submitted): request 1 overdue (due yesterday), request 2 due in 12 hours;
- *   project B (quote_sent): one request, a sent quote valid for 2 more days.
+ *   project B (quote_sent): one request, a sent quote valid for 2 more days;
+ *   project D (draft, Prompt B11b): an overdue request, one due in 2 hours and an open task
+ *   assigned to the officer. Only projects_by_status counts it; no request figure does.
  */
 let officer: SignedInUser;
 let admin: SignedInUser;
 let projectA: string;
 let requestsA: string[];
 let quoteId: string;
+let draftRequests: string[];
 
 beforeAll(async () => {
   const client = await newClient();
@@ -49,6 +52,36 @@ beforeAll(async () => {
   // Prompt B8: the officer reaches the projects an admin assigned them to.
   await assignOfficer(a.projectId, officer.id);
   await assignOfficer(b.projectId, officer.id);
+
+  // A draft project: requests of a draft stay "submitted" (status-machine.ts).
+  const service = await prisma.services.findUniqueOrThrow({ where: { code: serviceCode } });
+  const draft = await prisma.projects.create({
+    data: { client_user_id: client.id, title: 'Draft on the dashboard', status: 'draft' },
+  });
+  const draftRequest = (dueAt: Date) =>
+    prisma.service_requests.create({
+      data: {
+        project_id: draft.id,
+        service_id: service.id,
+        status: 'submitted',
+        unit: 'audio_minute',
+        due_at: dueAt,
+        assigned_officer_id: officer.id,
+      },
+    });
+  draftRequests = [
+    (await draftRequest(new Date(Date.now() - 2 * 86_400_000))).id,
+    (await draftRequest(new Date(Date.now() + 2 * 3_600_000))).id,
+  ];
+  await prisma.tasks.create({
+    data: {
+      service_request_id: draftRequests[0],
+      task_type: 'transcribe',
+      status: 'queued',
+      assignee_id: officer.id,
+    },
+  });
+  await assignOfficer(draft.id, officer.id);
 });
 afterAll(async () => {
   await prisma.$disconnect();
@@ -60,7 +93,9 @@ describe('GET /admin/dashboard', () => {
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     expect(res.body).toMatchObject({
       scope: 'own',
-      projects_by_status: { submitted: 1, quote_sent: 1 },
+      // The draft is still a project of its own status...
+      projects_by_status: { submitted: 1, quote_sent: 1, draft: 1 },
+      // ...but its requests count nowhere (Prompt B11b).
       requests_by_status: { submitted: 2, quote_sent: 1 },
       submissions: { today: 2, this_week: 2 },
       overdue_requests: 1,
@@ -90,6 +125,11 @@ describe('GET /admin/dashboard/alerts', () => {
   it('lists overdue, due soon, unassigned and expiring items', async () => {
     const res = await adminGet(officer, '/dashboard/alerts');
     expect(res.status, JSON.stringify(res.body)).toBe(200);
+    // A draft's overdue and due-soon requests are left out (Prompt B11b).
+    const listed = [...res.body.overdue_requests.items, ...res.body.due_within_24_hours.items].map(
+      (r: { id: string }) => r.id,
+    );
+    expect(listed.some((id) => draftRequests.includes(id))).toBe(false);
     expect(res.body.overdue_requests).toMatchObject({
       count: 1,
       items: [{ id: requestsA[0], project: { id: projectA } }],
@@ -130,6 +170,7 @@ describe('GET /admin/dashboard/workload', () => {
     const res = await adminGet(officer, '/dashboard/workload');
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     // Counted over the officer's projects (Prompt B8): their request, and two without officer.
+    // The draft's two requests and its task are not counted (Prompt B11b).
     expect(res.body).toEqual({
       officers: [
         { officer: null, open_requests: 2 },

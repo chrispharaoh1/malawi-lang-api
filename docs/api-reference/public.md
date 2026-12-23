@@ -60,7 +60,7 @@ Example (recorded, ids fake, personal data replaced):
 
 ```json
 {
-  "count": 114,
+  "count": 162,
   "next": "/api/v1/public/services?page_size=100&page=2",
   "previous": null,
   "results": [
@@ -692,8 +692,6 @@ Query parameters:
 | --- | --- | --- | --- |
 | `currency` | "MWK" \| "USD" | no |  |
 
-Example query: `?currency=MWK`
-
 #### Response
 
 Success: 200 · Content-Type: application/json
@@ -1044,8 +1042,8 @@ Fields (inferred from recorded responses):
 | `page_type` | string | no | always | seen: custom, landing |
 | `title` | string | no | always |  |
 | `seo` | object | no | always |  |
-| `seo.description` | string | no | sometimes |  |
 | `seo.title` | string | no | sometimes |  |
+| `seo.description` | string | no | sometimes |  |
 | `published_at` | string (date-time) | yes | always |  |
 | `updated_at` | string (date-time) | no | always |  |
 | `sections` | object[] | no | always |  |
@@ -1064,8 +1062,8 @@ Example (recorded, ids fake, personal data replaced):
   "seo": {
     "title": "About"
   },
-  "published_at": "2026-12-23T08:53:59.355Z",
-  "updated_at": "2026-12-23T08:53:59.359Z",
+  "published_at": "2026-12-23T09:35:39.847Z",
+  "updated_at": "2026-12-23T09:35:39.844Z",
   "sections": [
     {
       "id": "00000000-0000-4000-8000-000000000001",
@@ -1621,7 +1619,7 @@ Example (recorded, ids fake, personal data replaced):
 
 ```json
 {
-  "count": 3,
+  "count": 4,
   "next": null,
   "previous": null,
   "results": [
@@ -1709,7 +1707,7 @@ Example (recorded, ids fake, personal data replaced):
 
 ```json
 {
-  "count": 3,
+  "count": 4,
   "next": null,
   "previous": null,
   "results": [
@@ -1718,7 +1716,7 @@ Example (recorded, ids fake, personal data replaced):
       "author_name": "Limbani Gondwe",
       "author_role": null,
       "organisation_name": null,
-      "quote": "Ntchito yabwino",
+      "quote": "Great work",
       "rating": 5,
       "avatar_url": null
     },
@@ -1727,7 +1725,7 @@ Example (recorded, ids fake, personal data replaced):
       "author_name": "Limbani Gondwe",
       "author_role": null,
       "organisation_name": null,
-      "quote": "Ntchito yabwino",
+      "quote": "Great work",
       "rating": 5,
       "avatar_url": null
     }
@@ -1799,7 +1797,7 @@ Example (recorded, ids fake, personal data replaced):
 
 ```json
 {
-  "count": 3,
+  "count": 4,
   "next": null,
   "previous": null,
   "results": [
@@ -1873,16 +1871,16 @@ Example (recorded, ids fake, personal data replaced):
 {
   "results": [
     {
+      "key": "auto_072d09",
+      "label": "Auto",
+      "value": 1,
+      "updated_at": "2026-12-23T09:35:43.008Z"
+    },
+    {
       "key": "auto_5c0d5e",
       "label": "Auto",
       "value": 1,
       "updated_at": "2026-12-23T08:54:00.884Z"
-    },
-    {
-      "key": "auto_d73bb4",
-      "label": "Auto",
-      "value": 1,
-      "updated_at": "2026-12-20T10:05:55.233Z"
     }
   ]
 }
@@ -1926,7 +1924,7 @@ Query parameters:
 | `q` | string | no | max length 200 |
 | `category` | string | no | max length 30 |
 
-Example query: `?category=cat0a93e1de02`
+Example query: `?category=cat29379f6995`
 
 #### Response
 
@@ -1943,7 +1941,7 @@ Fields (inferred from recorded responses):
 | `previous` | null (only null seen) | yes | always |  |
 | `results` | object[] | no | always |  |
 | `results[].id` | string (uuid) | no | always |  |
-| `results[].category` | string | no | always | seen: cat0a93e1de02 |
+| `results[].category` | string | no | always | seen: cat29379f6995 |
 | `results[].question` | string | no | always |  |
 | `results[].answer` | string | no | always |  |
 
@@ -1957,7 +1955,7 @@ Example (recorded, ids fake, personal data replaced):
   "results": [
     {
       "id": "00000000-0000-4000-8000-000000000001",
-      "category": "cat0a93e1de02",
+      "category": "cat29379f6995",
       "question": "Bwanji?",
       "answer": "Chonchi"
     }
@@ -2042,7 +2040,7 @@ Example (recorded, ids fake, personal data replaced):
 ```json
 {
   "type": "cookies",
-  "version": "vf368b9c16e",
+  "version": "v76430a0df4",
   "effective_from": "2026-12-22",
   "body": "Cookie text",
   "document_url": null
@@ -2107,7 +2105,7 @@ Example (recorded, ids fake, personal data replaced):
   },
   "ends_at": null,
   "allow_admin_sign_in": true,
-  "updated_at": "2026-12-23T08:54:18.521Z"
+  "updated_at": "2026-12-23T09:35:59.491Z"
 }
 ```
 
@@ -2183,7 +2181,7 @@ Example (recorded):
   "name": "Thoko Phiri",
   "consent_privacy": true,
   "message": "<script>alert(\"x\")</script><b>Hello</b>",
-  "email": "translator.demo@example.com",
+  "email": "officer.demo@example.com",
   "subject": "Quote <i>please</i>",
   "utm": {
     "utm_source": "facebook",
@@ -2215,7 +2213,7 @@ Example (recorded, ids fake, personal data replaced):
   "id": "00000000-0000-4000-8000-000000000001",
   "enquiry_type": "contact",
   "status": "received",
-  "created_at": "2026-12-23T08:51:56.052Z"
+  "created_at": "2026-12-23T09:30:11.322Z"
 }
 ```
 
@@ -2286,10 +2284,11 @@ Example (recorded):
   "email": "officer.demo@example.com",
   "consent_privacy": true,
   "service_interest": "translation",
-  "attachment_ids": [
-    "00000000-0000-4000-8000-000000000001",
-    "00000000-0000-4000-8000-000000000002"
-  ]
+  "source_language": "en",
+  "target_language": "ny",
+  "quantity": "2500",
+  "deadline": "2026-12-31",
+  "message": "Health brochure"
 }
 ```
 
@@ -2310,10 +2309,10 @@ Example (recorded, ids fake, personal data replaced):
 
 ```json
 {
-  "id": "00000000-0000-4000-8000-000000000003",
+  "id": "00000000-0000-4000-8000-000000000001",
   "enquiry_type": "quote",
   "status": "received",
-  "created_at": "2026-12-23T08:55:44.223Z"
+  "created_at": "2026-12-23T09:38:56.400Z"
 }
 ```
 
@@ -2378,7 +2377,7 @@ Example (recorded):
 ```json
 {
   "name": "Chikondi Banda",
-  "email": "officer.demo@example.com",
+  "email": "admin.demo@example.com",
   "consent_privacy": true,
   "voice_artist_id": "00000000-0000-4000-8000-000000000001",
   "use": "radio",
@@ -2406,7 +2405,7 @@ Example (recorded, ids fake, personal data replaced):
   "id": "00000000-0000-4000-8000-000000000002",
   "enquiry_type": "voice_audition",
   "status": "received",
-  "created_at": "2026-12-23T08:55:41.880Z"
+  "created_at": "2026-12-23T09:38:56.629Z"
 }
 ```
 
@@ -2474,7 +2473,7 @@ Example (recorded):
 ```json
 {
   "name": "Chikondi Banda",
-  "email": "transcriber.demo@example.com",
+  "email": "client.demo@example.com",
   "consent_privacy": true,
   "message": "TV documentary narrator",
   "gender": "male",
@@ -2502,7 +2501,7 @@ Example (recorded, ids fake, personal data replaced):
   "id": "00000000-0000-4000-8000-000000000001",
   "enquiry_type": "casting",
   "status": "received",
-  "created_at": "2026-12-23T08:55:41.931Z"
+  "created_at": "2026-12-23T09:38:56.717Z"
 }
 ```
 

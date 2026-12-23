@@ -11,19 +11,20 @@ export type AdminGetDashboardResponse = {
   /** values seen: all, own */
   scope: string;
   projects_by_status: {
+    awaiting_payment?: number;
+    draft?: number;
     quote_sent?: number;
     submitted?: number;
-    draft?: number;
     cancelled?: number;
     queued?: number;
     under_review?: number;
     on_hold?: number;
     completed?: number;
     in_progress?: number;
-    awaiting_payment?: number;
     delivered?: number;
   };
   requests_by_status: {
+    awaiting_payment?: number;
     quote_sent?: number;
     submitted?: number;
     cancelled?: number;
@@ -33,7 +34,6 @@ export type AdminGetDashboardResponse = {
     on_hold?: number;
     completed?: number;
     in_progress?: number;
-    awaiting_payment?: number;
     delivered?: number;
   };
   submissions: {
@@ -180,7 +180,7 @@ export type AdminListDashboardAlertsResponse = {
       /** format: uuid */
       id: string;
       reference: string;
-      /** values seen: issued, overdue, partially_paid */
+      /** values seen: overdue, partially_paid */
       status: string;
       /** format: date */
       due_at: string;
@@ -1522,10 +1522,10 @@ export type AdminListRequestsItem = {
     code: string;
     name: string;
   };
-  source_language: null | string;
+  source_language: string;
   target_language: null | string;
   quantity: string;
-  /** values seen: audio_minute, video_minute, word */
+  /** values seen: audio_minute, video_minute */
   unit: string;
   /** format: decimal */
   unit_price: string;
@@ -1553,12 +1553,8 @@ export type AdminListRequestsItem = {
     /** format: email */
     email: string;
   };
-  organisation: null | {
-    /** format: uuid */
-    id: string;
-    name: string;
-  };
-  file: null | {
+  organisation: null;
+  file: {
     /** format: uuid */
     id: string;
     name: string;

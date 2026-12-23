@@ -11,6 +11,9 @@ import { TIME_GROUPS, type GroupBy, type TimeGroup } from './reports.catalogue.j
  * Status sets come from the admin dashboard (dashboard.repository.ts), so a report and the
  * dashboard always count the same things: FINISHED requests, OPEN_TASK tasks, UNPAID_INVOICE
  * invoices. Days, weeks (Monday first, as on the dashboard) and months are Malawi time.
+ *
+ * Draft projects (status 'draft') are never counted (Prompt B11b): not their requests, tasks,
+ * deliveries, revisions, reviews or invoices. The dashboard leaves them out the same way.
  */
 
 export type Row = Record<string, unknown>;
@@ -159,9 +162,12 @@ function table(inner: Prisma.Sql, order: Prisma.Sql): TableQuery {
 /* Service requests                                                          */
 /* ------------------------------------------------------------------------- */
 
-/** Requests of projects that are not deleted (the dashboard's population). Alias sr. */
+/** A project that counts in reports (alias p): not draft. */
+const COUNTED_PROJECT = Prisma.sql`p.status <> 'draft'`;
+
+/** Requests of projects that are not deleted or draft (the dashboard's population). Alias sr. */
 const REQUEST_JOINS = Prisma.sql`
-  JOIN projects p ON p.id = sr.project_id AND p.deleted_at IS NULL
+  JOIN projects p ON p.id = sr.project_id AND p.deleted_at IS NULL AND ${COUNTED_PROJECT}
   JOIN services s ON s.id = sr.service_id
   LEFT JOIN languages ls ON ls.id = sr.source_language_id
   LEFT JOIN languages lt ON lt.id = sr.target_language_id`;
@@ -219,8 +225,12 @@ const overdueInvoice = (r: ReportRange) =>
 const daysOverdue = (r: ReportRange) =>
   Prisma.sql`GREATEST(COALESCE(${r.today}::date - i.due_at, 0), 0)`;
 
+/** The invoice's project is not a draft (alias i). */
+const INVOICE_COUNTED = Prisma.sql`EXISTS (SELECT 1 FROM projects ip
+  WHERE ip.id = i.project_id AND ip.status <> 'draft')`;
+
 function invoiceConds(f: ReportFilters): Prisma.Sql[] {
-  const c: Prisma.Sql[] = [];
+  const c: Prisma.Sql[] = [INVOICE_COUNTED];
   if (f.currency) c.push(Prisma.sql`i.currency = ${f.currency}`);
   if (f.organisation) c.push(Prisma.sql`i.organisation_id = ${f.organisation}::uuid`);
   if (f.service) {
@@ -295,7 +305,11 @@ export const reportsRepository = {
       service: SERVICE_GROUP,
       language_pair: PAIR_GROUP,
     });
-    const hours = hoursBetween(Prisma.sql`fd.delivered_at`, Prisma.sql`sr.created_at`);
+    // From the project's submission (the request's creation when the project has none).
+    const hours = hoursBetween(
+      Prisma.sql`fd.delivered_at`,
+      Prisma.sql`COALESCE(p.submitted_at, sr.created_at)`,
+    );
     const agg = Prisma.sql`WITH fd AS (
         SELECT d.service_request_id, min(d.delivered_at) AS delivered_at
           FROM deliverables d
@@ -455,6 +469,7 @@ export const reportsRepository = {
     const conds = [
       Prisma.sql`i.status NOT IN ('draft', 'void')`,
       inRange(Prisma.sql`i.issued_at`, r),
+      INVOICE_COUNTED,
     ];
     if (f.currency) conds.push(Prisma.sql`i.currency = ${f.currency}`);
     if (f.organisation) conds.push(Prisma.sql`i.organisation_id = ${f.organisation}::uuid`);
@@ -495,7 +510,7 @@ export const reportsRepository = {
       payment_method: same(Prisma.sql`pm.method`),
       provider: same(Prisma.sql`COALESCE(pm.provider, 'none')`),
     });
-    const conds = [inRange(Prisma.sql`pm.initiated_at`, r)];
+    const conds = [inRange(Prisma.sql`pm.initiated_at`, r), INVOICE_COUNTED];
     if (f.currency) conds.push(Prisma.sql`pm.currency = ${f.currency}`);
     if (f.organisation) conds.push(Prisma.sql`i.organisation_id = ${f.organisation}::uuid`);
     if (f.status) conds.push(Prisma.sql`${OUTCOME_SQL} = ${f.status}`);
@@ -586,6 +601,7 @@ export const reportsRepository = {
     if (f.currency) conds.push(Prisma.sql`t.currency = ${f.currency}`);
     return Prisma.sql`FROM tasks t
       JOIN service_requests sr ON sr.id = t.service_request_id
+      JOIN projects p ON p.id = sr.project_id AND ${COUNTED_PROJECT}
       JOIN services s ON s.id = sr.service_id
       LEFT JOIN users u ON u.id = t.assignee_id
       LEFT JOIN payout_items pi ON pi.task_id = t.id
@@ -641,7 +657,7 @@ export const reportsRepository = {
         )} AS late_rate
       FROM tasks t
       JOIN service_requests sr ON sr.id = t.service_request_id
-      JOIN projects p ON p.id = sr.project_id AND p.deleted_at IS NULL
+      JOIN projects p ON p.id = sr.project_id AND p.deleted_at IS NULL AND ${COUNTED_PROJECT}
       JOIN services s ON s.id = sr.service_id
       LEFT JOIN users u ON u.id = t.assignee_id
       LEFT JOIN rv ON rv.task_id = t.id
@@ -689,6 +705,7 @@ export const reportsRepository = {
     return Prisma.sql`FROM quality_reviews qr
       JOIN tasks t ON t.id = qr.task_id
       JOIN service_requests sr ON sr.id = t.service_request_id
+      JOIN projects p ON p.id = sr.project_id AND ${COUNTED_PROJECT}
       JOIN services s ON s.id = sr.service_id
       LEFT JOIN users u ON u.id = t.assignee_id
       WHERE ${and(conds)}`;
@@ -762,7 +779,8 @@ export const reportsRepository = {
       LEFT JOIN (SELECT ${key(Prisma.sql`p.submitted_at`)} AS key,
                         count(DISTINCT p.client_user_id)::int AS n
                    FROM projects p
-                  WHERE p.deleted_at IS NULL AND ${inRange(Prisma.sql`p.submitted_at`, r)}
+                  WHERE p.deleted_at IS NULL AND ${COUNTED_PROJECT}
+                    AND ${inRange(Prisma.sql`p.submitted_at`, r)}
                   ${grouped}) ac ON ac.key = b.key
       LEFT JOIN (SELECT ${key(Prisma.sql`e.created_at`)} AS key, count(*)::int AS received,
                         count(*) FILTER (WHERE e.status = 'converted'
@@ -790,17 +808,23 @@ export const reportsRepository = {
     const rows = await prisma.$queryRaw<{ n: number }[]>`
       SELECT count(*)::int AS n FROM (
         SELECT p.client_user_id FROM projects p
-         WHERE p.deleted_at IS NULL AND ${inRange(Prisma.sql`p.submitted_at`, r)}
+         WHERE p.deleted_at IS NULL AND ${COUNTED_PROJECT}
+           AND ${inRange(Prisma.sql`p.submitted_at`, r)}
          GROUP BY 1) a
        WHERE (SELECT count(*) FROM projects p2
                WHERE p2.client_user_id = a.client_user_id AND p2.deleted_at IS NULL
+                 AND p2.status <> 'draft'
                  AND p2.submitted_at < ${r.end}) >= 2`;
     return rows[0]?.n ?? 0;
   },
 
   /** Payments confirmed in the range per organisation (or client) and currency. */
   topClients(r: ReportRange, f: ReportFilters): TableQuery {
-    const conds = [Prisma.sql`pm.status = 'confirmed'`, inRange(Prisma.sql`pm.confirmed_at`, r)];
+    const conds = [
+      Prisma.sql`pm.status = 'confirmed'`,
+      inRange(Prisma.sql`pm.confirmed_at`, r),
+      INVOICE_COUNTED,
+    ];
     if (f.currency) conds.push(Prisma.sql`pm.currency = ${f.currency}`);
     const inner = Prisma.sql`SELECT ${CLIENT_GROUP.key} AS key, ${CLIENT_GROUP.label} AS label,
         pm.currency, sum(pm.amount) AS revenue, count(*)::int AS payments

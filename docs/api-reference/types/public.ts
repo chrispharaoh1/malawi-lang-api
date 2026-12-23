@@ -272,7 +272,7 @@ export type PublicListFaqsQuery = {
 export type PublicListFaqsItem = {
   /** format: uuid */
   id: string;
-  /** values seen: cat0a93e1de02 */
+  /** values seen: cat29379f6995 */
   category: string;
   question: string;
   answer: string;
@@ -354,8 +354,8 @@ export type PublicGetPageResponse = {
   page_type: string;
   title: string;
   seo: {
-    description?: string;
     title?: string;
+    description?: string;
   };
   published_at: null | string;
   /** format: date-time */

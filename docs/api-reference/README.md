@@ -51,7 +51,7 @@ Example `POST /auth/login` response (recorded):
   "access_token": "eyJhbGciOi…(shortened)",
   "expires_in": 900,
   "refresh_token": "eyJhbGciOi…(shortened)",
-  "refresh_token_expires_at": "2027-01-22T08:53:23.187Z",
+  "refresh_token_expires_at": "2027-01-22T09:32:28.938Z",
   "user": {
     "id": "00000000-0000-4000-8000-000000000001",
     "email": "translator.demo@example.com",
@@ -67,8 +67,8 @@ Example `POST /auth/login` response (recorded):
     "two_factor_enabled": false,
     "marketing_opt_in": false,
     "avatar_file_id": null,
-    "last_login_at": "2026-12-23T08:53:23.089Z",
-    "created_at": "2026-12-23T08:53:23.092Z"
+    "last_login_at": "2026-12-23T09:32:28.735Z",
+    "created_at": "2026-12-23T09:32:28.749Z"
   }
 }
 ```
@@ -464,10 +464,6 @@ Response (recorded):
   "parts": [
     {
       "part_number": 1,
-      "etag": "\"\""
-    },
-    {
-      "part_number": 2,
       "etag": "\"\""
     }
   ]

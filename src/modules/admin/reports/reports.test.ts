@@ -795,10 +795,11 @@ describe('operations', () => {
   it('turnaround: first delivery, on-time rate, late and at-risk requests', async () => {
     const res = await get(`/reports/turnaround?${RANGE}&service=${serviceCode}`);
     expect(res.status, JSON.stringify(res.body)).toBe(200);
+    // From the project's submission (day 0 09:30, Prompt B11b): R1 24.5 hours, R2 74.5 hours.
     expect(summaryOf(res.body as Body)).toEqual({
       delivered: 2,
-      avg_hours: 48,
-      median_hours: 48,
+      avg_hours: 49.5,
+      median_hours: 49.5,
       on_time_rate: 50,
       late_delivered: 1,
       overdue_open: 1,
@@ -1171,6 +1172,129 @@ describe('customers, delivery and system health', () => {
       ['maintenance.disable', false],
       ['maintenance.enable', true],
     ]);
+  });
+});
+
+/*
+ * Prompt B11b: draft projects count nowhere, and turnaround starts at the project's submission.
+ * Its own service, and a week in 2017 (after the random window, so the unfiltered customers
+ * and system-health counts above are untouched; the files are not complete uploads).
+ */
+describe('draft projects and submission time', () => {
+  const B11B_RANGE = 'from=2017-03-06&to=2017-03-12';
+  const mw = (iso: string) => new Date(`${iso}+02:00`);
+  let code: string;
+  const b11b: Record<string, string> = {};
+
+  beforeAll(async () => {
+    const svc = await createService();
+    code = svc.code;
+    const client = await prisma.users.create({
+      data: { email: uniqueEmail(), full_name: 'Draft report client', user_type: 'client' },
+    });
+    const project = (status: string, submittedAt: Date | null) =>
+      prisma.projects.create({
+        data: {
+          client_user_id: client.id,
+          title: `B11b ${status}`,
+          status,
+          submitted_at: submittedAt,
+        },
+      });
+    const submitted = await project('in_progress', mw('2017-03-06T08:00:00'));
+    const noSubmission = await project('in_progress', null);
+    const draft = await project('draft', null);
+    const req = (projectId: string, status: string, createdAt: Date, dueAt: Date | null) =>
+      prisma.service_requests.create({
+        data: {
+          project_id: projectId,
+          service_id: svc.id,
+          status,
+          unit: 'audio_minute',
+          line_total: '100',
+          created_at: createdAt,
+          due_at: dueAt,
+        },
+      });
+    const deliver = async (requestId: string, deliveredAt: Date) => {
+      const file = await prisma.files.create({
+        data: {
+          kind: 'deliverable',
+          original_name: 'b11b.docx',
+          storage_key: `tests/${randomUUID()}`,
+          mime_type: 'application/octet-stream',
+          size_bytes: 10,
+          checksum_sha256: randomUUID().replace(/-/g, '').padEnd(64, '0'),
+          upload_status: 'uploading',
+          created_at: deliveredAt,
+        },
+      });
+      await prisma.deliverables.create({
+        data: {
+          service_request_id: requestId,
+          file_id: file.id,
+          format: 'docx',
+          version: 1,
+          status: 'delivered',
+          delivered_at: deliveredAt,
+        },
+      });
+    };
+    // Submitted 08:00, created 20:00, first delivery two days later at 08:00: 48 hours (not 36).
+    const a = await req(
+      submitted.id,
+      'delivered',
+      mw('2017-03-06T20:00:00'),
+      mw('2017-03-09T00:00:00'),
+    );
+    await deliver(a.id, mw('2017-03-08T08:00:00'));
+    // An open request of a submitted project, past due now: counted.
+    const late = await req(
+      submitted.id,
+      'in_progress',
+      mw('2017-03-06T21:00:00'),
+      new Date(now - HOUR_MS),
+    );
+    // No submission time: from the request's creation, 24 hours.
+    const b = await req(noSubmission.id, 'delivered', mw('2017-03-07T08:00:00'), null);
+    await deliver(b.id, mw('2017-03-08T08:00:00'));
+    // The draft: overdue, at risk, delivered and an open task. None of it counts.
+    const d1 = await req(draft.id, 'submitted', mw('2017-03-06T09:00:00'), new Date(now - HOUR_MS));
+    await req(draft.id, 'submitted', mw('2017-03-06T09:30:00'), new Date(now + 2 * HOUR_MS));
+    await deliver(d1.id, mw('2017-03-07T09:00:00'));
+    await prisma.tasks.create({
+      data: {
+        service_request_id: d1.id,
+        task_type: 'transcribe',
+        status: 'queued',
+        assignee_id: linguistId,
+      },
+    });
+    b11b.late = late.id;
+  });
+
+  it('turnaround starts at submission; a draft request is not overdue, at risk or delivered', async () => {
+    const res = await get(`/reports/turnaround?${B11B_RANGE}&service=${code}`);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(summaryOf(res.body as Body)).toMatchObject({
+      delivered: 2,
+      avg_hours: 36,
+      median_hours: 36,
+      on_time_rate: 100,
+      overdue_open: 1,
+      at_risk: 0,
+    });
+    const late = await get(`/reports/turnaround?${B11B_RANGE}&service=${code}&table=late`);
+    expect((late.body as Body).rows.map((r) => [r.id, r.state])).toEqual([[b11b.late, 'overdue']]);
+  });
+
+  it('requests, queue and workload leave the draft out', async () => {
+    const overview = await get(`/reports/requests-overview?${B11B_RANGE}&service=${code}`);
+    expect(summaryOf(overview.body as Body)).toMatchObject({ requests: 3, value_mwk: '300.00' });
+    const queue = await get(`/reports/queue-by-stage?service=${code}`);
+    expect((queue.body as Body).rows.every((r) => r.open_tasks === 0)).toBe(true);
+    const workload = await get(`/reports/linguist-workload?${B11B_RANGE}&service=${code}`);
+    expect((workload.body as Body).rows).toEqual([]);
   });
 });
 

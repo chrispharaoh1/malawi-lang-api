@@ -18,8 +18,16 @@ type RequestScope = Prisma.service_requestsWhereInput;
 const liveProjects = (scope: ProjectScope): ProjectScope => ({
   AND: [{ deleted_at: null }, scope],
 });
+/**
+ * Projects whose requests, quotes, invoices and payments are counted: not deleted and not draft
+ * (Prompt B11b). Only projects_by_status still shows the drafts, as their own status.
+ * The admin reports use the same rule (reports.repository.ts).
+ */
+const countedProjects = (scope: ProjectScope): ProjectScope => ({
+  AND: [{ deleted_at: null }, { status: { not: 'draft' } }, scope],
+});
 const liveRequests = (scope: RequestScope, extra: RequestScope = {}): RequestScope => ({
-  AND: [{ projects: { deleted_at: null } }, scope, extra],
+  AND: [{ projects: { deleted_at: null, status: { not: 'draft' } } }, scope, extra],
 });
 
 const requestAlertSelect = {
@@ -52,14 +60,14 @@ export const dashboardRepository = {
 
   countSubmittedSince(scope: ProjectScope, since: Date) {
     return prisma.projects.count({
-      where: { AND: [liveProjects(scope), { submitted_at: { gte: since } }] },
+      where: { AND: [countedProjects(scope), { submitted_at: { gte: since } }] },
     });
   },
 
   /** submitted_at of projects submitted since `since` (at most 14 days of them). */
   async submittedAtSince(scope: ProjectScope, since: Date): Promise<Date[]> {
     const rows = await prisma.projects.findMany({
-      where: { AND: [liveProjects(scope), { submitted_at: { gte: since } }] },
+      where: { AND: [countedProjects(scope), { submitted_at: { gte: since } }] },
       select: { submitted_at: true },
     });
     return rows.flatMap((r) => (r.submitted_at ? [r.submitted_at] : []));
@@ -83,12 +91,12 @@ export const dashboardRepository = {
   },
 
   countQuotes(scope: ProjectScope, where: Prisma.quotesWhereInput) {
-    return prisma.quotes.count({ where: { AND: [{ projects: liveProjects(scope) }, where] } });
+    return prisma.quotes.count({ where: { AND: [{ projects: countedProjects(scope) }, where] } });
   },
 
   listQuotes(scope: ProjectScope, where: Prisma.quotesWhereInput) {
     return prisma.quotes.findMany({
-      where: { AND: [{ projects: liveProjects(scope) }, where] },
+      where: { AND: [{ projects: countedProjects(scope) }, where] },
       orderBy: [{ valid_until: 'asc' }, { id: 'asc' }],
       take: ALERT_LIMIT,
       select: {
@@ -106,7 +114,7 @@ export const dashboardRepository = {
   async unpaidByCurrency(scope: ProjectScope) {
     const rows = await prisma.invoices.groupBy({
       by: ['currency'],
-      where: { AND: [{ projects: liveProjects(scope) }, { status: { in: UNPAID_INVOICE } }] },
+      where: { AND: [{ projects: countedProjects(scope) }, { status: { in: UNPAID_INVOICE } }] },
       _sum: { total: true, amount_paid: true },
       _count: { _all: true },
     });
@@ -129,7 +137,7 @@ export const dashboardRepository = {
 
   listInvoices(scope: ProjectScope, where: Prisma.invoicesWhereInput) {
     return prisma.invoices.findMany({
-      where: { AND: [{ projects: liveProjects(scope) }, where] },
+      where: { AND: [{ projects: countedProjects(scope) }, where] },
       orderBy: [{ due_at: 'asc' }, { id: 'asc' }],
       take: ALERT_LIMIT,
       select: {
@@ -146,7 +154,7 @@ export const dashboardRepository = {
   },
 
   countInvoices(scope: ProjectScope, where: Prisma.invoicesWhereInput) {
-    return prisma.invoices.count({ where: { AND: [{ projects: liveProjects(scope) }, where] } });
+    return prisma.invoices.count({ where: { AND: [{ projects: countedProjects(scope) }, where] } });
   },
 
   async paymentsConfirmedByCurrency(scope: ProjectScope, since: Date) {
@@ -154,7 +162,7 @@ export const dashboardRepository = {
       by: ['currency'],
       where: {
         AND: [
-          { invoices: { projects: liveProjects(scope) } },
+          { invoices: { projects: countedProjects(scope) } },
           { status: 'confirmed', confirmed_at: { gte: since } },
         ],
       },
@@ -167,7 +175,7 @@ export const dashboardRepository = {
   pendingProofWhere(scope: ProjectScope): Prisma.payment_proofsWhereInput {
     return {
       status: 'pending',
-      payments: { invoices: { projects: liveProjects(scope) } },
+      payments: { invoices: { projects: countedProjects(scope) } },
     };
   },
 
@@ -224,7 +232,13 @@ export const dashboardRepository = {
   async openTasksPerAssignee(where: Prisma.tasksWhereInput) {
     const rows = await prisma.tasks.groupBy({
       by: ['assignee_id'],
-      where: { AND: [where, { status: { in: OPEN_TASK } }] },
+      where: {
+        AND: [
+          where,
+          { status: { in: OPEN_TASK } },
+          { service_requests: { projects: { status: { not: 'draft' } } } },
+        ],
+      },
       _count: { _all: true },
     });
     return rows.map((r) => ({ userId: r.assignee_id, count: r._count._all }));
